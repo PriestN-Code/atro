@@ -107,7 +107,8 @@ If you use image recognition (picking shots by looking at the picture), an optio
 
 1. **Put everything from one session in one folder.** The video from every camera, each person's microphone track and the recorder's main mix all go together. You do not need to rename anything.
    - Avoid the Downloads folder and the Desktop. If you clean those up later, the project loses its footage.
-2. **Drag the whole folder onto the Atro window.** You can also choose it with Project > Open media or project folder….
+2. **Open the folder from the menu.** Choose Interview on the start screen, then choose Project > Open media or project folder… (⌘O) and select the folder.
+   - Do not drag footage in with this version. Dragging a folder into an empty Interview project does not work. If you drag files instead, only the videos are added; audio files are left out without a warning. This will be fixed in the next version.
 3. **Confirm the media mapping.** The Confirm media mapping window opens. Atro has already guessed which file is the wide shot, whose close-up each camera shows, whose microphone each track is and which one is the main mix.
    - Items marked yellow are the ones it is unsure about. Look them over and fix anything that is wrong.
    - Under "After creating, run" you can tick the steps to run automatically, such as sync and transcript. Leave them all unticked to only create the project and run each step yourself later.
