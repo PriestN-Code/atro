@@ -1,0 +1,63 @@
+node_modules/
+dist/
+desktop/node_modules/
+desktop/node_modules
+# 內建 AI 看畫面的截圖（main.js aiShotPath）
+logs/ai_shot.png
+
+# 使用者專案（W8／盤點 3.1，2026-11-17）：專案不再跟程式放同一個倉庫。專案根目錄預設仍是 <分區>/projects（相容），
+# 可用環境變數 EDITDESK_PROJECTS 或 tools.local.json 的 projects_dir 改到別處。測試夾具在 tests/fixtures/。
+projects/
+__pycache__/
+*.pyc
+tests/_tts/
+_bridge/
+.DS_Store
+
+# Mac 臉部偵測執行檔（face_detect.py 第一次用時用 swiftc 自動編；打包時一起帶）
+runtime/bin/
+# Windows 版 deep-filter.exe（dfn2 AI 降噪，26.7 MB；各台自己放，打包時由 electron-builder 的 win 區塊帶進 workspace/runtime/bin）
+runtime/bin_win/
+
+# Windows mpv 執行檔（121 MB，各台自己放）
+runtime/mpv/
+
+# Windows 子代理測試用 HOME／素材（本機）
+_build/
+
+# HDR 色調映射 3D LUT（core/hdr_lut.py 執行時自動產生，約 7 MB）
+runtime/luts/
+
+# 自動存檔版本／當機復原日誌／原子寫檔暫存（desktop/autosave.js、core/common.py save_json）：專案在 projects/（已整個排除）；夾具副本同樣不收
+**/.autosave/
+**/.journal.json
+**/*.json.tmp
+# 夾具產生的素材（tests/make_podcast_fixture.py）
+tests/fixtures/demo_podcast/media/
+
+# 本機個人工具路徑（蓋過 tools.json；出貨版 tools.json 不寫個人路徑）
+tools.local.json
+
+# Bug 回報（小蟲子）存在工作區的使用者資料，不進版控
+bug_reports/
+
+# 全包版 Resources/bundle（ffmpeg／libmpv／可攜式 Python，約 900 MB；打包前才放進來，見 desktop/electron-builder.allinone.yml）
+runtime/bundle/
+# Rust 化：打包前 desktop/scripts/stage_alg.sh 放進來的 atro-alg（閉源執行檔，不進 git）
+runtime/alg/
+runtime/_dl/
+runtime/llama/
+runtime/llama-win/
+
+# 內建字體 runtime/fonts/ 自 2026-11-16 起進 git（作者選 B：Mac 拉下來就有）；清單在 core/fonts.json
+# 人臉模型 runtime/models/（YuNet／SFace，約 38 MB）跟字體一樣進 git（2026-11-16，同作者選的 B）
+
+# MediaPipe 模型檔（官方 .task／.tflite，缺檔時 core/mp_face.py ensure_models() 才下載；來源與 sha256 在 SOURCES.md）
+runtime/models/mediapipe/*
+!runtime/models/mediapipe/SOURCES.md
+runtime/mon_vsync/
+runtime/mon_vsync_build/
+
+# 「跟著我講」語音元件（vf1；sherpa-onnx-node＋模型約 83 MB，打包前跑 desktop/scripts/fetch_voice_follow.sh；版本與 sha256 在 desktop/build/voice_follow.json）
+runtime/voice_follow/
+_build/vonext2_blind/audio/

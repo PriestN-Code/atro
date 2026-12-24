@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 資安漏洞（請勿開公開 Issue）／Security vulnerability (do not open a public issue)
+    url: https://github.com/PriestN-Code/atro/security/advisories/new
+    about: 用 GitHub 私下回報。Use GitHub private vulnerability reporting.

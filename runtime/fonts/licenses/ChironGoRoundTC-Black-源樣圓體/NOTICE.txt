@@ -1,0 +1,6 @@
+Chiron GoRound TC（源樣圓體）— Tamcy / The Chiron GoRound TC Project Authors
+來源：https://github.com/chiron-fonts/chiron-go-round-tc（Google Fonts 倉庫 ofl/chirongoroundtc，commit 803fb2f）
+授權：SIL Open Font License 1.1（見 OFL.txt；無 Reserved Font Name）
+本資料夾的字檔是衍生版（OFL 允許）：由可變字型 ChironGoRoundTC[wght].ttf 取 wght=900（Black）固定字重，
+並只保留 Big5-HKSCS／GB2312／Shift-JIS 字集＋拉丁、標點、注音、假名、全形等（約 22,000 字），
+內部名稱改為「Chiron GoRound TC Black」（libass／mpv／ffmpeg 需要固定字重的名字）。

@@ -1,0 +1,51 @@
+{
+  "_whisper_migrated": true,
+  "_comment": "本機工具設定（與專案無關）。profiles 依平台挑一套；換電腦或換位置只改這裡。路徑可用 ~/ 開頭。mac：2026-11-03 在 M5 MacBook（16 GB）實測 ffmpeg／Python／mlx-whisper／mpv／VLM（Homebrew llama.cpp 0.8.0 Metal＋Qwen3-VL-8B Q4_K_M，每張 6～9 秒）。",
+  "profiles": {
+    "windows": {
+      "ffmpeg": "ffmpeg",
+      "ffprobe": "ffprobe",
+      "vlm": {
+        "url": "http://127.0.0.1:8089/v1/chat/completions",
+        "model": "@vlm/alias",
+        "start_cmd": "@bundle/llama/llama-server -m @vlm/model --mmproj @vlm/mmproj -ngl 99 -c 4096 --host 127.0.0.1 --port 8089 --alias @vlm/alias"
+      },
+      "whisper": {
+        "python": "@app/venv/Scripts/python.exe",
+        "model": "large-v3-turbo",
+        "dll_dir": "",
+        "default_engine": "whisper"
+      },
+      "python": "@app/venv/Scripts/python.exe",
+      "venv": "@app/venv",
+      "venv_legacy": ["runtime/venv"]
+    },
+    "mac": {
+      "ffmpeg": "/opt/homebrew/bin/ffmpeg",
+      "ffprobe": "/opt/homebrew/bin/ffprobe",
+      "mpv": "/opt/homebrew/bin/mpv",
+      "vlm": {
+        "url": "http://127.0.0.1:8089/v1/chat/completions",
+        "model": "@vlm/alias",
+        "start_cmd": "@bundle/llama/llama-server -m @vlm/model --mmproj @vlm/mmproj -ngl 99 -c 4096 --host 127.0.0.1 --port 8089 --alias @vlm/alias"
+      },
+      "whisper": {
+        "python": "@app/venv/bin/python",
+        "model": "large-v3",
+        "engine": "mlx",
+        "mlx_model": "mlx-community/whisper-large-v3-mlx",
+        "breeze_model": "~/LocalASR/models/breeze-asr-25-mlx",
+        "default_engine": "qwen",
+        "dll_dir": ""
+      },
+      "python": "@app/venv/bin/python",
+      "venv": "@app/venv",
+      "venv_legacy": ["~/venvs/editdesk"]
+    }
+  },
+  "_asr說明": "逐字稿引擎（2026-11-06）：專案沒指定 talk.transcript.engine 時用 whisper.default_engine。qwen＝Qwen3-ASR＋對齊器（Mac mlx-audio，模型第一次用自動下載到 HF 快取）；breeze＝breeze_model 指的 mlx 資料夾（~/LocalASR/convert_breeze.py 轉出來的）；Windows 沒有 MLX，選了 qwen／breeze 也會自動退回 Whisper。",
+  "_local說明": "出貨版不寫個人路徑（Windows 留空＝用 PATH 的 python／ffmpeg，環境檢查會提示）。本機個人路徑寫在同資料夾的 tools.local.json（格式同本檔，可只寫要蓋的鍵；不進 git、不打包），會蓋過這裡對應的鍵。",
+  "_python說明": "Kiri.exe 跑流程腳本用的 Python（exe 裡沒有完整 Python）。沒填就找 PATH 的 python、再找 py 啟動器。",
+  "_bundle說明": "C4-2（2026-11-26）：「@bundle/…」＝App 內附資料夾（Resources/bundle，如 llama/llama-server）；沒有內附（開發模式）時 llama-server 退回 Homebrew。Windows（C4-8）：@bundle/llama/llama-server＝Resources/bundle/llama/<vulkan｜cpu>/llama-server.exe（官方預編譯 build b12726；啟動時問 --list-devices，有可用顯示卡＝Vulkan，否則 CPU；Vulkan 起不來自動換 CPU 版並記 3 天，settings.json llama_force_cpu）；分級看顯存（獨顯 ≥8 GB＝8B、4～8 GB＝4B；只有內顯且記憶體 ≥16 GB＝4B；純 CPU＝簡化挑選）。「@vlm/model、@vlm/mmproj、@vlm/alias」＝依這台電腦等級挑的看圖模型（Mac arm64 ≥16 GB＝千問 8B、8～16 GB＝4B；不足＝不用看圖模型；系統設定可指定，存 settings.json vlm_pick；8B 別名維持 qwen3-vl）。「@models/<id>/<檔名>」＝core/models.json 的模型檔：App 資料夾 models/ 有就用，再找舊位置（~/LocalVLM/models），都沒有＝將來下載的位置。tools.local.json 寫死路徑的人照舊（自訂優先）。common.expand_tokens 與 desktop/setup_env.js expandTokens 同一套。",
+  "_venv說明": "Python 環境（W9 2026-11-17）：「@app/…」＝App 專屬資料夾（Mac ~/Library/Application Support/剪輯指令台、Windows %APPDATA%\\剪輯指令台；桌面版 HOME），安裝精靈（工具 > 安裝精靈）把 venv 建在 @app/venv。那裡沒有 venv 時依序找 venv_legacy（舊位置：Mac ~/venvs/editdesk、Windows 工作區 runtime/venv），有就繼續用；都沒有＝沒設定（退回 PATH 的 python）。common.load_tools 與 desktop/main.js（setup_env.js）同一套規則。"
+}

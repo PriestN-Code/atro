@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "test.ops",
+  "name": {
+    "zh-TW": "測試：動作",
+    "en": "Test ops"
+  },
+  "version": "0.1.0",
+  "level": 1,
+  "slot": "reel.features",
+  "icon": "bolt",
+  "panel": "panel.json",
+  "permissions": [
+    "project.read"
+  ],
+  "command": {
+    "run": "main.py",
+    "runtime": "python",
+    "verbs": [
+      "apply",
+      "bad"
+    ],
+    "timeout_s": 10
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "_說明": "「跟著我講」語音元件（B2／vf1）：取得腳本 desktop/scripts/fetch_voice_follow.sh → runtime/voice_follow（不進 git）。打包由 electron-builder.yml／allinone 的 extraResources 帶進 Resources/voice_follow。",
+  "package": { "name": "sherpa-onnx-node", "version": "2.0.3", "license": "Apache-2.0", "platforms": ["sherpa-onnx-darwin-arm64", "sherpa-onnx-win-x64"] },
+  "model": {
+    "name": "sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01.tar.bz2",
+    "sha256": "b3b309f7ce4a737195fcc6963ea19b0653a7d3401580af5ae0d3e284cbb71f0b",
+    "bytes": 21264113
+  }
+}

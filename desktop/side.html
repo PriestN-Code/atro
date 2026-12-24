@@ -1,0 +1,728 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title>終端機 AI</title>
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="theme.css">
+<style>
+/* 顏色 token 在 theme.css（暗色／接近黑），跟著專案設定的 ◐ 切換（主程序轉送 theme 事件：dark=true＝接近黑）。這頁的別名：--bar＝頂列、--tbg／--tfg＝終端機底／字 */
+:root { --bar: var(--panel); --tbg: var(--bg); --tfg: var(--ink); --accent-ink: var(--on-accent); }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; font-size: 15px; line-height: 1.7; overflow: hidden; }
+body { -webkit-user-select: none; user-select: none; }   /* 介面文字不可選（2026-11-04 作者：全選把整個系統的字都選到）；下一行是可選、可複製的例外 */
+input, textarea, select, [contenteditable], pre, .err, .log { -webkit-user-select: text; user-select: text; }   /* 終端機（xterm）有自己的選取，不受 body 影響 */
+.col { display: flex; flex-direction: column; height: 100%; }
+.bar { height: 46px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--bar); font-size: 14px; border-bottom: 1px solid var(--line); user-select: none; }
+.bar .t { font-weight: 600; letter-spacing: .04em; color: var(--ink); }
+.bar .sp0 { flex: 1; min-width: 0; }   /* ui87（2026-11-19 作者）：標題列不再顯示工作區路徑（永遠顯示不完整），改成滑鼠進到右欄時短暫浮出 #cwdTip */
+.col { position: relative; }
+#cwdTip { position: absolute; z-index:var(--z-tooltip); top: 52px; left: 12px; right: 12px; padding: 6px 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); color: var(--text2); font-size: 13.5px; line-height: 1.5; pointer-events: none; box-shadow: 0 2px 10px rgba(0,0,0,.35); opacity: 0; transform: translateY(-3px); transition: opacity .18s ease, transform .18s ease; }
+#cwdTip.on { opacity: 1; transform: none; }
+#cwdTip b { display: block; font-weight: 600; color: var(--mute); font-size: 13.5px; letter-spacing: .06em; }
+#cwdTipPath { display: block; color: var(--ink); font-family: Menlo, Consolas, monospace; word-break: break-all; overflow-wrap: anywhere; }
+.bar button, .hd select, .hd button { min-height: 36px; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: 6px; padding: 0 12px; font-size: 14px; font-family: inherit; cursor: pointer; }
+.hd select { border-color: var(--line2); background: var(--field); }
+.bar button { padding: 0; width: 36px; display: inline-grid; place-items: center; } .bar .ico { flex: none; }
+.bar button:hover, .hd button:hover, .hd select:hover { border-color: var(--accent); background: var(--field); }   /* 按鈕框只在滑過／使用中出現 */
+.bar button:focus-visible, .hd select:focus-visible, .send:focus-visible, textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }   /* 焦點環統一 2px／外移 2px（theme.css 也有全域規則） */
+#t { flex: 1; min-height: 120px; padding: 6px 0 0 8px; background: var(--tbg); position: relative; }
+#tobot { position: absolute; right: 22px; bottom: 12px; z-index:var(--z-panel-float); min-height: 36px; border: 1px solid var(--accent); border-radius: 18px; padding: 0 10px; min-width: 36px; display: grid; place-items: center; background: var(--panel); color: var(--ink); font-size: 14px; font-family: inherit; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.4); }   /* 捲上去看歷史時浮出「回到底部」 */
+#tobot[hidden] { display: none; }
+#tobot:hover { background: var(--field); }
+#tobot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* 下緣細列：模型／指定修改動作 */
+.foot { flex: none; background: var(--bg); border-top: 1px solid var(--line); padding: 4px 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text2); flex-wrap: wrap; }
+.foot select { min-height: 36px; max-width: 230px; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: 6px; padding: 0 8px; font-size: 14px; font-family: inherit; cursor: pointer; }
+.foot select:hover { border-color: var(--accent); background: var(--field); }
+.foot .sp { flex: 1; min-width: 0; color: var(--ink); }
+/* claude 第一次進新資料夾的「信任這個資料夾？」詢問：預設是 No, exit，直接按 Enter 會讓 claude 結束 → 終端機下方提示＋按鈕（不自動代按） */
+.trust { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--warn-soft); border-top: 2px solid var(--warn); color: var(--ink); font-size: 14px; line-height: 1.5; }
+.trust[hidden] { display: none; }
+/* AI 回合（2026-11-05，ai_replay.js）：處理中提示＋解除凍結、「AI 剛做了什麼」可收合清單（點一項跳到該處）；點亮＝--act-bg，不用藍框 */
+.ai { flex: none; border-top: 1px solid var(--line); background: var(--panel); font-size: 14px; line-height: 1.5; }
+.ai[hidden], .ai .row[hidden], .ai ol[hidden] { display: none; }
+.ais { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 6px 12px 8px; border-top: 1px solid var(--line); background: var(--panel); font-size: 14px; line-height: 1.5; }   /* A8 S6：AI 邊做邊演的「正在做」卡片（L5 chrome，放在右欄 AI 區） */
+.ais[hidden] { display: none; }
+.ais .tt { display: flex; align-items: center; gap: 8px; min-height: 22px; } .ais .tt b { font-weight: 600; color: var(--ink); } .ais .tt .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); flex: none; animation: aip 1.1s ease-in-out infinite; }
+.ais .why { color: var(--text2); min-height: 21px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ais.bad .why { color: var(--bad); } .ais.done .dot, .ais.bad .dot { animation: none; }
+.ais .ctl { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.ais .ctl button { flex: none; min-width: 36px; min-height: 36px; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: 6px; padding: 0 8px; font: 13.5px "IBM Plex Mono", Consolas, monospace; cursor: pointer; display: inline-grid; place-items: center; }
+.ais .ctl button:hover { background: var(--act-bg); color: var(--act-fg); } .ais .ctl button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ais .ctl button[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .ais .tt .dot { animation: none; } }
+.ai .row { display: flex; align-items: center; gap: 10px; padding: 4px 12px; min-height: 36px; }
+.ai .row .msg { flex: 1; min-width: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); flex: none; animation: aip 1.1s ease-in-out infinite; }
+@keyframes aip { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ai .dot { animation: none; } }
+.ai button { flex: none; min-height: 36px; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: 6px; padding: 0 12px; font-size: 14px; font-family: inherit; cursor: pointer; }
+.ai button:hover { background: var(--act-bg); color: var(--act-fg); }
+.ai button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ai .hd { width: 100%; justify-content: flex-start; text-align: left; display: flex; gap: 8px; align-items: center; color: var(--text2); }
+.ai .hd b { color: var(--ink); font-weight: 600; }
+.ai .hd .chev { transition: transform .15s; }
+.ai .hd[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.ai ol { margin: 0; padding: 0 8px 6px; list-style: none; max-height: 168px; overflow: auto; }
+.ai ol li button { width: 100%; text-align: left; display: flex; gap: 8px; min-height: 30px; padding: 0 8px; color: var(--text2); }
+.ai ol li button .k { flex: none; width: 3.2em; color: var(--mute); }
+.ai ol li button .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.ai ol li button[aria-current="true"] { background: var(--act-bg); }
+
+/* 右欄 AI 切換（2026-11-12 作者）：Claude Code｜Codex 兩段式，選中＝--act-bg；無框 */
+.seg { display: inline-flex; gap: 2px; flex: none; }
+.bar .seg button { width: auto; padding: 0 10px; color: var(--text2); font-weight: 600; letter-spacing: .02em; }
+.bar .seg button[aria-pressed="true"] { background: var(--act-bg); color: var(--act-fg); }
+/* 偵測不到所選 CLI：安裝教學（上半）＋下面的 shell 可直接貼指令 */
+.guide { flex: none; max-height: 62%; overflow: auto; padding: 12px 14px 10px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.6; -webkit-user-select: text; user-select: text; }
+.guide[hidden] { display: none; }
+.guide h2 { margin: 0 0 2px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.guide .sub { margin: 0 0 8px; color: var(--text2); }
+.guide ol { margin: 0; padding: 0 0 0 1.4em; }
+.guide li { margin: 0 0 8px; }
+.guide .cmd { display: flex; align-items: center; gap: 4px; margin-top: 4px; background: var(--field); border: 1px solid var(--line2); border-radius: 6px; padding: 0 2px 0 10px; min-height: 36px; }
+.guide code { flex: 1; min-width: 0; font-family: Consolas, Menlo, monospace; font-size: 13.5px; color: var(--ink); white-space: nowrap; overflow-x: auto; }
+.guide button { flex: none; min-height: 36px; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: 6px; padding: 0 10px; font-size: 13.5px; font-family: inherit; cursor: pointer; }
+.guide button:hover { border-color: var(--accent); background: var(--panel2); }
+.guide button:focus-visible, .guide a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.guide .acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.guide .acts .go { background: var(--accent-fill); color: var(--on-accent); padding: 0 16px; font-size: 14px; }
+.guide .acts .go:hover { filter: brightness(1.1); border-color: transparent; background: var(--accent-fill); }
+.guide a { color: var(--accent); }
+.guide .st { color: var(--text2); }
+.guide details.man { margin-top: 10px; } .guide details.man summary { cursor: pointer; color: var(--text2); min-height: 30px; } .guide details.man ol { margin-top: 6px; }
+.guide .acts .go:disabled { opacity: .55; cursor: default; filter: none; }
+/* aiboard（2026-12-07）：帳號需求一行、求救提示詞（按鈕＋說明＋可展開預覽）。沿用 .sub／.st／details.man 的樣式，不加色框 */
+.guide .acct { margin: 0 0 8px; color: var(--text2); font-size: 13.5px; }
+.guide .help { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.guide .help .acts { margin-top: 0; }
+.guide .help .hn { margin: 4px 0 0; color: var(--text2); font-size: 13.5px; }
+.guide .help details summary { cursor: pointer; color: var(--text2); min-height: 30px; font-size: 13.5px; }
+.guide .help pre { margin: 4px 0 0; max-height: 220px; overflow: auto; padding: 8px 10px; background: var(--field); border: 1px solid var(--line2); border-radius: 6px; font: 12.5px/1.5 Consolas, Menlo, monospace; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.trust .msg { flex: 1; min-width: 0; }
+.trust button { flex: none; min-height: 36px; border: 0; border-radius: 6px; padding: 0 14px; background: var(--accent-fill); color: var(--on-accent); font-size: 14px; font-family: inherit; cursor: pointer; }
+.trust button:hover { filter: brightness(1.1); }
+.trust button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* AI 對話模式（W12，2026-11-17 作者 #1／#4）：聊天 App 式對話框（氣泡＋輸入框＋送出），工具過程收成一行可展開；權限詢問卡片；AI 主動建議（可點一下送出）。
+   右欄頂列的 >_ 鈕切回終端機（給專業者／除錯）；Codex 只有終端機 */
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+.chat[hidden], #t[hidden] { display: none; }
+.msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px 8px; display: flex; flex-direction: column; gap: 10px; -webkit-user-select: text; user-select: text; }
+.msgs .empty { margin: auto 0 6px; color: var(--text2); font-size: 14px; }
+.msgs .empty b { display: block; color: var(--ink); font-size: 16px; font-weight: 600; margin-bottom: 2px; }
+.bub { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 14px; line-height: 1.6; word-break: break-word; }
+.bub.me { align-self: flex-end; background: var(--accent-fill); color: var(--on-accent); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.bub.ai { align-self: flex-start; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.bub.ai p { margin: 0 0 6px; } .bub.ai p:last-child { margin-bottom: 0; }
+.bub.ai ul, .bub.ai ol { margin: 0 0 6px; padding-left: 1.3em; } .bub.ai li { margin: 0 0 2px; }
+.bub.ai code { font-family: Consolas, Menlo, monospace; font-size: 13.5px; background: var(--field); border-radius: 4px; padding: 0 4px; }
+.bub.ai h4 { margin: 4px 0; font-size: 14px; }
+.tools { align-self: flex-start; max-width: 92%; font-size: 13.5px; color: var(--text2); }
+.tools > button { min-height: 30px; border: 0; background: transparent; color: var(--text2); font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; border-radius: 6px; }
+.tools > button:hover { background: var(--act-bg); color: var(--act-fg); }
+.tools > button:focus-visible, .ask button:focus-visible, .sug button:focus-visible, .inp button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tools .chev { transition: transform .15s; } .tools > button[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.tools .run .sp { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line2); border-top-color: var(--accent); animation: csp .8s linear infinite; }
+@keyframes csp { to { transform: rotate(360deg); } }
+.tools ul { list-style: none; margin: 2px 0 0; padding: 0 0 0 22px; } .tools ul[hidden] { display: none; }
+.tools li { display: flex; gap: 6px; min-height: 22px; } .tools li .s { flex: none; width: 1em; } .tools li .s.bad { color: var(--bad); }
+.tools li span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask { align-self: stretch; border: 1px solid var(--line2); background: var(--panel); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+/* aiwait：AI 在等你按（卡片裡還有按鈕）＝左側 3px 強調色條＋小標；按完（按鈕被換成結果文字）色條退回一般邊線。顏色只用既有 token，不加底色、不發光、不脈動 */
+.ask { --wait: var(--accent); } .ask:has(.acts) { border-left: 3px solid var(--wait); padding-left: 9px; }
+.ask .wait { display: none; color: var(--wait); font-size: 13px; font-weight: 600; margin-bottom: 2px; } .ask:has(.acts) .wait { display: block; }
+.ask .q { color: var(--ink); } .ask .dt { margin: 2px 0 6px; } .ask .dt summary { cursor: pointer; color: var(--text2); font-size: 13.5px; width: max-content; } .ask .dt summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ask pre { margin: 4px 0 6px; max-height: 96px; overflow: auto; font-family: Consolas, Menlo, monospace; font-size: 13.5px; color: var(--text2); white-space: pre-wrap; word-break: break-all; }
+.ask .acts { display: flex; gap: 8px; } .ask .st { color: var(--text2); } .ask.plan ol { margin: 4px 0 8px; padding-left: 20px; } .ask.plan li { margin: 2px 0; } .ask.plan li i { font-style: normal; color: var(--text2); font-size: 13.5px; margin-left: 6px; }
+.ask button, .inp button, .sug button { min-height: 36px; border: 1px solid var(--line2); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; font-size: 14px; padding: 0 14px; cursor: pointer; }
+.ask button:not(.go) { border-color: transparent; background: transparent; }
+.ask button.go, .inp button.go { background: var(--accent-fill); color: var(--on-accent); border-color: transparent; }
+.ask button:hover, .sug button:hover { border-color: var(--accent); } .inp button.go:hover, .ask button.go:hover { filter: brightness(1.1); }
+.sys { align-self: center; font-size: 13.5px; color: var(--text2); } .sys.bad { color: var(--bad); }
+.dots { align-self: flex-start; display: inline-flex; gap: 4px; padding: 10px 12px; } .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--text2); animation: aip 1.1s ease-in-out infinite; } .dots i:nth-child(2) { animation-delay: .18s; } .dots i:nth-child(3) { animation-delay: .36s; }
+@media (prefers-reduced-motion: reduce) { .tools .run .sp, .dots i { animation: none; } }
+.sug { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 2px; align-items: center; }
+.sug[hidden] { display: none; }
+.sug button { min-height: 32px; border-radius: 16px; padding: 0 12px; font-size: 13.5px; }
+.sug .x { border: 0; background: transparent; width: 32px; padding: 0; color: var(--text2); margin-left: auto; }
+.inp { flex: none; display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px 10px; }
+.inp textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 160px; resize: none; border: 1px solid var(--line2); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.5; padding: 8px 10px; }
+.inp textarea:focus { outline: none; border-color: var(--accent); }
+.inp button { min-height: 40px; }
+.bar button[aria-pressed="true"] { background: var(--act-bg); color: var(--act-fg); }
+.foot button.tg { min-height: 36px; border: 1px solid transparent; background: transparent; color: var(--text2); border-radius: 6px; padding: 0 10px; font: inherit; font-size: 14px; cursor: pointer; }
+.foot button.tg[aria-pressed="true"] { color: var(--ink); background: var(--act-bg); }
+.foot button.tg:hover { border-color: var(--accent); }
+/* ui87b（2026-11-19 作者）：拿掉 W11a #1 窄視窗的 44px「AI」直書窄條；窄視窗收起＝整欄不留，只靠頂列 » ／ « 與 Ctrl+` 叫回 */
+/* vlayout #4（2026-11-18 作者：全螢幕時選單列不顯示，找不到「右欄寬度」）：左邊緣拖曳改 AI 欄寬、雙擊回預設；主程序 side_w 記住 */
+#edge { position: fixed; left: 0; top: 0; bottom: 0; width: 6px; z-index:var(--z-chrome); cursor: col-resize; touch-action: none; }
+#edge::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: transparent; transition: background .12s; }
+#edge:hover::after, #edge.on::after { width: 3px; background: var(--accent); }
+/* cdx #32／#7：自繪滑過說明（原生 title 在 macOS 要等約 1 秒）：title 一律搬到 data-tip，300ms 後顯示 */
+#tip { position: fixed; z-index:var(--z-tooltip); max-width: 260px; padding: 4px 8px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); color: var(--ink); font-size: 13.5px; line-height: 1.45; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.35); opacity: 0; transition: opacity .08s; white-space: normal; }
+#tip.on { opacity: 1; } #tip[hidden] { display: none; }
+.bar button:disabled { opacity: .45; cursor: default; } .bar button:disabled:hover { border-color: transparent; background: transparent; }
+@media (max-width: 460px) { .bar { gap: 4px; padding: 0 6px; } .bar .seg button { padding: 0 6px; } }   /* 頂列多了書籤鈕：窄欄收緊間距，圖示鈕才不會被擠成一半寬 */
+/* AI 記憶第 1 期（2026-12-05）：頂列書籤鈕開「AI 記得的事」面板（蓋在頂列以下、對話與終端機之上）＋對話裡的「已記住」小卡。顏色全用 theme.css token；啟用＝--act-bg，不用藍 */
+.mem { position: absolute; z-index: var(--z-panel-float); left: 0; right: 0; top: 46px; bottom: 0; display: flex; flex-direction: column; background: var(--bg); }
+.mem[hidden], .mem [hidden] { display: none; }
+.mem .mh { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 12px 4px 16px; } .mem .mh b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.mem button { min-height: 36px; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; }
+.mem button.ib { width: 36px; padding: 0; } .mem button:hover { border-color: var(--accent); background: var(--field); } .mem button:focus-visible, .mem input:focus-visible, .mem select:focus-visible, .memc button:focus-visible, .memc input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mem button:disabled { opacity: .45; cursor: default; } .mem button:disabled:hover { border-color: transparent; background: transparent; }
+.mem .mh .sp0 { flex: 1; min-width: 0; }
+.mem .sw { width: 44px; padding: 0; } .mem .sw i { width: 32px; height: 18px; border-radius: 9px; border: 1px solid var(--line2); background: var(--field); position: relative; display: block; transition: background .12s; }
+.mem .sw i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--mute); transition: transform .12s, background .12s; }
+.mem .sw[aria-checked="true"] i { background: var(--act-bg); } .mem .sw[aria-checked="true"] i::after { transform: translateX(14px); background: var(--sw-on); }
+@media (prefers-reduced-motion: reduce) { .mem .sw i, .mem .sw i::after { transition: none; } }
+.mem .mnote { flex: none; margin: 0 12px 4px 16px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text2); font-size: 13.5px; line-height: 1.6; }
+.mem .madd { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 12px 8px 16px; }
+.mem .madd input { flex: 1; min-width: 0; min-height: 36px; border: 1px solid var(--line2); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; font-size: 14px; padding: 0 10px; } .mem .madd input:focus { outline: none; border-color: var(--accent); }
+.mem .madd select { min-height: 36px; border: 1px solid var(--line2); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; font-size: 14px; padding: 0 8px; }
+.mem .mlist { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 12px 16px; -webkit-user-select: text; user-select: text; }
+.mem .mg { margin: 0 0 16px; } .mem .mg h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 600; color: var(--text2); }
+.mem .mr { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 36px; align-items: center; column-gap: 4px; border-top: 1px solid var(--line); padding: 2px 0; } .mem .mr:first-of-type { border-top: 0; }
+.mem .mr .tx { min-width: 0; text-align: start; justify-content: flex-start; padding: 4px 6px; min-height: 36px; height: auto; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.5; border-radius: 6px; }
+.mem .mr .tx span { display: block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } .mem .mr .tx small { color: var(--mute); font-size: 13.5px; }
+.mem .mr.off .tx span:first-child { color: var(--text2); text-decoration: line-through; text-decoration-color: var(--line2); }
+.mem .mr input.ed { grid-column: 2 / 4; min-width: 0; min-height: 36px; border: 1px solid var(--accent); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; font-size: 14px; padding: 0 8px; }
+.mem .mr .chip { min-width: 52px; font-size: 13.5px; color: var(--text2); border-color: var(--line2); }
+.mem .mempty { margin: 12px 0; color: var(--text2); font-size: 14px; } .mem .mempty b { display: block; color: var(--ink); font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+.mem .mfoot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 12px 10px 16px; border-top: 1px solid var(--line); } .mem .mfoot .cnt { flex: 1 1 8em; min-width: 0; color: var(--text2); font-size: 13.5px; }
+.mem.off .mlist { opacity: .55; }
+.mem .moff { flex: none; margin: 0 12px 4px 16px; color: var(--text2); font-size: 13.5px; }
+.memc { align-self: stretch; display: flex; align-items: flex-start; gap: 4px; border: 1px solid var(--line2); background: var(--panel); border-radius: 10px; padding: 4px 4px 4px 10px; font-size: 14px; line-height: 1.5; }
+.memc .ic { flex: none; width: 24px; min-height: 36px; display: grid; place-items: center; color: var(--text2); }
+.memc .bd { flex: 1; min-width: 0; padding: 6px 4px; overflow-wrap: anywhere; } .memc .bd small { display: block; margin-top: 2px; color: var(--text2); font-size: 13.5px; }
+.memc .bd b { font-weight: 600; } .memc.gone .bd { color: var(--text2); }
+.memc .ab { flex: none; display: flex; gap: 0; } .memc button { width: 36px; min-height: 36px; border: 1px solid transparent; background: transparent; color: var(--text2); border-radius: 6px; padding: 0; cursor: pointer; display: inline-grid; place-items: center; }
+.memc button:hover { border-color: var(--accent); background: var(--field); color: var(--ink); }
+.memc input { width: 100%; min-height: 36px; border: 1px solid var(--accent); border-radius: 8px; background: var(--field); color: var(--ink); font: inherit; font-size: 14px; padding: 0 8px; box-sizing: border-box; margin: 2px 0; }
+</style></head>
+<body><div id="edge" data-layer="chrome" role="separator" aria-orientation="vertical"></div><div class="col">
+  <div class="bar"><span class="seg" role="group" aria-label="終端機 AI" data-i18n-aria-label="side.h.cliAria"><button type="button" id="cliClaude" data-cli="claude" aria-pressed="true" title="右欄改用 Claude Code（切換會重開終端機）" data-i18n-title="side.x.001">Claude Code</button><button type="button" id="cliCodex" data-cli="codex" aria-pressed="false" title="右欄改用 Codex（切換會重開終端機）" data-i18n-title="side.x.002">Codex</button></span><span class="sp0" aria-hidden="true"></span><button id="newChat" type="button" title="開新對話（目前這段對話收起）" aria-label="開新對話" hidden data-i18n-title="side.x.003" data-i18n-aria-label="chat.new_chat_aria"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.2 2.8h9.6a1.4 1.4 0 0 1 1.4 1.4v6a1.4 1.4 0 0 1-1.4 1.4H7.6l-3 2.4v-2.4H3.2a1.4 1.4 0 0 1-1.4-1.4v-6a1.4 1.4 0 0 1 1.4-1.4Z"/><path d="M8 4.9v3.8M6.1 6.8h3.8"/></svg></button><button id="memBtn" type="button" title="AI 記得的事" aria-label="AI 記得的事" aria-pressed="false" aria-controls="mem" data-i18n-title="mem.title" data-i18n-aria-label="mem.title"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 2.2h7a1 1 0 0 1 1 1v10.6L8 11l-4.5 2.8V3.2a1 1 0 0 1 1-1Z"/></svg></button><button id="viewTerm" type="button" title="切到終端機（給進階使用者／除錯）" aria-label="終端機" aria-pressed="false" data-i18n-title="side.x.004" data-i18n-aria-label="chat.term_aria"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.5"/><path d="m4.5 6.2 2 1.8-2 1.8M8 10h3.5"/></svg></button><button id="restart" title="重啟（重新啟動 claude）" aria-label="重啟" data-i18n-title="side.x.005" data-i18n-aria-label="side.restartAria"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.2 8A5.2 5.2 0 1 1 11.7 4.3"/><path d="M13.3 2.4v3.2h-3.2"/></svg></button><button id="sideHide" type="button" title="收合 AI 欄（Ctrl+`）" aria-label="收合 AI 欄" data-i18n-title="side.h.hideTip" data-i18n-aria-label="side.h.hideAria"><svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></svg></button></div>
+  <div class="guide" id="guide" role="region" aria-label="安裝教學" data-i18n-aria-label="side.x.006" hidden></div>
+  <div id="t"></div>
+  <div id="cwdTip" data-layer="tooltip" aria-hidden="true"><b id="cwdTipLab"></b><span id="cwdTipPath"></span></div>
+  <div class="chat" id="chat" hidden><div class="msgs" id="msgs" role="log" aria-live="polite" aria-label="對話" data-i18n-aria-label="chat.log_aria"></div>
+    <div class="sug" id="sug" role="group" aria-label="AI 建議" data-i18n-aria-label="chat.sug_aria" hidden></div>
+    <div class="inp"><textarea id="q" rows="1" placeholder="想改什麼，直接打字（Enter 送出）" aria-label="對 AI 說" data-i18n-aria-label="chat.q_aria" data-i18n-placeholder="chat.q_ph"></textarea><button type="button" class="go" id="send" title="送出（Enter；Shift+Enter 換行）" data-i18n-title="side.x.007">送出</button></div></div>
+  <div class="ai" id="ai" hidden><div class="row" id="aiBusy" hidden><span class="dot" id="aiDot"></span><span class="msg" id="aiMsg">AI 處理中…（左邊暫停操作，終端機可用；Esc 中斷 AI）</span><button type="button" id="aiUn" hidden title="AI 回合看起來卡住了：解除左邊的凍結（不會中斷 AI）" data-i18n-title="side.x.008">解除凍結</button><button type="button" id="aiSkip" hidden>略過（Esc）</button></div>
+    <div class="row" id="aiLast" hidden><button type="button" class="hd" id="aiHd" aria-expanded="false" aria-controls="aiList"><svg class="chev" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg><b>AI 剛做了什麼</b><span id="aiCnt"></span></button></div>
+    <ol id="aiList" hidden></ol></div>
+  <div class="ais" id="aiStage" data-layer="chrome" role="status" aria-live="polite" hidden><div class="tt"><span class="dot" id="asDot" aria-hidden="true"></span><b id="asTtl"></b></div><div class="why" id="asWhy"></div>
+    <div class="ctl"><button type="button" id="asStop" data-i18n-title="aistage.btn.stop" data-i18n-aria-label="aistage.btn.stop"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg></button><button type="button" id="asSpd">1×</button><button type="button" id="asSkip" data-i18n-title="aistage.btn.skip" data-i18n-aria-label="aistage.btn.skip"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5 10 8l-6.5 4.5z"/><path d="M12.5 3.5v9"/></svg></button></div></div>
+  <div class="trust" id="trust" role="alert" hidden><span class="msg">Claude 在問要不要信任這個專案資料夾：在終端機按 ↓ 再按 Enter 選「Yes, I trust this folder」（預設的 No 會讓 Claude 結束）。</span><button id="trustGo" type="button">信任並繼續</button></div>
+  <div class="foot"><label for="model" id="modelLab" data-i18n="side.h.model">模型</label><select id="model" title="模型（切換會重開終端機）" aria-label="模型" data-i18n-title="side.h.modelTip" data-i18n-aria-label="side.h.model"><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select>
+    <label for="step" data-i18n="side.h.step">指定修改動作</label><select id="step" title="選了之後，在終端機輸入列前面加上「［針對：步驟］」" aria-label="指定修改動作" data-i18n-title="side.h.stepTip" data-i18n-aria-label="side.h.step"><option value=""></option></select><span class="sp" id="note"></span><button type="button" class="tg" id="sugTg" aria-pressed="true" title="AI 主動建議下一步，專案狀態變了才問，省用量" data-i18n-title="chat.sug_tip" hidden>建議</button></div>
+  <div class="mem" id="mem" data-layer="panel-float" role="region" aria-label="AI 記得的事" data-i18n-aria-label="mem.title" hidden>
+    <div class="mh"><b data-i18n="mem.title">AI 記得的事</b><button type="button" class="ib" id="memHelp" aria-expanded="false" aria-controls="memNote" title="說明" aria-label="說明" data-i18n-title="mem.help" data-i18n-aria-label="mem.help"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2"/><path d="M6.1 6.3a2 2 0 1 1 2.9 1.8c-.7.4-1 .8-1 1.5"/><path d="M8 11.8v.1"/></svg></button><span class="sp0"></span><button type="button" class="sw" id="memOn" role="switch" aria-checked="true" title="開著時 AI 會記住做法並照著做" aria-label="記住做法" data-i18n-title="mem.on_tip" data-i18n-aria-label="mem.on_aria"><i></i></button><button type="button" class="ib" id="memClose" title="關閉" aria-label="關閉" data-i18n-title="mem.close" data-i18n-aria-label="mem.close"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+    <p class="mnote" id="memNote" role="note" hidden data-i18n="mem.note"></p>
+    <div class="moff" id="memOff" role="status" hidden data-i18n="mem.off_note"></div>
+    <form class="madd" id="memAdd"><input id="memIn" type="text" maxlength="80" autocomplete="off" placeholder="新增一條做法" aria-label="新增一條做法" data-i18n-placeholder="mem.add_ph" data-i18n-aria-label="mem.add_ph"><select id="memScope" aria-label="範圍" data-i18n-aria-label="mem.scope"><option value="all" data-i18n="mem.scope.all">全部</option><option value="reel" data-i18n="mem.scope.reel">短片</option><option value="talk" data-i18n="mem.scope.talk">訪談</option></select><button type="submit" class="ib" id="memAddBtn" title="新增" aria-label="新增" data-i18n-title="mem.add" data-i18n-aria-label="mem.add"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10"/></svg></button></form>
+    <div class="mlist" id="memList"></div>
+    <div class="mfoot"><span class="cnt" id="memCnt" aria-live="polite"></span><button type="button" id="memUndo" title="復原上一個變更" data-i18n-title="mem.undo_tip"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 6.5h6a3 3 0 0 1 0 6H6"/><path d="m6 3.8-2.7 2.7L6 9.2"/></svg><span data-i18n="mem.undo">復原</span></button><button type="button" id="memClear" data-i18n="mem.clear">清除全部</button></div>
+  </div>
+</div>
+<script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script>
+const LC = (window.APP && window.APP.locale) || { t: k => k, has: () => false, supports: () => false, group: () => ({}) };   /* 語言檔（locales/*.json，N3）：文字在 side.* 鍵，格式見 knowledge/設計_語言檔.md */
+/* i18nfix：靜態 HTML 的 data-i18n／data-i18n-title／-aria-label 照目前介面語言套一次（元素都在這段腳本之前；之後的程式會再改的照舊蓋過） */
+if (window.APP && window.APP.locale) { for (const e of document.querySelectorAll('[data-i18n]')) e.textContent = LC.t(e.getAttribute('data-i18n')); for (const at of ['title', 'aria-label', 'placeholder']) for (const e of document.querySelectorAll('[data-i18n-' + at + ']')) e.setAttribute(at, LC.t(e.getAttribute('data-i18n-' + at))); }
+const THEMES = {   /* 終端機配色：hardware＝硬體擬真（預設）、dark＝暗色（Premiere 風）、black＝接近黑（Select 風）；底色＝theme.css 的 --bg */
+  dark: { background: '#1d1d1d', foreground: '#d6d6d6', cursor: '#d6d6d6', selectionBackground: '#2f4a68', black: '#2a2a2a', red: '#f07a68', green: '#7cc89a', yellow: '#e3b85c', blue: '#6aaef2', magenta: '#c49be0', cyan: '#6cc7d4', white: '#d6d6d6', brightBlack: '#8a8a8a', brightRed: '#f59a8b', brightGreen: '#9cd8b2', brightYellow: '#efcd85', brightBlue: '#8fc2f6', brightMagenta: '#d5b6ea', brightCyan: '#93d7e0', brightWhite: '#ffffff' },
+  black: { background: '#111112', foreground: '#e0e0e3', cursor: '#e0e0e3', selectionBackground: '#22374f', black: '#1e1e21', red: '#e8796a', green: '#73bf92', yellow: '#d8b25e', blue: '#64a8ee', magenta: '#b996d4', cyan: '#66bdc9', white: '#d0d0d4', brightBlack: '#7f7f86', brightRed: '#f09486', brightGreen: '#93cfa9', brightYellow: '#e6c681', brightBlue: '#89bdf2', brightMagenta: '#ccb0e2', brightCyan: '#8dcfd9', brightWhite: '#f4f4f6' },
+};
+THEMES.bluegray = Object.assign({}, THEMES.dark, { background: '#2a2d35', selectionBackground: '#386be8', cursor: '#e4e7ef' });
+THEMES.hardware = Object.assign({}, THEMES.dark, { background: '#1e1f24', selectionBackground: '#2b4a63', cursor: '#8dfbcf' });   /* hw88：硬體擬真＝暗色配色＋凹槽底（--field）＋青綠游標 */
+THEMES.winamp = { background: '#000000', foreground: '#00ff00', cursor: '#00ff00', selectionBackground: '#0000c6', black: '#000000', red: '#ff5a52', green: '#00ff00', yellow: '#e3b341', blue: '#6a8cff', magenta: '#c49be0', cyan: '#00e0e0', white: '#d8d8e8', brightBlack: '#5a6a5a', brightRed: '#ff8a80', brightGreen: '#5cff5c', brightYellow: '#ffd866', brightBlue: '#9ab0ff', brightMagenta: '#e0b8f0', brightCyan: '#5cffff', brightWhite: '#ffffff' };   /* 隱藏版 Winamp 風格：黑底綠字 */
+const term = new Terminal({ fontFamily: 'Cascadia Mono, Consolas, Menlo, "SF Mono", "Noto Sans Mono CJK TC", "PingFang TC", monospace', fontSize: 14, lineHeight: 1.15, cursorBlink: true, allowProposedApi: true, theme: THEMES.hardware, scrollback: 8000 });
+term.open(document.getElementById('t'));
+/* 滾輪：claude 現在是全螢幕模式（alternate screen＋滑鼠回報，自己管捲動），xterm 這邊沒有捲緩衝可捲（scrollLines 無作用，滾輪被吞＝看不到上面）→ alternate 時放行，讓 xterm 把滾輪變成滑鼠事件送給 claude；
+   普通畫面（shell、claude 啟動前後的訊息）才捲 xterm 自己的 8000 行捲緩衝。xterm 預設：捲上去後新輸出不會拉回底部，打字才回底部（scrollOnUserInput） */
+const tobot = document.createElement('button'); tobot.id = 'tobot'; tobot.dataset.layer = 'panel-float'; tobot.type = 'button'; tobot.hidden = true; tobot.innerHTML = '<svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v9M4 8.5 8 12.5l4-4"/></svg>'; tobot.title = LC.t('chatp.s.top.01'); tobot.setAttribute('aria-label', LC.t('chatp.s.top.02'));   /* icon88：只留 icon */ document.getElementById('t').append(tobot);
+let altUp = 0;                                         // alternate 時滾輪往上的淨格數（claude 不回報捲到哪，只能自己估；>0 就顯示按鈕）
+const CTRL_END = '\x1b[1;5F';                          // claude 全螢幕模式：Ctrl+End＝跳到最新
+function tobotShow() { const b = term.buffer.active; tobot.hidden = !(b.type === 'alternate' ? altUp > 0 : b.viewportY < b.baseY); }
+function toBottom() { if (term.buffer.active.type === 'alternate') { if (altUp > 0) window.APP.ptyWrite(CTRL_END); altUp = 0; } else term.scrollToBottom(); tobotShow(); }
+tobot.onclick = () => { toBottom(); term.focus(); };
+term.onScroll(tobotShow); term.buffer.onBufferChange(() => { altUp = 0; tobotShow(); });
+term.attachCustomWheelEventHandler(ev => {
+  if (term.buffer.active.type === 'alternate') { altUp = Math.max(0, altUp + (ev.deltaY < 0 ? 1 : ev.deltaY > 0 ? -1 : 0)); tobotShow(); return true; }
+  term.scrollLines(ev.deltaY > 0 ? 3 : -3); return false;
+});
+function setTheme(d) { const n = typeof d === 'string' && /^(dark|black|bluegray)$/.test(d) ? d : d === true ? 'black' : 'dark'; document.documentElement.dataset.theme = n; term.options.theme = document.documentElement.dataset.skin === 'winamp' ? THEMES.winamp : THEMES[n]; }   /* 橋接 dark=true＝接近黑 */
+window.APP.on('theme', d => setTheme(d));
+function setSkin(on) { document.documentElement.dataset.skin = on ? 'winamp' : ''; term.options.theme = on ? THEMES.winamp : THEMES[document.documentElement.dataset.theme] || THEMES.hardware; }
+window.APP.on('skin', on => setSkin(!!on));
+window.APP.call('skin_get').then(v => setSkin(!!v)).catch(() => {});
+window.APP.call('theme_get').then(d => setTheme(d)).catch(() => {});
+window.APP.on('pty:data', d => { term.write(d, trustLater); });
+/* 信任詢問偵測：畫面最後幾行是 claude 的信任選單才顯示（claude 結束或答完後畫面會往下長／重畫，提示就收起） */
+let trustT = null, trustSel = '';
+function trustLater() { clearTimeout(trustT); trustT = setTimeout(trustCheck, 120); }
+function trustCheck() {
+  const b = term.buffer.active, L = [];
+  for (let i = b.length - 1; i >= 0 && L.length < 14; i--) { const l = b.getLine(i); const t = l ? l.translateToString(true) : ''; if (t.trim()) L.unshift(t); }
+  const tail = L.slice(-2).join('\n'), all = L.join('\n');
+  const on = !document.getElementById('t').hidden && /Enter to confirm/i.test(tail) && !/\[結束 |\[啟動失敗\]/.test(tail) && /trust this folder/i.test(all) && /No, exit/.test(all);
+  trustSel = on ? ((L.find(x => /❯|›|>/.test(x) && /(No, exit|Yes, I trust)/.test(x)) || '').includes('Yes') ? 'yes' : 'no') : '';
+  const box = document.getElementById('trust'); if (box.hidden === !on) return; box.hidden = !on; fit();
+}
+document.getElementById('trustGo').onclick = () => {   // 使用者按了才送：游標在 No 就先 ↓ 再 Enter；已經在 Yes 就只送 Enter
+  if (!trustSel) return; if (trustSel === 'no') window.APP.ptyWrite('\x1b[B');
+  setTimeout(() => window.APP.ptyWrite('\r'), 150); document.getElementById('trust').hidden = true; fit(); term.focus();
+};
+window.APP.on('pty:cwd', c => { document.getElementById('cwdTipPath').textContent = c; loadSteps(); });
+term.onData(d => { if (altUp > 0 && !/^\x1b(\[(<|M|I|O|\?|>|=|\d+(;\d+)*R)|P|\])/.test(d)) toBottom(); window.APP.ptyWrite(d); });   // 在 alternate 捲上去之後打字：先跳回最新再送字（滑鼠回報、焦點事件、終端機對 claude 查詢的回應〔游標位置、DA〕不算打字）
+function fit() {
+  const el = document.getElementById('t'); if (!el.clientWidth || !el.clientHeight) return;   /* 對話模式把終端機藏起來時不要把 pty 縮成 40 欄 */ const core = term._core; const dims = core._renderService && core._renderService.dimensions;
+  const cw = dims && dims.css.cell.width || 8.4, ch = dims && dims.css.cell.height || 17;
+  const cols = Math.max(40, Math.floor((el.clientWidth - 14) / cw)), rows = Math.max(6, Math.floor((el.clientHeight - 8) / ch));
+  if (cols !== term.cols || rows !== term.rows) { term.resize(cols, rows); window.APP.ptyResize(cols, rows); }
+}
+new ResizeObserver(() => fit()).observe(document.getElementById('t')); setTimeout(fit, 200);
+document.getElementById('sideHide').onclick = () => window.APP.call('toggle_side').catch(() => {});   /* 作者 2026-11-22：收合／展開放在同一個位置（視窗右上角），雙箭頭 */
+document.getElementById('restart').onclick = async () => { cliLock(true); const r = await window.APP.call('pty_restart').catch(() => null); if (r && r.busy) note(tf('starting', { cli: CLI[cliNow] })); };   // cdx #33：起來前鎖住（pty:cli starting=false 時解開）
+/* 介面字串表（W11a 起新增／修改的文字；鍵＝用途；註解＝語境／字數上限；1.0 前抽成語言檔） */
+const TX = LC.group('side');
+const tf = (k, o) => String(TX[k] == null ? k : TX[k]).replace(/\{(\w+)\}/g, (m, x) => o && o[x] != null ? String(o[x]) : m);
+/* ui87（2026-11-19 作者：「AI對話框中間有顯示路徑 但根本無法顯示完整 乾脆不顯示 改成終端機滑鼠放上去的時候出現一下」）→ ui88（作者：「重複跳出很多次，太敏感」）：
+   滑鼠在右欄「停住」約 0.6 秒才浮出完整路徑；滑鼠真的移動（≥4px 螢幕座標，系統補發的假 pointermove 不算）＝重新計時；同一次停留只出現一次，離開／按下／捲動／視窗失焦即消失，
+   2.8 秒後也自己收。pty:cwd 更新只改文字、不觸發顯示。 */
+{ const tip = document.getElementById('cwdTip'), col = document.querySelector('.col'); let t1 = 0, t2 = 0, shown = false, inside = false, px = null, py = null;
+  document.getElementById('cwdTipLab').textContent = TX.cwdLab;
+  const hide = () => { clearTimeout(t1); clearTimeout(t2); tip.classList.remove('on'); };
+  const arm = () => { clearTimeout(t1); if (shown || !inside || !document.getElementById('cwdTipPath').textContent) return; t1 = setTimeout(() => { if (!inside || shown) return; shown = true; tip.classList.add('on'); t2 = setTimeout(hide, 2800); }, 600); };
+  col.addEventListener('pointerenter', e => { inside = true; shown = false; px = e.screenX; py = e.screenY; arm(); });
+  col.addEventListener('pointermove', e => { if (px != null && Math.abs(e.screenX - px) < 4 && Math.abs(e.screenY - py) < 4) return; px = e.screenX; py = e.screenY; arm(); });
+  col.addEventListener('pointerleave', () => { inside = false; shown = false; px = py = null; hide(); });
+  col.addEventListener('pointerdown', hide); col.addEventListener('wheel', hide, { passive: true }); window.addEventListener('blur', () => { inside = false; shown = false; hide(); }); }
+
+{ /* vlayout #4：左邊緣拖曳＝改右欄寬（螢幕座標算位移：拖的同時這個 view 本身在移動） */
+  const e = document.getElementById('edge'); e.title = TX.edgeTip; e.setAttribute('aria-label', TX.edgeAria); let s = null, raf = 0, last = 0;
+  const send = (save) => { raf = 0; window.APP.call('side_w', { w: last, save: !!save }).catch(() => {}); };
+  e.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; ev.preventDefault(); e.setPointerCapture(ev.pointerId); s = { x: ev.screenX, w: window.innerWidth }; e.classList.add('on'); });
+  e.addEventListener('pointermove', ev => { if (!s) return; last = Math.round(s.w - (ev.screenX - s.x)); if (!raf) raf = requestAnimationFrame(() => send(false)); });
+  const up = ev => { if (!s) return; last = Math.round(s.w - (ev.screenX - s.x)); s = null; e.classList.remove('on'); cancelAnimationFrame(raf); send(true); };
+  e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('lostpointercapture', ev => { if (s) up(ev.screenX || ev.screenY ? ev : { screenX: s.x - (last ? last - s.w : 0) }); });   /* win87：捕捉被拿走（view 在拖曳中移動）＝當放開：用最後一次的寬存檔 */
+  e.addEventListener('dblclick', () => window.APP.call('side_w', { reset: true }).catch(() => {})); }
+{ const o = document.querySelector('#step option[value=""]'); if (o) { o.textContent = TX.stepAll; o.title = TX.stepAllTip; } }
+const isToggle = ev => ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === '`' || ev.code === 'Backquote');   // Ctrl+` 收放右欄（Mac 的 ⌘` 被系統拿去切換視窗，選單也用 Ctrl+`）
+term.attachCustomKeyEventHandler(ev => { if (isToggle(ev)) { if (ev.type === 'keydown') { ev.preventDefault(); window.APP.call('toggle_side'); } return false; } return true; });
+document.addEventListener('keydown', ev => { if (isToggle(ev) && !ev.defaultPrevented) { ev.preventDefault(); window.APP.call('toggle_side'); } });   // 焦點在對話框／選單時也能收（preventDefault＝選單加速鍵不會再切一次）
+/* 下緣兩個下拉 */
+const sel = document.getElementById('step'), mdl = document.getElementById('model'); mdl.title = TX.modelTip; sel.title = TX.stepTip;
+const note = m => { document.getElementById('note').textContent = m; };
+async function loadSteps() { try { const st = await window.APP.call('steps'); const cur = sel.value; sel.replaceChildren(Object.assign(new Option(TX.stepAll, ''), { title: TX.stepAllTip })); for (const s of st || []) sel.append(new Option(s.l, s.v)); sel.value = cur; } catch (e) {} }
+sel.onchange = async () => {
+  if (!sel.value) return;
+  const lab = sel.options[sel.selectedIndex].text;
+  const r = await window.APP.call('pty_insert', { text: LC.t('chatp.c.onchange.01', { lab: lab + '' }) });
+  note(r && r.ok ? '' : LC.t('chatp.s.onchange.01')); sel.value = ''; term.focus();   // 插入後選單回到「整體」，下次再選才會再插
+};
+let mTimer = null, mCur = '';
+window.APP.call('side_model').then(r => { if (r && r.model) { mdl.value = mCur = r.model; } }).catch(() => {});
+mdl.onchange = () => {
+  clearTimeout(mTimer);
+  if (mdl.value === mCur) { note(''); return; }
+  note(LC.t('chatp.s.onchange.02'));
+  mTimer = setTimeout(async () => { mCur = mdl.value; await window.APP.call('side_model', { set: mdl.value }); note(LC.t('chatp.s.onchange.03')); setTimeout(() => note(''), 2500); term.focus(); }, 1500);
+};
+loadSteps();
+/* 右欄 AI 切換＋偵測不到時的安裝教學（2026-11-12 作者）：主程序 ptyStart 送 pty:cli {cli, found, mac, mode, fail, url, inst}；選擇存 settings（side_cli）
+   一鍵安裝＋自動登入（2026-11-13 作者）：〔安裝〕＝主程序在下方終端跑官方安裝器（mode install）→ 裝好自動偵測 → 沒登入自動跑登入（mode login，CLI 自己開瀏覽器；〔打開登入頁〕再開一次）→ 登入完自動接回 AI。
+   手動步驟收在「手動安裝」裡（安裝器失敗或想自己來時用） */
+const CLI = { claude: 'Claude Code', codex: 'Codex' };
+const GUIDE = {   /* 指令照官方文件（Claude Code：claude.ai 安裝器；Codex：官方安裝器 chatgpt.com/codex/install.sh（Mac，裝到 ~/.local/bin）／install.ps1（Windows，裝到 %LOCALAPPDATA%\Programs\OpenAI\Codex\bin），都不用 Node／Homebrew；2026-11-13） */
+  claude: { doc: [[LC.t('chatp.s.GUIDE.01'), 'https://docs.claude.com/en/docs/claude-code/setup']], acct: LC.t('chatp.s.GUIDE.02'),
+    steps: m => [[LC.t('chatp.c.steps.01', { v: (m ? LC.t('chatp.s.steps.01') : LC.t('chatp.s.steps.02')) + '' }), m ? 'curl -fsSL https://claude.ai/install.sh | bash' : 'irm https://claude.ai/install.ps1 | iex'],
+      [LC.t('chatp.s.steps.03'), 'claude auth login'],
+      [LC.t('chatp.s.steps.04'), '']] },
+  codex: { doc: [[LC.t('chatp.s.GUIDE.03'), 'https://developers.openai.com/codex/cli'], [LC.t('side.x.009'), 'https://github.com/openai/codex']], acct: LC.t('chatp.s.GUIDE.04'),
+    steps: m => [[LC.t('chatp.c.steps.02', { v: (m ? LC.t('chatp.s.steps.05') : ' PowerShell') + '' }), m ? 'curl -fsSL https://chatgpt.com/codex/install.sh | sh' : 'irm https://chatgpt.com/codex/install.ps1 | iex'],
+      [LC.t('chatp.s.steps.06'), 'codex login'],
+      [LC.t('chatp.s.steps.07'), '']] },
+};
+let cliNow = 'claude', cliMac = true;
+function cliNote() { const cdx = cliNow === 'codex', chat = !document.getElementById('chat').hidden; note(cdx ? tf(chat ? 'codexChat' : 'codexTerm', { key: cliMac ? '⌘R' : 'Ctrl+R' }) : ''); }   // 對話／終端機切換時 setView 也會叫
+/* cdx #33：切換 CLI／重啟後到終端機起來（主程序 pty:cli starting=false）前，切換鈕與重啟鈕 disabled；保險 7 秒自動解開 */
+let lockT = 0;
+function cliLock(on) { clearTimeout(lockT); for (const b of [...document.querySelectorAll('.seg button'), document.getElementById('restart')]) b.disabled = !!on; if (on) lockT = setTimeout(() => cliLock(false), 7000); }
+const $g = id => document.getElementById(id);
+function copyText(t) { const done = () => true; if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(done, () => copyOld(t)); return Promise.resolve(copyOld(t)); }
+function copyOld(t) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok; }
+function gBtn(id, txt, cls, fn, title) { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = txt; if (cls) b.className = cls; if (title) b.title = title; b.onclick = fn; return b; }
+function guideDraw(st) {
+  const g = $g('guide'); clearTimeout(stuckT); const pr = st && ['run', 'plan', 'quota'].includes(st.probe) ? st.probe : '';   // aiboard D4：試一句中／方案不含／額度用完也擋一張說明
+  if (!st || (st.found && st.mode === 'run' && st.auth !== 'expired' && !pr)) { if (!g.hidden) { g.hidden = true; g.replaceChildren(); fit(); } delete g.dataset.auth; return; }
+  const G = GUIDE[st.cli], nm = CLI[st.cli], h = document.createElement('h2'), sub = document.createElement('p'); sub.className = 'sub';
+  const acts = document.createElement('div'); acts.className = 'acts';
+  const stx = document.createElement('span'); stx.className = 'st'; stx.id = 'guideSt'; stx.setAttribute('role', 'status');
+  const say = t => { const s = $g('guideSt'); if (s) s.textContent = t; };
+  const redetect = gBtn('redetect', TX.gRedetect, st.found ? '' : (st.inst ? '' : 'go'), async () => { const go = $g('redetect'); go.disabled = true; say(TX.gDetecting); const r = await window.APP.call('side_cli', { redetect: true }).catch(() => null); go.disabled = false; say(r && r.found ? '' : tf('gStillMiss', { cli: nm })); }, TX.gRedetectTip);
+  const X = { cli: nm, os: st.mac ? 'Mac' : 'Windows', acct: G.acct, plan: st.cli === 'codex' ? TX.acctCodex : TX.acctClaude, app: (window.APP && window.APP.name) || 'Atro' };
+  const acct = document.createElement('p'); acct.className = 'acct'; acct.id = 'guideAcct'; acct.textContent = tf('gAcct', { plan: X.plan });   // aiboard U3：登入前講清楚要哪種方案
+  const off = st.offline && st.mode !== 'run' ? Object.assign(document.createElement('p'), { className: 'sub off', id: 'guideOff', textContent: LC.t('side.gOffline') }) : null;   // aifirst F1：離線＝本機剪輯照常，網路回來再接 AI
+  const parts = off ? [h, off, sub] : [h, sub], why = st.why && TX.why && TX.why[st.why] ? TX.why[st.why] + (/[。！？]$/.test(TX.why[st.why]) ? '' : ' ') + TX.next[st.why] : '';   // 中日文句號後不加空格   // aiboard U2：失敗白話原因＋下一步
+  const relogin = cls => gBtn('login', TX.gSwitch, cls == null ? 'go' : cls, () => { window.APP.call('side_cli', { login: true }).catch(() => {}); }, tf('gSwitchTip', X));
+  let help = !!st.fail || st.auth === 'expired' || pr === 'plan' || pr === 'quota';   // aiboard U1：失敗或卡住才出現〔複製求救提示詞〕
+  const skipB = st.mode !== 'install' && st.mode !== 'login' && st.mode !== 'run' && st.first ? gBtn('aiLater', TX.gSkip, '', async () => { const r = await window.APP.call('side_cli', { skip: true }).catch(() => null); if (r) say(TX.gSkipped); }, TX.gSkipTip) : null;   // aiboard D1：第一次可以先不接
+  if (pr === 'run' && st.mode === 'run') {   // aiboard D4：登入後自動試一句
+    g.setAttribute('aria-busy', 'true'); g.dataset.auth = 'probe'; h.textContent = TX.gProbeH; sub.textContent = tf('gProbeP', X);
+  } else if (pr === 'plan' && st.mode === 'run') {
+    g.removeAttribute('aria-busy'); g.dataset.auth = 'plan'; h.textContent = tf('gPlanH', X); sub.textContent = tf('gPlanP', X);
+    acts.append(relogin(), gBtn('probeAgain', TX.gProbeAgain, '', () => { window.APP.call('side_cli', { probe: true }).catch(() => {}); }, TX.gProbeAgainTip));
+  } else if (pr === 'quota' && st.mode === 'run') {
+    g.removeAttribute('aria-busy'); g.dataset.auth = 'quota'; h.textContent = tf('gQuotaH', X); sub.textContent = tf('gQuotaP', X);
+    acts.append(gBtn('probeAgain', TX.gProbeAgain, 'go', () => { window.APP.call('side_cli', { probe: true }).catch(() => {}); }, TX.gProbeAgainTip), relogin(''));
+  } else if (st.mode === 'install') {   // 安裝中：輸出在下方終端機
+    g.setAttribute('aria-busy', 'true'); g.dataset.auth = 'installing'; h.textContent = tf('gInstH', X); sub.textContent = TX.gInstP;
+    if (!st.stuck) stuckT = setTimeout(() => { if (lastGuide === st) guideDraw(Object.assign({}, st, { stuck: true })); }, STUCK_MS);   // 卡住（太久沒結束）也給求救鈕
+  } else if (st.mode === 'login') {   // 登入中：CLI 自己開瀏覽器
+    g.removeAttribute('aria-busy'); g.dataset.auth = 'login'; h.textContent = tf('gLoginH', X);
+    sub.textContent = tf('gLoginP', X) + (st.cli === 'claude' ? ' ' + TX.gLoginCode : '');
+    if (!st.stuck) stuckT = setTimeout(() => { if (lastGuide === st) guideDraw(Object.assign({}, st, { stuck: true })); }, STUCK_MS);
+    acts.append(gBtn('loginOpen', TX.gOpen, 'go', async () => { const r = await window.APP.call('side_cli', { openLogin: true }).catch(() => null); say(r && r.ok ? TX.gOpenOk : TX.gOpenWait); }, TX.gOpenTip));
+  } else if (st.found && st.auth === 'expired') {   // N2：登入過期（狀態指令、終端機或對話看到登入失效）
+    g.removeAttribute('aria-busy'); g.dataset.auth = 'expired'; h.textContent = tf('gExpH', X); sub.textContent = tf('gExpP', X);
+    acts.prepend(gBtn('login', TX.gRelogin, 'go', () => { window.APP.call('side_cli', { login: true }).catch(() => {}); }, tf('gReloginTip', X)), redetect);
+  } else if (st.found) {   // 裝了但沒登入
+    g.removeAttribute('aria-busy'); g.dataset.auth = 'out'; h.textContent = tf('gOutH', X); sub.textContent = why || TX.gOutP; parts.push(acct);
+    acts.prepend(gBtn('login', TX.gLogin, 'go', () => { window.APP.call('side_cli', { login: true }).catch(() => {}); }, TX.gLoginTip)); acts.append(redetect);
+  } else {   // 沒裝：一鍵安裝＋手動步驟
+    g.removeAttribute('aria-busy'); g.dataset.auth = 'none'; h.textContent = tf('gNoneH', X);
+    sub.textContent = st.fail === 'install' ? (why || TX.gNoneFail) : st.inst ? TX.gNoneP : TX.gNoneManP; parts.push(acct);
+    if (st.inst) acts.prepend(gBtn('install', TX.gInstall, 'go', () => { $g('install').disabled = true; say(TX.gPrep); window.APP.call('side_cli', { install: true }).catch(() => {}); }, tf('gInstallTip', X)));
+    acts.append(redetect);
+    const det = document.createElement('details'); det.className = 'man'; const sm = document.createElement('summary'); sm.textContent = TX.gManual; det.append(sm);
+    const ol = document.createElement('ol');
+    for (const [txt, cmd] of G.steps(!!st.mac)) {
+      const li = document.createElement('li'); li.append(txt);
+      if (cmd) { const row = document.createElement('div'); row.className = 'cmd'; const c = document.createElement('code'); c.textContent = cmd;
+        const cp = document.createElement('button'); cp.type = 'button'; const cpI = '<svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5V3.9a1.4 1.4 0 0 0-1.4-1.4H3.9a1.4 1.4 0 0 0-1.4 1.4v5.2a1.4 1.4 0 0 0 1.4 1.4h1.6"/></svg>'; cp.innerHTML = cpI; cp.title = LC.t('chatp.s.guideDraw.01'); cp.setAttribute('aria-label', LC.t('chatp.s.guideDraw.01')); cp.onclick = async () => { const ok = await copyText(cmd); cp.title = ok === false ? LC.t('chatp.s.onclick.01') : LC.t('chatp.s.onclick.02'); cp.setAttribute('aria-label', cp.title); cp.innerHTML = ok === false ? '<svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>' : '<svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>'; setTimeout(() => { cp.innerHTML = cpI; cp.title = LC.t('chatp.s.guideDraw.01'); cp.setAttribute('aria-label', LC.t('chatp.s.guideDraw.01')); }, 1500); };   /* icon88：只留 icon */
+        const ps = document.createElement('button'); ps.type = 'button'; ps.innerHTML = '<svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 3.5l4 4.5-4 4.5M8 12.5h5.5"/></svg>'; ps.title = LC.t('chatp.s.guideDraw.02'); ps.setAttribute('aria-label', LC.t('chatp.s.guideDraw.03')); ps.onclick = () => { window.APP.ptyWrite(cmd); term.focus(); };
+        row.append(c, cp, ps); li.append(row); }
+      ol.append(li);
+    }
+    det.append(ol); det.ontoggle = () => fit(); parts.push(acts); if (help || st.stuck) parts.push(helpBox(st)); parts.push(det); if (skipB) acts.append(skipB); acts.append(stx);
+    for (const [t, u] of G.doc) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t; acts.insertBefore(a, stx); }
+    lastGuide = st; g.replaceChildren(...parts); g.hidden = false; fit(); return;
+  }
+  if (skipB) acts.append(skipB); acts.append(stx); parts.push(acts); if (help || st.stuck) parts.push(helpBox(st)); lastGuide = st; g.replaceChildren(...parts); g.hidden = false; fit();
+}
+/* aiboard U1：〔複製求救提示詞〕＋一行說明＋可展開預覽。內容由主程序組（side_cli helpPrompt：第 5 節草稿＋作業系統＋卡在哪一步＋終端機最後 40 行，已遮使用者名稱、家目錄、信箱） */
+let stuckT = 0, lastGuide = null; const STUCK_MS = Number(window.__stuckMs) || 90000;
+function helpBox() {
+  const box = document.createElement('div'); box.className = 'help'; box.id = 'guideHelp';
+  const acts = document.createElement('div'); acts.className = 'acts'; const st2 = document.createElement('span'); st2.className = 'st'; st2.id = 'helpSt'; st2.setAttribute('role', 'status');
+  const get = async copy => { const r = await window.APP.call('side_cli', { helpPrompt: true, copy: !!copy }).catch(() => null); return r && r.text ? (copy ? r : r.text) : ''; };
+  const b = gBtn('helpCopy', TX.helpCopy, '', async () => { const r = await get(true), t = r ? r.text : ''; const ok = !!t && r.copied !== false; st2.textContent = ok ? TX.helpCopied : TX.helpCopyFail; if (!ok && t) { det.open = true; pre.textContent = t; } }, TX.helpCopyTip);   // rv1207：複製失敗但有文字＝展開預覽（原本 ok＝!!t，這段永遠進不來）
+  b.insertAdjacentHTML('afterbegin', '<svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="vertical-align:-3px;margin-right:6px"><rect x="5.5" y="5.5" width="8" height="8" rx="1.4"/><path d="M10.5 5.5V3.9a1.4 1.4 0 0 0-1.4-1.4H3.9a1.4 1.4 0 0 0-1.4 1.4v5.2a1.4 1.4 0 0 0 1.4 1.4h1.6"/></svg>');   // 同手動步驟的複製圖示
+  acts.append(b, st2);
+  const hn = document.createElement('p'); hn.className = 'hn'; hn.textContent = TX.helpNote;
+  const det = document.createElement('details'), sm = document.createElement('summary'), pre = document.createElement('pre'); pre.id = 'helpPre'; sm.textContent = TX.helpPreview; det.append(sm, pre);
+  det.ontoggle = async () => { if (det.open) pre.textContent = await get(); fit(); };
+  box.append(acts, hn, det); return box;
+}
+function cliDraw(st) {
+  cliNow = st && st.cli === 'codex' ? 'codex' : 'claude';
+  for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b.dataset.cli === cliNow));
+  const cdx = cliNow === 'codex'; $g('modelLab').hidden = cdx; mdl.hidden = cdx; document.title = CLI[cliNow];
+  if (st && typeof st.mac === 'boolean') cliMac = st.mac; cliNote();
+  for (const b of document.querySelectorAll('.seg button')) b.dataset.tip = tf('cliTip', { cli: CLI[b.dataset.cli] });
+  $g('restart').dataset.tip = tf('restartTip', { cli: CLI[cliNow] }); $g('restart').setAttribute('aria-label', TX.restartAria);
+  if (st && 'starting' in st) cliLock(!!st.starting);
+  if (st && typeof st.found === 'boolean') guideDraw(st);   // null＝終端機還沒啟動，先不判斷
+}
+window.APP.on('pty:cli', cliDraw);
+for (const b of document.querySelectorAll('.seg button')) b.onclick = async () => { if (b.dataset.cli === cliNow || b.disabled) return; const was = cliNow; cliLock(true); cliDraw({ cli: b.dataset.cli }); const r = await window.APP.call('side_cli', { set: b.dataset.cli }).catch(() => null); if (r && r.busy) { cliDraw(Object.assign({}, r, { starting: true })); note(tf('starting', { cli: CLI[r.cli || was] })); return; } if (r) cliDraw(r); if (document.getElementById('chat').hidden) term.focus(); };
+window.APP.call('side_cli').then(r => { if (r) cliDraw(r); }).catch(() => {});
+/* AI 回合（2026-11-05）：①偵測 claude 忙碌（畫面出現「esc to interrupt」）→ 回報主程序（hooks 失效時的保險）；②處理中／重播提示、解除凍結；③「AI 剛做了什麼」清單 */
+let aiPty = '';
+function aiScan() {
+  const b = term.buffer.active, L = []; const y0 = b.type === 'alternate' ? 0 : b.viewportY;
+  for (let i = y0; i < Math.min(b.length, y0 + term.rows); i++) { const l = b.getLine(i); if (l) L.push(l.translateToString(true)); }
+  const all = L.join('\n'); const busy = /esc to interrupt/i.test(all) || /…\s*\((?:\d+h\s*)?(?:\d+m\s*)?\d+s\s*·/.test(all),   /* 忙碌：舊版顯示「esc to interrupt」，2.1.3xx 只剩「✶ Wibbling… (17s · ↓ 2.6k tokens）」 */ ask = /Do you want to|❯ 1\. Yes|Yes, and don/i.test(all), intr = /Interrupted/i.test(L.slice(-14).join('\n'));
+  const k = [busy, ask, intr].map(Number).join(''); if (k !== aiPty) { aiPty = k; window.APP.call('ai_pty', { busy, ask, intr }).catch(() => {}); }
+}
+let aiScanT = null; window.APP.on('pty:data', () => { clearTimeout(aiScanT); aiScanT = setTimeout(aiScan, 150); }); setInterval(aiScan, 800);
+const $a = id => document.getElementById(id);
+let aiOpen = false;
+try { aiOpen = localStorage.getItem('ai.listOpen') === '1'; } catch (e) {}
+function aiDraw(st) {
+  st = st || {}; const busy = st.state === 'busy' || st.state === 'replay';
+  $a('aiBusy').hidden = !busy; $a('aiDot').style.display = st.state === 'busy' ? '' : 'none';
+  $a('aiMsg').textContent = st.state === 'replay' ? LC.t('chatp.c.aiDraw.01', { v: (st.text || '') + '', v2: (st.n ? LC.t('shared.x.sepGap') + st.n : '') + '' }) : st.text || (document.getElementById('chat').hidden ? LC.t('chatp.s.aiDraw.01') : TXT.busy_chat);
+  $a('aiUn').hidden = !(st.state === 'busy' && st.canUnfreeze); $a('aiSkip').hidden = st.state !== 'replay';
+  const list = st.list || []; $a('aiLast').hidden = busy || !list.length; $a('aiList').hidden = busy || !list.length || !aiOpen;
+  $a('aiCnt').textContent = list.length ? LC.t('chatp.c.aiDraw.02', { length: list.length + '' }) : ''; $a('aiHd').setAttribute('aria-expanded', String(aiOpen));
+  $a('aiList').replaceChildren(...list.map((it, i) => { const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button'; const k = document.createElement('span'); k.className = 'k'; k.textContent = it.kindName || ''; const l = document.createElement('span'); l.className = 'l'; l.textContent = it.label; l.title = it.label; b.append(k, l); b.onclick = () => { $a('aiList').querySelectorAll('button').forEach(x => x.removeAttribute('aria-current')); b.setAttribute('aria-current', 'true'); window.APP.call('ai_jump', { i }); }; li.append(b); return li; }));
+  $a('ai').hidden = !busy && !list.length; fit();
+}
+window.APP.on('ai:state', aiDraw);
+$a('aiUn').onclick = () => window.APP.call('ai_unfreeze');
+$a('aiSkip').onclick = () => window.APP.call('ai_skip');
+$a('aiHd').onclick = () => { aiOpen = !aiOpen; try { localStorage.setItem('ai.listOpen', aiOpen ? '1' : '0'); } catch (e) {} $a('aiList').hidden = !aiOpen; $a('aiHd').setAttribute('aria-expanded', String(aiOpen)); fit(); };
+window.APP.call('ai_state').then(aiDraw).catch(() => {});
+/* A8 S6：「正在做」卡片（頁面舞台回報 ai_stage_state → 主程序轉 'aistage'）：標題（正在做 i／n｜想一下…｜做完了，共 n 步｜X 的 i／n）＋一句話（跟游標旁同一句）＋〔停〕〔1×／2×〕〔跳到結果〕；⌘.（Win：Ctrl+.）＝停 */
+(() => {
+  const $s = id => document.getElementById(id), MAC = /Mac/.test(navigator.platform), KEY = MAC ? '⌘.' : 'Ctrl+.'; let st = { on: false }, hideT = 0;
+  const T = (k, a) => LC.t(k, a);
+  const tips = () => { $s('asStop').setAttribute('aria-label', T('aistage.btn.stop')); $s('asStop').title = T('aistage.btn.stop.tip', { key: KEY });
+    $s('asSkip').setAttribute('aria-label', T('aistage.btn.skip')); $s('asSkip').title = T('aistage.btn.skip.tip');
+    $s('asSpd').title = T('aistage.btn.speed.tip'); $s('asSpd').setAttribute('aria-label', T('aistage.btn.speed.tip')); };   /* 靜態 data-i18n-title 先套（只有名稱），這裡補上帶快捷鍵的完整說明 */
+  tips(); document.addEventListener('DOMContentLoaded', tips);
+  function draw(s) {
+    st = s || { on: false }; clearTimeout(hideT); const el = $s('aiStage'); el.hidden = !st.on; if (!st.on) { fit && fit(); return; }
+    const ph = st.phase || 'doing'; el.classList.toggle('bad', ph === 'failed'); el.classList.toggle('done', ph === 'done');
+    $s('asTtl').textContent = st.ttl ? st.ttl : ph === 'think' ? T('aistage.card.think') : ph === 'done' ? T('aistage.card.done', { n: st.n || 0 }) : ph === 'phase' ? T('aistage.card.phase', { step: st.step || '', i: st.i || 0, n: st.n || 0 }) : T('aistage.card.doing', { i: st.i || 0, n: st.n || 0 });
+    $s('asWhy').textContent = ph === 'failed' ? T('aistage.card.failed', { why: st.why || '' }) : st.why || st.text || '';
+    const run = ph === 'doing' || ph === 'think' || ph === 'phase'; $s('asStop').hidden = !(run || ph === 'failed'); $s('asSkip').hidden = ph !== 'doing'; $s('asSpd').hidden = ph !== 'doing' && ph !== 'think'; $s('asSpd').textContent = (st.speed >= 2 ? 2 : 1) + '×'; fit && fit();
+  }
+  const ctl = (act, v) => window.APP.call('ai_stage_ctl', { act, v }).catch(() => {});
+  $s('asStop').onclick = () => ctl('stop'); $s('asSkip').onclick = () => ctl('skip'); $s('asSpd').onclick = () => ctl('speed', (st.speed >= 2 ? 1 : 2));
+  document.addEventListener('keydown', e => { if (!st.on || !(MAC ? e.metaKey : e.ctrlKey) || e.key !== '.') return; e.preventDefault(); ctl('stop'); }, true);
+  window.APP.on('aistage', draw); window.APP.call('ai_stage_get').then(draw).catch(() => {});
+})();
+</script>
+<script>
+/* AI 對話模式（W12，2026-11-17 作者 #1／#4；主程序 main.js chatCmd、ai_chat.js）：
+   chat:ev 事件（user／text／tool／tool_done／ask／answered／result／error／init）畫成氣泡；連續的工具收成一行「正在剪輯…」（做完＝「做了 N 個動作」），點開看每一步；
+   權限詢問＝卡片〔允許〕〔拒絕〕；chat:sug＝AI 主動建議（點一下送出），✕／下緣〔建議〕關閉；頂列 >_ 切回終端機。 */
+/* 介面字串表（W12；1.0 前抽成單一語言檔）：鍵＝用途；{x}＝佔位符；註解＝位置與字數上限（按鈕 ≤6 字、不加括號） */
+const TXT = {
+  empty_h: LC.t('chat.empty_h'),   // 空對話標題（≤12 字）
+  empty_p: LC.t('chat.empty_p'),   // 空對話說明（≤40 字）
+  thinking: LC.t('chat.thinking'),   // 等待動畫的 aria-label
+  tools_run: LC.t('chat.tools_run'), tools_done: LC.t('chat.tools_done'),   // 工具收合列（按鈕，≤6 字）
+  ask_q: LC.t('chat.ask_q'),   // 權限卡片標題
+  ask_wait: LC.t('chat.ask_wait'),   // 權限卡片小標：AI 停下來等使用者按（≤6 字）
+  ask_detail: LC.t('chat.ask_detail'),   // 權限卡片預設收起的展開標題（≤4 字）
+  plan_h: LC.t('chat.plan_h'), plan_all: LC.t('chat.plan_all'), plan_each: LC.t('chat.plan_each'), plan_cancel: LC.t('chat.plan_cancel'),   // 計畫卡片：標題／三顆按鈕（≤6 字）
+  plan_all_done: LC.t('chat.plan_all_done'), plan_each_done: LC.t('chat.plan_each_done'), plan_cancel_done: LC.t('chat.plan_cancel_done'), plan_over: LC.t('chat.plan_over'),   // 計畫卡片按下後／回合結束的狀態
+  ask_yes: LC.t('chat.ask_yes'), ask_no: LC.t('chat.ask_no'), ask_yes_done: LC.t('chat.ask_yes_done'), ask_no_done: LC.t('chat.ask_no_done'),   // 權限卡片按鈕／結果（≤6 字）
+  res_turns: LC.t('chat.res_turns'), res_fail: LC.t('chat.res_fail'),   // 結果錯誤（≤20 字）
+  send: LC.t('chat.send'), stop: LC.t('chat.stop'),   // 輸入列按鈕（≤6 字）
+  send_tip: LC.t('chat.send_tip'), stop_tip: LC.t('chat.stop_tip'),
+  need_setup: LC.t('chat.need_setup'), send_fail: LC.t('chat.send_fail'),
+  sug_close_tip: LC.t('chat.sug_close_tip'), sug_close: LC.t('chat.sug_close'), sug_send_tip: LC.t('chat.sug_send_tip'),
+  sug_btn: LC.t('chat.sug_btn'), sug_tip: LC.t('chat.sug_tip'),   // 下緣開關（≤6 字）
+  to_term: LC.t('chat.to_term'), to_chat: LC.t('chat.to_chat'), term_aria: LC.t('chat.term_aria'),
+  new_chat: LC.t('chat.new_chat'), new_chat_aria: LC.t('chat.new_chat_aria'),
+  q_ph: LC.t('chat.q_ph'), q_aria: LC.t('chat.q_aria'), log_aria: LC.t('chat.log_aria'), sug_aria: LC.t('chat.sug_aria'),
+  busy_chat: LC.t('chat.busy_chat'),   // 右欄下方 AI 回合狀態（對話模式）
+  step_prefix: LC.t('chat.step_prefix'),   // 「指定修改動作」插進輸入框的前綴
+  mem_card: LC.t('mem.card'), mem_undone: LC.t('mem.card_undone'), mem_edited: LC.t('mem.card_edited'), mem_deleted: LC.t('mem.card_deleted'), mem_first: LC.t('mem.card_first'),   // AI 記憶：「已記住」小卡
+  mem_undo: LC.t('mem.card_undo'), mem_edit: LC.t('mem.card_edit'), mem_save: LC.t('mem.card_save'), mem_cancel: LC.t('mem.card_cancel'), mem_edit_aria: LC.t('mem.card_edit_aria'),
+  mem_err_long: LC.t('mem.err_long'), mem_err_dup: LC.t('mem.err_dup'), mem_err_full: LC.t('mem.err_full'), mem_err_empty: LC.t('mem.err_empty'), mem_err_other: LC.t('mem.err_other'),
+};
+const tx = (k, o) => String(TXT[k] == null ? k : TXT[k]).replace(/\{(\w+)\}/g, (m, x) => o && o[x] != null ? String(o[x]) : m);
+(() => {
+  const $ = id => document.getElementById(id), msgs = $('msgs'), q = $('q'), send = $('send');
+  q.placeholder = tx('q_ph'); q.setAttribute('aria-label', tx('q_aria')); msgs.setAttribute('aria-label', tx('log_aria')); $('sug').setAttribute('aria-label', tx('sug_aria'));
+  $('sugTg').textContent = tx('sug_btn'); $('sugTg').title = tx('sug_tip'); $('newChat').title = tx('new_chat'); $('newChat').setAttribute('aria-label', tx('new_chat_aria')); $('viewTerm').setAttribute('aria-label', tx('term_aria'));
+  let view = 'chat', busy = false, lastSt = null, grp = null, grps = [], sugOn = true, sugList = [];
+  const texts = {}, asks = {}, tools = {}; let planCard = null;
+  const svg = (d, w) => '<svg class="' + (w || 'ico') + '" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>';
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const atBottom = () => msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60;
+  const down = (force) => { if (force || atBottom()) requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; }); };
+  /* 簡單格式：段落、- / 1. 條列、**粗體**、`程式碼`、# 標題（只用 textContent 組，不吃 HTML） */
+  function inline(parent, s) { const re = /(\*\*[^*]+\*\*|`[^`]+`)/g; let i = 0, m; while ((m = re.exec(s))) { if (m.index > i) parent.append(s.slice(i, m.index)); const t = m[0]; parent.append(t[0] === '`' ? el('code', '', t.slice(1, -1)) : el('b', '', t.slice(2, -2))); i = m.index + t.length; } if (i < s.length) parent.append(s.slice(i)); }
+  function md(box, src) {
+    box.replaceChildren(); let list = null, para = null;
+    for (const raw of String(src || '').replace(/\r/g, '').split('\n')) {
+      const line = raw.replace(/\s+$/, ''), li = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/), hd = line.match(/^#{1,6}\s+(.*)$/);
+      if (!line.trim()) { list = null; para = null; continue; }
+      if (li) { const ord = /^\s*\d/.test(line); if (!list || list.tagName !== (ord ? 'OL' : 'UL')) { list = el(ord ? 'ol' : 'ul'); box.append(list); } const x = el('li'); inline(x, li[1]); list.append(x); para = null; continue; }
+      list = null; if (hd) { const h = el('h4'); inline(h, hd[1]); box.append(h); para = null; continue; }
+      if (/^\s*```/.test(line) || /^\s*\|/.test(line)) continue;
+      if (!para) { para = el('p'); box.append(para); } else para.append(document.createElement('br')); inline(para, line);
+    }
+  }
+  function empty() { if (msgs.querySelector('.bub, .ask, .tools, .sys, .memc')) { const e = msgs.querySelector('.empty'); if (e) e.remove(); return; } if (!msgs.querySelector('.empty')) { const e = el('div', 'empty'); e.append(el('b', '', tx('empty_h')), tx('empty_p')); msgs.append(e); } }
+  function dots(on) { let d = msgs.querySelector('.dots'); if (!on) { if (d) d.remove(); return; } if (!d) { d = el('div', 'dots'); d.setAttribute('aria-label', tx('thinking')); d.append(el('i'), el('i'), el('i')); } msgs.append(d); down(); }
+  function grpDraw(g) {
+    const n = g.items.length, running = g.items.some(x => !x.done) || (busy && g === grp);
+    g.btn.innerHTML = running ? '<span class="sp" aria-hidden="true"></span>' : svg('<path d="m6 4 4 4-4 4"/>', 'chev');
+    g.btn.append(running ? tx('tools_run') : tx('tools_done', { n })); g.btn.className = running ? 'run' : '';
+    g.ul.replaceChildren(...g.items.map(x => { const li = el('li'); li.append(el('span', 's' + (x.ok === false ? ' bad' : ''), x.done ? (x.ok === false ? '✗' : '✓') : '…'), el('span', '', x.label)); li.title = x.detail || x.label; return li; }));
+  }
+  /* AI 記憶小卡：AI 用 cli.js memory add 寫入成功後，App（不是 AI 的文字）插這張卡；〔撤銷〕＝刪掉那條，〔修改〕＝就地改字。改動以 mem_state 事件回寫（重新載入對話紀錄時照順序重播） */
+  const memCards = {}, memErr = r => r && r.code === 'long' ? tx('mem_err_long', { max: 80 }) : r && r.code === 'dup' ? tx('mem_err_dup') : r && r.code === 'full' ? tx('mem_err_full', { max: 40 }) : r && r.code === 'empty' ? tx('mem_err_empty') : tx('mem_err_other');
+  function memCard(ev) {
+    const c = { rid: ev.rid, text: ev.text, state: 'on', first: !!ev.first, edit: false, err: '' }, box = el('div', 'memc'); box.setAttribute('role', 'group');
+    const ic = el('span', 'ic'); ic.innerHTML = svg('<path d="M4.5 2.2h7a1 1 0 0 1 1 1v10.6L8 11l-4.5 2.8V3.2a1 1 0 0 1 1-1Z"/>'); const bd = el('div', 'bd'), ab = el('div', 'ab');
+    const ib = (d, tip, fn) => { const b = el('button'); b.type = 'button'; b.title = tip; b.setAttribute('aria-label', tip); b.innerHTML = svg(d); b.onclick = fn; return b; };
+    const call = (a, ok) => window.APP.call('memory', Object.assign({ card: true }, a)).then(r => { if (r && r.ok) ok && ok(r); else if (r && r.code === 'missing') { c.state = 'deleted'; c.edit = false; c.draw(); } else { c.err = memErr(r); c.draw(); } }).catch(() => { c.err = tx('mem_err_other'); c.draw(); });
+    c.draw = () => {
+      ab.replaceChildren(); const live = c.state === 'on' || c.state === 'edited'; box.className = 'memc' + (live ? '' : ' gone');
+      if (c.edit) {
+        const inp = el('input'); inp.type = 'text'; inp.value = c.text; inp.maxLength = 80; inp.setAttribute('aria-label', tx('mem_edit_aria'));
+        const go = () => { const v = inp.value.trim(); if (v === c.text) { c.edit = false; c.draw(); return; } call({ op: 'edit', id: c.rid, text: v }, r => { c.text = r.rule.text; c.state = 'edited'; c.edit = false; c.err = ''; c.draw(); }); };
+        inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); go(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); c.edit = false; c.err = ''; c.draw(); } };
+        bd.replaceChildren(inp); if (c.err) bd.append(el('small', '', c.err)); ab.append(ib('<path d="m3.5 8.5 3 3 6-6.5"/>', tx('mem_save'), go), ib('<path d="m4 4 8 8M12 4l-8 8"/>', tx('mem_cancel'), () => { c.edit = false; c.err = ''; c.draw(); })); setTimeout(() => inp.focus(), 0); return;
+      }
+      bd.replaceChildren(el('span', '', tx(c.state === 'undone' ? 'mem_undone' : c.state === 'edited' ? 'mem_edited' : c.state === 'deleted' ? 'mem_deleted' : 'mem_card', { text: c.text })));
+      if (c.first && c.state === 'on') bd.append(el('small', '', tx('mem_first'))); if (c.err) bd.append(el('small', '', c.err));
+      if (live) ab.append(ib('<path d="M3.5 6.5h6a3 3 0 0 1 0 6H6"/><path d="m6 3.8-2.7 2.7L6 9.2"/>', tx('mem_undo'), () => call({ op: 'del', id: c.rid })), ib('<path d="m10.6 2.8 2.6 2.6-7.4 7.4-3.1.5.5-3.1z"/>', tx('mem_edit'), () => { c.edit = true; c.err = ''; c.draw(); }));
+    };
+    box.append(ic, bd, ab); memCards[ev.rid] = c; msgs.append(box); c.draw();
+  }
+  function on(ev) {
+    if (!ev || !ev.t) return; const stick = atBottom();
+    if (ev.t === 'user') { grp = null; const b = el('div', 'bub me', ev.text); msgs.append(b); setBusy(true); }
+    else if (ev.t === 'text') { let b = texts[ev.id]; if (!b) { grp = null; b = texts[ev.id] = el('div', 'bub ai'); msgs.append(b); } md(b, ev.full); b.hidden = /^\s*【計畫】/.test(ev.full); }   /* 計畫文字改由計畫卡片顯示 */
+    else if (ev.t === 'tool') { if (tools[ev.id]) return; if (!grp) { const box = el('div', 'tools'), btn = el('button'); btn.type = 'button'; btn.setAttribute('aria-expanded', 'false'); const ul = el('ul'); ul.hidden = true;
+        btn.onclick = () => { ul.hidden = !ul.hidden; btn.setAttribute('aria-expanded', String(!ul.hidden)); }; box.append(btn, ul); msgs.append(box); grp = { box, btn, ul, items: [] }; grps.push(grp); }
+      const it = tools[ev.id] = { label: ev.label, detail: ev.detail, done: false, g: grp }; grp.items.push(it); grpDraw(grp); }
+    else if (ev.t === 'tool_done') { const it = tools[ev.id]; if (it) { it.done = true; it.ok = ev.ok; if (ev.err) it.detail = ev.err; grpDraw(it.g); } }
+    else if (ev.t === 'ask') { grp = null; const c = el('div', 'ask'); c.setAttribute('role', 'group'); c.append(el('div', 'wait', tx('ask_wait')), el('div', 'q', tx('ask_q', { what: ev.label }))); if (ev.detail) { const dt = el('details', 'dt'); dt.append(el('summary', '', tx('ask_detail')), el('pre', '', ev.detail)); c.append(dt); }
+      const acts = el('div', 'acts'), y = el('button', 'go', tx('ask_yes')), n = el('button', '', tx('ask_no')); y.type = n.type = 'button';
+      const ans = allow => { y.disabled = n.disabled = true; window.APP.call('chat', { answer: ev.rid, allow, input: ev.input }).catch(() => {}); };
+      y.onclick = () => ans(true); n.onclick = () => ans(false); acts.append(y, n); c.append(acts); asks[ev.rid] = c; msgs.append(c); y.focus({ preventScroll: true }); }
+    else if (ev.t === 'plan') { grp = null; const c = el('div', 'ask plan'); c.setAttribute('role', 'group'); c.append(el('div', 'wait', tx('ask_wait')), el('div', 'q', tx('plan_h'))); const ol = el('ol'); for (const it of ev.items) { const li = el('li', '', it.text); li.append(el('i', '', it.type)); ol.append(li); } c.append(ol);
+      const acts = el('div', 'acts'), y = el('button', 'go', tx('plan_all')), e = el('button', '', tx('plan_each')), n = el('button', '', tx('plan_cancel')); y.type = e.type = n.type = 'button';
+      const pick = (m, k) => { acts.replaceWith(el('div', 'st', tx(k))); planCard = null; window.APP.call('chat', { plan: m }).catch(() => {}); };
+      y.onclick = () => pick('all', 'plan_all_done'); e.onclick = () => pick('each', 'plan_each_done'); n.onclick = () => pick('cancel', 'plan_cancel_done'); acts.append(y, e, n); c.append(acts); planCard = acts; msgs.append(c); }
+    else if (ev.t === 'answered') { const c = asks[ev.rid]; if (c) { const a = c.querySelector('.acts'); if (a) a.replaceWith(el('div', 'st', tx(ev.allow ? 'ask_yes_done' : 'ask_no_done'))); } }
+    else if (ev.t === 'result') { endPlan(); setBusy(false); if (!ev.ok && ev.sub !== 'success') msgs.append(el('div', 'sys bad', ev.sub === 'error_max_turns' ? tx('res_turns') : ev.text || tx('res_fail'))); }
+    else if (ev.t === 'error') { endPlan(); setBusy(false); msgs.append(el('div', 'sys bad', ev.text)); }
+    else if (ev.t === 'mem') { grp = null; memCard(ev); }
+    else if (ev.t === 'mem_state') { const c = memCards[ev.rid]; if (c) { c.state = ev.state; if (ev.text != null) c.text = ev.text; c.edit = false; c.err = ''; c.draw(); } }
+    empty(); if (busy) dots(!grp || !grp.items.some(x => !x.done)); if (stick) down(true);
+  }
+  function setBusy(b) { busy = b; send.textContent = tx(b ? 'stop' : 'send'); send.className = b ? '' : 'go'; send.title = tx(b ? 'stop_tip' : 'send_tip'); if (!b) { dots(false); for (const k in tools) if (!tools[k].done) tools[k].done = true; grps.forEach(grpDraw); }   /* 回合結束：每一列都改成「做了 N 步」 */ sugDraw(); }
+  function endPlan() { if (planCard) { planCard.replaceWith(el('div', 'st', tx('plan_over'))); planCard = null; } }
+  function reset() { planCard = null; msgs.replaceChildren(); grp = null; grps = []; for (const o of [texts, asks, tools, memCards]) for (const k in o) delete o[k]; setBusy(false); empty(); }
+  async function go(text) {
+    text = String(text == null ? q.value : text).trim(); if (!text || busy) return;
+    const r = await window.APP.call('chat', { send: text }).catch(() => null);
+    if (r && r.ok) { if (text === q.value.trim()) { q.value = ''; grow(); } return; }
+    if (r && r.need === 'setup') { msgs.append(el('div', 'sys bad', tx('need_setup', { cli: (lastSt && lastSt.cli === 'codex') ? 'Codex' : 'Claude Code' }))); setView('term', true); return; }
+    msgs.append(el('div', 'sys bad', (r && r.error) || tx('send_fail'))); down(true);
+  }
+  send.onclick = () => { if (busy) window.APP.call('chat', { stop: true }).catch(() => {}); else go(); };
+  const grow = () => { q.style.height = 'auto'; q.style.height = Math.min(160, q.scrollHeight + 2) + 'px'; };
+  q.addEventListener('input', grow);
+  q.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); go(); } else if (ev.key === 'Escape' && busy) { ev.preventDefault(); window.APP.call('chat', { stop: true }).catch(() => {}); } });
+  /* 建議 */
+  function sugDraw() {
+    const box = $('sug'), tg = $('sugTg'); tg.setAttribute('aria-pressed', String(sugOn));
+    const show = view === 'chat' && sugOn && !busy && sugList.length && !(lastSt && lastSt.cli === 'codex'); box.hidden = !show; if (!show) return;
+    const x = el('button', 'x'); x.type = 'button'; x.title = tx('sug_close_tip'); x.setAttribute('aria-label', tx('sug_close')); x.innerHTML = svg('<path d="m4 4 8 8M12 4l-8 8"/>'); x.onclick = () => window.APP.call('chat', { sug: false }).then(r => r && r.sug && sugSet(r.sug)).catch(() => {});
+    box.replaceChildren(...sugList.map(s => { const b = el('button', '', s); b.type = 'button'; b.title = tx('sug_send_tip', { s }); b.onclick = () => go(s); return b; }), x);
+  }
+  function sugSet(s) { if (!s) return; sugOn = s.on !== false; sugList = Array.isArray(s.list) ? s.list : []; sugDraw(); }
+  $('sugTg').onclick = () => window.APP.call('chat', { sug: !sugOn }).then(r => r && r.sug && sugSet(r.sug)).catch(() => {});
+  /* 對話｜終端機 */
+  function setView(v, keep) {
+    view = v === 'term' ? 'term' : 'chat'; const cdx = (lastSt && lastSt.cli === 'codex'), setup = lastSt && (lastSt.found === false || (lastSt.mode && lastSt.mode !== 'run') || lastSt.auth === 'expired');   /* N2：登入過期也退回終端機＋安裝面板 */
+    const chatOn = view === 'chat' && !setup;   // cdx #30：Codex 也有對話模式（AI 建議仍只有 Claude）
+    $('chat').hidden = !chatOn; $('t').hidden = chatOn; $('restart').hidden = chatOn; $('newChat').hidden = !chatOn; $('sugTg').hidden = !chatOn || cdx;
+    $('viewTerm').setAttribute('aria-pressed', String(!chatOn)); $('viewTerm').title = tx(chatOn ? 'to_term' : 'to_chat'); cliNote();
+    if (chatOn) { const tr = $('trust'); tr.hidden = true; } else { setTimeout(fit, 30); trustLater(); }   // 切到終端機：重量大小、重看信任詢問（對話模式不顯示，-p 不問信任）
+    if (!keep) window.APP.call('chat', { view }).catch(() => {});
+    sugDraw(); if (chatOn) setTimeout(() => q.focus(), 30);
+  }
+  window.__chatView = () => ({ view, chatOn: !$('chat').hidden, busy, n: msgs.children.length, sug: sugList.slice(), sugShown: !$('sug').hidden });
+  $('viewTerm').onclick = () => setView($('chat').hidden ? 'chat' : 'term');
+  $('newChat').onclick = () => { if (busy) return; window.APP.call('chat', { clear: true }).catch(() => {}); reset(); q.focus(); };
+  window.APP.on('chat:ev', on);
+  window.APP.on('chat:reset', reset);
+  window.APP.on('chat:sug', sugSet);
+  window.APP.on('pty:cli', st => { lastSt = st; setView(view, true); });
+  window.APP.call('side_cli').then(st => { if (st) lastSt = st; }).catch(() => {}).then(() => window.APP.call('chat', { log: true })).then(r => {
+    if (!r) return; reset(); for (const ev of r.log || []) on(ev); setBusy(!!r.busy); sugSet(r.sug); setView(r.view, true); down(true); }).catch(() => {});
+  /* 下緣「指定修改動作」：對話模式插進輸入框（終端機模式照舊插進終端機） */
+  const stepSel = $('step');
+  stepSel.addEventListener('change', ev => { if ($('chat').hidden || !stepSel.value) return; ev.stopImmediatePropagation(); q.value = tx('step_prefix', { step: stepSel.options[stepSel.selectedIndex].text }) + q.value; stepSel.value = ''; grow(); q.focus(); }, true);
+  empty();
+})();
+/* AI 記憶面板「AI 記得的事」（2026-12-05）：頂列書籤鈕開關；依主題分組的規則清單（開關／點字就地改／範圍／刪除）、新增一條、復原上一個變更、清除全部（兩段確認，不跳瀏覽器對話框）、總開關。
+   資料都在主程序（ipc memory → memCmd → desktop/memory.js），這裡只畫；規則被 AI 或小卡改了，主程序送 mem:changed 就重畫。 */
+(() => {
+  const $ = id => document.getElementById(id), box = $('mem'), list = $('memList'), btn = $('memBtn');
+  const M = {
+    topic: { hook: LC.t('mem.topic.hook'), pace: LC.t('mem.topic.pace'), cut: LC.t('mem.topic.cut'), words: LC.t('mem.topic.words'), caption: LC.t('mem.topic.caption'), card: LC.t('mem.topic.card'), music: LC.t('mem.topic.music'), frame: LC.t('mem.topic.frame'), color: LC.t('mem.topic.color'), flow: LC.t('mem.topic.flow'), other: LC.t('mem.topic.other') },
+    scope: { all: LC.t('mem.scope.all'), reel: LC.t('mem.scope.reel'), talk: LC.t('mem.scope.talk') },
+    src: { said: LC.t('mem.src.said'), taught: LC.t('mem.src.taught'), learned: LC.t('mem.src.learned'), manual: LC.t('mem.src.manual'), imported: LC.t('mem.src.imported') },
+    empty_h: LC.t('mem.empty_h'), empty_p: LC.t('mem.empty_p'), count: LC.t('mem.count'), used: LC.t('mem.used'), scope_tip: LC.t('mem.scope_tip'), toggle: LC.t('mem.row_toggle'), del: LC.t('mem.row_del'), edit_aria: LC.t('mem.row_edit'),
+    clear: LC.t('mem.clear'), clear_sure: LC.t('mem.clear_sure'), err_long: LC.t('mem.err_long'), err_dup: LC.t('mem.err_dup'), err_full: LC.t('mem.err_full'), err_empty: LC.t('mem.err_empty'), err_other: LC.t('mem.err_other'),
+  };
+  const f = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => o && o[k] != null ? String(o[k]) : m);
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const svg = d => '<svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>';
+  const ORDER = ['hook', 'pace', 'cut', 'words', 'caption', 'card', 'music', 'frame', 'color', 'flow', 'other'], SC = ['all', 'reel', 'talk'];
+  let st = null, editId = '', clearArm = 0, clearT = 0, msg = '';
+  const err = r => r && r.code === 'long' ? f(M.err_long, { max: st ? st.maxText : 80 }) : r && r.code === 'dup' ? M.err_dup : r && r.code === 'full' ? f(M.err_full, { max: st ? st.max : 40 }) : r && r.code === 'empty' ? M.err_empty : M.err_other;
+  const call = a => window.APP.call('memory', a).catch(() => ({ ok: false }));
+  const ib = (d, tip, fn, cls) => { const b = el('button', 'ib' + (cls ? ' ' + cls : '')); b.type = 'button'; b.title = tip; b.setAttribute('aria-label', tip); b.innerHTML = svg(d); b.onclick = fn; return b; };
+  async function load(keepFocus) { const r = await call({ op: 'list' }); if (r && r.ok) { st = r; draw(); } }
+  async function act(a, focusSel) { const r = await call(a); if (!r.ok) { msg = err(r); } else msg = ''; await load(); if (msg) { $('memCnt').textContent = msg; } if (focusSel) { const e = list.querySelector(focusSel); if (e) e.focus(); } return r; }
+  function draw() {
+    if (!st) return; const rules = st.rules; box.classList.toggle('off', !st.on);
+    $('memOn').setAttribute('aria-checked', String(st.on)); $('memOff').hidden = st.on; $('memUndo').disabled = !st.canUndo; $('memClear').disabled = !rules.length;
+    $('memCnt').textContent = f(M.count, { n: rules.filter(r => r.on).length, max: st.max });
+    $('memClear').textContent = clearArm ? M.clear_sure : M.clear;
+    if (!rules.length) { const e = el('div', 'mempty'); e.append(el('b', '', M.empty_h), M.empty_p); list.replaceChildren(e); return; }
+    const by = {}; for (const r of rules) (by[ORDER.includes(r.topic) ? r.topic : 'other'] = by[ORDER.includes(r.topic) ? r.topic : 'other'] || []).push(r);
+    list.replaceChildren(...ORDER.filter(k => by[k]).map(k => {
+      const g = el('div', 'mg'); g.append(el('h3', '', M.topic[k]));
+      for (const r of by[k]) {
+        const row = el('div', 'mr' + (r.on ? '' : ' off')), sw = el('button', 'sw'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(r.on)); sw.title = M.toggle; sw.setAttribute('aria-label', M.toggle + '：' + r.text); sw.append(el('i')); sw.onclick = () => act({ op: 'toggle', id: r.id, on: !r.on });
+        row.append(sw);
+        if (editId === r.id) {
+          const inp = el('input', 'ed'); inp.type = 'text'; inp.value = r.text; inp.maxLength = st.maxText; inp.setAttribute('aria-label', M.edit_aria);
+          const done = async save => { const v = inp.value.trim(); editId = ''; if (save && v && v !== r.text) { await act({ op: 'edit', id: r.id, text: v }); } else draw(); };
+          inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+          inp.onblur = () => { if (editId === r.id) done(true); }; row.append(inp); setTimeout(() => { inp.focus(); inp.select(); }, 0);
+        } else {
+          const tx = el('button', 'tx'); tx.type = 'button'; tx.title = M.edit_aria; tx.append(el('span', '', r.text)); const meta = [M.src[r.src] || '', r.used > 0 ? f(M.used, { n: r.used }) : ''].filter(Boolean).join(' · '); if (meta) tx.append(el('small', '', meta));
+          tx.onclick = () => { editId = r.id; draw(); }; row.append(tx);
+          const ch = el('button', 'chip', M.scope[r.scope]); ch.type = 'button'; ch.title = M.scope_tip; ch.onclick = () => act({ op: 'edit', id: r.id, scope: SC[(SC.indexOf(r.scope) + 1) % SC.length] }); row.append(ch);
+        }
+        row.append(ib('<path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>', M.del, () => act({ op: 'del', id: r.id })));
+        g.append(row);
+      }
+      return g; }));
+  }
+  function open(on) {
+    box.hidden = !on; btn.setAttribute('aria-pressed', String(on));
+    if (on) { editId = ''; clearArm = 0; load().then(() => $('memIn').focus()); } else btn.focus();
+  }
+  btn.onclick = () => open(box.hidden); $('memClose').onclick = () => open(false);
+  box.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); open(false); } });
+  $('memHelp').onclick = () => { const n = $('memNote'); n.hidden = !n.hidden; $('memHelp').setAttribute('aria-expanded', String(!n.hidden)); };
+  $('memOn').onclick = async () => { await act({ op: 'setOn', on: !(st && st.on) }); };
+  $('memAdd').onsubmit = async e => { e.preventDefault(); const inp = $('memIn'), v = inp.value.trim(); if (!v) return; const r = await act({ op: 'add', text: v, scope: $('memScope').value, topic: 'other' }); if (r.ok) inp.value = ''; inp.focus(); };
+  $('memUndo').onclick = () => act({ op: 'undo' });
+  $('memClear').onclick = async () => { if (!clearArm) { clearArm = 1; draw(); clearT = setTimeout(() => { clearArm = 0; draw(); }, 4000); return; } clearTimeout(clearT); clearArm = 0; await act({ op: 'clear' }); $('memIn').focus(); };
+  window.APP.on('mem:changed', () => { if (!box.hidden && !editId) load(); });
+  window.__mem = () => ({ open: !box.hidden, on: st && st.on, n: st ? st.rules.length : -1, rows: list.querySelectorAll('.mr').length, groups: [...list.querySelectorAll('.mg h3')].map(h => h.textContent), count: $('memCnt').textContent });
+})();
+</script>
+<script>
+/* cdx #32／#7：自繪滑過說明（約 300ms；原生 title 在 macOS 要等約 1 秒）。任何元素一設 title 就搬到 data-tip（MutationObserver，動態改的也算），
+   滑鼠停留或鍵盤焦點 300ms 後顯示在元素下方（下面放不下改上方、左右夾在視窗內）；離開、按下、捲動、Esc 就收。終端機（xterm）裡不管 */
+(() => {
+  const tip = document.createElement('div'); tip.id = 'tip'; tip.dataset.layer = 'tooltip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.append(tip);
+  const mv = e => { if (!e || e.nodeType !== 1 || !e.hasAttribute('title') || e.closest('#t')) return; const t = e.getAttribute('title'); e.removeAttribute('title'); if (t) e.dataset.tip = t; else delete e.dataset.tip; };
+  const sweep = r => { mv(r); if (r.querySelectorAll) r.querySelectorAll('[title]').forEach(mv); };
+  sweep(document.body);
+  new MutationObserver(ms => { for (const m of ms) { if (m.type === 'attributes') mv(m.target); else m.addedNodes.forEach(n => n.nodeType === 1 && sweep(n)); } }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+  let T = 0, cur = null, lastWhy = '';
+  const hide = why => { why = typeof why === 'string' ? why : (why && why.type) || ''; if (cur || T) lastWhy = why; clearTimeout(T); T = 0; if (cur) cur.removeAttribute('aria-describedby'); cur = null; tip.classList.remove('on'); tip.hidden = true; };
+  const place = e => { const r = e.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight; tip.hidden = false; tip.style.left = '0px'; tip.style.top = '0px';
+    const w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(Math.max(6, r.left + r.width / 2 - w / 2), W - w - 6), y = r.bottom + 6; if (y + h > H - 4) y = Math.max(4, r.top - h - 6);
+    if (r.width < 30 && r.left > W - 40) { x = Math.max(6, r.left - w - 6); y = Math.min(Math.max(4, r.top + 8), H - h - 4); }   // 右緣窄條：說明放左邊
+    tip.style.left = Math.round(x) + 'px'; tip.style.top = Math.round(y) + 'px'; tip.classList.add('on'); };
+  /* 計時到了、元素看得到才顯示（用 getClientRects，不用 offsetParent：右欄按鈕 offsetParent 是 null） */
+  const show = (e, ms) => { lastWhy = 'show'; clearTimeout(T); const t = e.dataset.tip; if (!t) return hide(); if (cur && cur !== e) hide(); cur = e;
+    T = setTimeout(() => { if (cur !== e || !e.isConnected || !e.getClientRects().length) { lastWhy = 'skip:' + (cur !== e ? 'cur' : !e.isConnected ? 'gone' : 'hidden'); return; } tip.textContent = e.dataset.tip || ''; if (!tip.textContent) return; e.setAttribute('aria-describedby', 'tip'); place(e); }, ms); };
+  const tgt = n => n && n.closest ? n.closest('[data-tip]') : null;
+  document.addEventListener('pointerover', ev => { const e = tgt(ev.target); if (e && e !== cur) show(e, 300); else if (!e && cur) hide(); });
+  document.addEventListener('pointerout', ev => { if (cur && !cur.contains(ev.relatedTarget)) hide(); });
+  document.addEventListener('focusin', ev => { const e = tgt(ev.target); if (e && e.matches(':focus-visible')) show(e, 300); });
+  document.addEventListener('focusout', ev => { if (cur && cur.contains(ev.target)) hide('focusout'); });   // 只有說明所屬的元素失焦才收（別處焦點變動，例如終端機重開後拿焦點，不影響滑鼠停留的說明）
+  for (const k of ['pointerdown', 'wheel', 'scroll']) document.addEventListener(k, hide, true);
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') hide(); }, true);
+  window.addEventListener('blur', hide);
+  window.__tip = () => ({ shown: !tip.hidden && tip.classList.contains('on'), text: tip.textContent, titles: document.querySelectorAll('body [title]:not(#t *)').length, why: lastWhy });
+})();
+</script>
+</body></html>

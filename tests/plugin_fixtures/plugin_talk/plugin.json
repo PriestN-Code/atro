@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "test.talk",
+  "name": {
+    "zh-TW": "測試：訪談",
+    "en": "Test talk"
+  },
+  "version": "0.1.0",
+  "level": 0,
+  "slot": "talk.features",
+  "icon": "volume",
+  "panel": "panel.json",
+  "permissions": []
+}

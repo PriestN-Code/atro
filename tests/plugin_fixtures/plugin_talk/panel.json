@@ -1,0 +1,30 @@
+{
+  "controls": [
+    {
+      "type": "slider",
+      "label": "主音量",
+      "bind": "talk.audio.volume",
+      "min": 0,
+      "max": 130,
+      "step": 1,
+      "default": 100
+    },
+    {
+      "type": "select",
+      "label": "字幕樣式",
+      "bind": "talk.captions.preset",
+      "options": "@caption.presets"
+    },
+    {
+      "type": "button",
+      "label": "跳到 2 秒",
+      "icon": "check",
+      "action": {
+        "cmd": "tl.seek",
+        "args": {
+          "t": 2
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,472 @@
+/* theme.css — 全部頁面共用的顏色 token（2026-11-04 起只有兩套暗色，不再有淺色）。
+   dark  ＝「暗色」，參考 Adobe Premiere Pro（Spectrum dark：框 #1d1d1d、面板 #232323、欄位 #2d2d2d、邊線 #3a3a3a、字 #d6d6d6、藍 #2d8ceb 系）；bluegray＝藍灰（ProtoPie 風）；hardware 已隱藏（CSS 保留，不在選單）
+   black ＝「接近黑」，參考 Narrative Select（近黑底、低彩度灰字、單一冷藍強調；藍取自 Select 官方截圖 #219dff 再降一點彩度）
+   用法：<html data-theme="dark|black|bluegray">；沒設＝dark。橋接的 theme／theme_get 布林 dark=true 對應 black（接近黑）、false 對應 dark（暗色）。
+   專案設定模板（core/logic_console.v3.template.html）是單檔內嵌，同一份 token 複製在它的 <style> 開頭；改這裡要一起改那裡。
+   對比（WCAG，見 knowledge/rules.md）：--ink／--text2 對所有底 ≥6；--mute 對 --bg／--panel／--field／--pop ≥4.7；--accent 當字 ≥4.8；白字在 --accent-fill 上 ≥4.8。
+   --line2（互動元件邊框、軌頭鈕邊線、分頁群組框、開關底）對 --bg ≥3.2、對 --panel ≥3.0（2026-11-04 非文字對比 3:1）；--line 是純裝飾分隔線，不受此限。 */
+/* ===== 圖層層級（2026-11-24 A0；規格 knowledge/設計_圖層層級.md）=====
+   任何元素「誰蓋誰」由類型決定：程式只准用下面的 --z-*，⛔ 不准直接寫 z-index 數字（check_template.js 會擋）。
+   元件宣告類型：data-layer="panel|monitor-overlay|panel-float|chrome|popover|modal|toast|tooltip|system"，新元件照抄；
+   L6／L9 浮層用 TLSHARED.placeFloating() 定位（避開視窗邊界、AI 欄、監視器矩形：mpv 是原生視窗，網頁 z-index 蓋不過它）。 */
+:root {
+  --z-under: -1;            /* L2（Windows 路 A，wa1）：監視器貼圖 canvas＝頁面根背景之上、所有內容之下（頁面在監視器處挖空才看得到，同 Mac under） */
+  --z-base: 0;              /* L0 版面底 */
+  --z-panel: 1;             /* L1 面板內容（含 sticky 表頭） */
+  --z-monitor: 10;          /* L2 監視器畫面（嵌入後；嵌入前＝原生視窗，在所有網頁層之上） */
+  --z-monitor-overlay: 20;  /* L3 監視器疊加（字卡預覽、構圖框、控制列） */
+  --z-panel-float: 30;      /* L4 面板內浮動（播放頭、拖曳中片段、選取框、把手） */
+  --z-chrome: 40;           /* L5 固定介面（頂列、AI 側欄、分隔線把手） */
+  --z-popover: 100;         /* L6 點開的浮層（下拉、右鍵選單、色票） */
+  --z-modal: 200;           /* L7 對話框（帶遮罩） */
+  --z-toast: 300;           /* L8 通知 */
+  --z-tooltip: 400;         /* L9 滑過提示（永遠最上，除 L10） */
+  --z-system: 500;          /* L10 系統級（拖放全畫面提示、AI 重播遮罩、假游標） */
+}
+[data-layer="panel"] { z-index: var(--z-panel); } [data-layer="monitor"] { z-index: var(--z-monitor); } [data-layer="monitor-overlay"] { z-index: var(--z-monitor-overlay); } [data-layer="panel-float"] { z-index: var(--z-panel-float); }   /* 新元件只宣告 data-layer 就會得到正確層級（既有元件的 class 規則同值，後者優先） */
+[data-layer="chrome"] { z-index: var(--z-chrome); } [data-layer="popover"] { z-index: var(--z-popover); } [data-layer="modal"] { z-index: var(--z-modal); }
+[data-layer="toast"] { z-index: var(--z-toast); } [data-layer="tooltip"] { z-index: var(--z-tooltip); } [data-layer="system"] { z-index: var(--z-system); }
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  /* 面板層次：底 < 面板 < 次面板／欄位 < 浮層 */
+  --bg: #1d1d1d; --panel: #232323; --panel2: #2a2a2a; --field: #2d2d2d; --pop: #2f2f2f;
+  --line: #3a3a3a; --line2: #6d6d6d;   /* line2 對 #1d1d1d 3.26、對 #232323 3.04 */
+  --ink: #d6d6d6; --text2: #b2b2b2; --mute: #9e9e9e;
+  --act-bg: #363636; --act-fg: #f4f4f4; --sw-on: #e4e4e4;   /* 啟用中（被選／點亮）：字變亮、底色只亮一階的中性灰，不用藍、不加框（2026-11-04 作者）；專案設定內嵌那份要一起改 */
+  --accent: #4a9ff0; --accent-fill: #1e6fcc; --on-accent: #ffffff; --accent-soft: #1d3046; --sel: #243548; --focus: #4a9ff0;
+  --ok: #5cc08a; --ok-soft: #1f3328; --warn: #e3a842; --warn-soft: #3a2f1b; --bad: #f07a68; --bad-soft: #3d2522;
+  --rec: #e5484d;   /* 錄音鈕紅（vo 2026-11-18）：比 --bad 飽和，只用在「正在錄／按下去會錄」 */
+  --mod: #f0906f; --mod-bg: #3e2822; --todo: #9e9e9e; --todo-bg: #2a2a2a; --track: #6d6d6d; --knob: #d6d6d6;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .45); --scrim: rgba(0, 0, 0, .55);
+  --stage: #161616; --mon: #000000;              /* 監視器四周／監視器本身（mpv 視窗底色同 --mon） */
+  /* 時間軸 */
+  --tl-bg: #1b1b1b; --tl-row: #232323; --tl-row2: #202020; --tl-head: #1f1f1f; --tl-headsel: #2c3644; --tl-line: #313131; --tl-edge: #121212;
+  --tl-text: #c8c8c8; --tl-mute: #8f8f8f; --tl-btn: #2a2a2a; --tl-btnline: #6d6d6d;   /* 軌頭鈕邊線對 --tl-head 3.17 */
+  --tl-sel: #bcd0e4; --tl-play: #f0f0f0; --tl-blade: #e8b9b5; --tl-target: #e0a63a; --tl-over: #d9534f; --tl-ok: #6fb37f;
+  --tl-tool: #afc6dd; --tl-tool-soft: rgba(74, 159, 240, .22);
+  --tl-nav: #2a2a2a; --tl-navline: #3a3a3a; --tl-thumb: #3f536b; --tl-thumbline: #6d8fb5; --tl-thumbhover: #4d6684; --tl-grip: #c9d6e6;
+  --tl-beat: #b6c5cf; --tl-music: #3f8f6b;
+  --tl-snap: #a8d8c0;   /* 磁鐵吸附亮線（2026-11-07）：跟剃刀紅、節拍青、選取黃分開 */
+  --tl-m-a: #ff5a52; --tl-m-b: #e02f2a; --tl-m-ink: #ffffff; --tl-m-idle: rgba(255, 90, 82, .14); --tl-m-idleline: rgba(255, 90, 82, .5);   /* 軌頭 M 靜音：點亮＝鮮紅微漸層；沒亮＝同色淡底 */
+  --tl-s-a: #f6c04f; --tl-s-b: #dc9a22; --tl-s-ink: #1a1a1a; --tl-s-idle: rgba(246, 192, 79, .13); --tl-s-idleline: rgba(246, 192, 79, .5);   /* 軌頭 S 獨奏 */
+  --tl-master-bg: rgba(92, 192, 138, .16); --tl-master-line: #5cc08a; --tl-master-ink: #86dba9;   /* 主混音軌頭的綠色 Master 小框 */
+  --tl-au-on: rgba(255, 255, 255, .055);   /* 聽得到的音軌：軌頭／底略亮一階 */
+  /* 機位色（Premiere 標籤色系；白字對比 ≥4.6） */
+  --cam-1: #5076ac; --cam-2: #398170; --cam-3: #966c3b; --cam-4: #7d6bab; --cam-5: #69777d; --cam-6: #a46175; --cam-mix: #328172;
+  /* Reels 片段（直／橫／方／照片） */
+  --clip-v: #45699a; --clip-h: #3f7656; --clip-sq: #675796; --clip-img: #856638; --clip-card: #a3456f; --clip-ov: #2f8a86;   /* 字卡軌（kacha-44）；--clip-ov＝V2 以上疊加軌（A5） */
+  /* 功能色（2026-11-19 作者定案「E」＝霧灰：靠明度不靠彩度；原本寫死在 JS／canvas／ASS，收成 token；兩套暗色共用。--tl-sel／snap／beat／blade／tool 兩套也改同值）
+     --fx-vol 音量線／--fx-vol-edge 音量線底下暗邊／--fx-fade 淡入淡出方塊／--fx-hint 未選取的提示框（同素材虛線、拖曳殘影、修剪邊、訪談入出點區間）
+     --fx-tr-bg／--fx-tr-bg-on 轉場塊底（平時／選到）、--fx-tr-line 轉場塊邊、--fx-tr-sel 選到的轉場塊邊、--fx-tr-edge 轉場塊外圈暗邊、--fx-tr-ink 轉場塊握把、--fx-tr-fill／-mid 轉場疊層半透明底（兩端／中段，tric88）
+     --fx-box 監視器變形框／畫面框（白線＋把手）、--fx-box-edge 框外暗邊、--fx-card 選到的字卡框、--fx-pad 構圖墊取景框 */
+  --fx-vol: #cdd5dd; --fx-vol-edge: rgba(0,0,0,.55); --fx-fade: #cdd5dd; --fx-hint: #bcd0e4;
+  --fx-tr-bg: rgba(30,32,36,.9); --fx-tr-bg-on: rgba(44,50,58,.95); --fx-tr-edge: rgba(0,0,0,.4); --fx-tr-line: rgba(227,232,238,.5); --fx-tr-sel: #bcd0e4; --fx-tr-ink: rgba(227,232,238,.7); --fx-tr-fill: rgba(227,232,238,.09); --fx-tr-fill-mid: rgba(227,232,238,.15);
+  --fx-box: #e3e8ee; --fx-box-edge: #000000; --fx-card: #bcd0e4; --fx-pad: #bcd0e4;
+  --fx-cam-on: #e05a4a; --fx-cam-off: #cdd5dd; --fx-cam-ink: #ffffff;   /* 訪談 2×2 多機位：正在用的機位框／其他機位框／正在用的機位標籤字 */
+}
+:root[data-theme="black"] {
+  color-scheme: dark;
+  --bg: #111112; --panel: #18181a; --panel2: #1e1e21; --field: #202023; --pop: #212124;
+  --line: #26262a; --line2: #646469;   /* line2 對 #111112 3.21、對 #18181a 3.01 */
+  --ink: #e6e6e8; --text2: #a9a9af; --mute: #929298;
+  --act-bg: #2c2c30; --act-fg: #f6f6f8; --sw-on: #e8e8ea;
+  --accent: #4ba3f7; --accent-fill: #1d72cf; --on-accent: #ffffff; --accent-soft: #132438; --sel: #1a2b3d; --focus: #4ba3f7;
+  --ok: #58b885; --ok-soft: #15261d; --warn: #d9a547; --warn-soft: #2b2416; --bad: #ec7766; --bad-soft: #2e1c1a;
+  --rec: #df4247;
+  --mod: #e88c6e; --mod-bg: #2e1d18; --todo: #929298; --todo-bg: #1e1e21; --track: #646469; --knob: #e6e6e8;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .6); --scrim: rgba(0, 0, 0, .65);
+  --stage: #0b0b0c; --mon: #000000;
+  --tl-bg: #0e0e0f; --tl-row: #161618; --tl-row2: #131315; --tl-head: #121214; --tl-headsel: #1b2633; --tl-line: #232326; --tl-edge: #070708;
+  --tl-text: #c4c4c8; --tl-mute: #85858b; --tl-btn: #1c1c1f; --tl-btnline: #646469;   /* 對 --tl-head 3.15 */
+  --tl-sel: #bcd0e4; --tl-play: #ededed; --tl-blade: #e8b9b5; --tl-target: #c9973f; --tl-over: #c25550; --tl-ok: #5f9a6d;
+  --tl-tool: #afc6dd; --tl-tool-soft: rgba(75, 163, 247, .18);
+  --tl-nav: #18181a; --tl-navline: #26262a; --tl-thumb: #2c3a4b; --tl-thumbline: #557394; --tl-thumbhover: #374a60; --tl-grip: #b8c4d2;
+  --tl-beat: #b6c5cf; --tl-music: #3a7560;
+  --tl-snap: #a8d8c0;
+  --tl-m-a: #fa5a52; --tl-m-b: #dc2f2a; --tl-m-ink: #ffffff; --tl-m-idle: rgba(250, 90, 82, .14); --tl-m-idleline: rgba(250, 90, 82, .5);
+  --tl-s-a: #efbb4c; --tl-s-b: #d4961f; --tl-s-ink: #1a1a1a; --tl-s-idle: rgba(239, 187, 76, .13); --tl-s-idleline: rgba(239, 187, 76, .5);
+  --tl-master-bg: rgba(88, 184, 133, .16); --tl-master-line: #58b885; --tl-master-ink: #82d6a4;
+  --tl-au-on: rgba(255, 255, 255, .05);
+  /* 接近黑：片段降彩度 */
+  --cam-1: #4a6587; --cam-2: #3b6d63; --cam-3: #836646; --cam-4: #665d86; --cam-5: #5e6870; --cam-6: #7e5a66; --cam-mix: #3a7268;
+  --clip-v: #3c5570; --clip-h: #3b5c47; --clip-sq: #52486c; --clip-img: #665237; --clip-card: #7c4a62; --clip-ov: #2f6664;
+}
+
+/* ===== bluegray 藍灰（2026-11-22 作者）：比照 ProtoPie 深色參考圖（knowledge/ui_ref/protopie_dark_ref.jpg）第一步——藍灰炭色底三階（bg／panel／panel2）、選取＝實心藍條（白字）、輸入框＝深一階實心無框小圓角、次要字灰藍；強調色藍，紫只留 token（--alt）備用。其餘 token 沿用 dark。
+   對比：白字在 --act-bg／--accent-fill ≥4.5；--mute 對 --pop／--panel2 ≥4.5；--accent 當字對 --bg ≥4.8。 ===== */
+:root[data-theme="bluegray"] {
+  color-scheme: dark;
+  --bg: #2a2d35; --panel: #30333c; --panel2: #383c46; --field: #23262d; --pop: #383c46;
+  --line: #3f4350; --line2: #7a8291;
+  --ink: #e4e7ef; --text2: #b6bccd; --mute: #a4abbe;
+  --act-bg: #386be8; --act-fg: #ffffff; --sw-on: #e4e7ef;
+  --accent: #6b9cff; --accent-fill: #386be8; --on-accent: #ffffff; --accent-soft: #2c3b60; --sel: #386be8; --focus: #6b9cff; --alt: #8b7cf6;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .4); --scrim: rgba(10, 12, 18, .55);
+  --stage: #20232a; --mon: #000000;
+  --tl-bg: #23262d; --tl-row: #2a2d35; --tl-row2: #272a31; --tl-head: #2e313a; --tl-headsel: #3a4560; --tl-line: #383c46; --tl-edge: #1a1c22;
+  --tl-text: #cdd2de; --tl-mute: #9aa1b4; --tl-btn: #383c46; --tl-btnline: #7a8291;
+  --tl-tool-soft: rgba(107, 156, 255, .22); --tl-nav: #30333c; --tl-navline: #3f4350; --tl-thumb: #46526e; --tl-thumbline: #7e92bc; --tl-thumbhover: #566488;
+  --todo: #a4abbe; --todo-bg: #30333c; --track: #7a8291; --knob: #e4e7ef;
+}
+:root[data-theme="bluegray"] :is(input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea, .rb-q) { background: var(--field); border-color: transparent; border-radius: 4px; box-shadow: none; }
+:root[data-theme="bluegray"] :is(.rb-l.sel, .ctx button:hover:not(:disabled), .ctx button:focus-visible) { background: var(--act-bg); color: #fff; }
+
+/* ===== 硬體擬真主題 hardware（2026-11-20 試作；依 SplitEQ 2 UI 設計解析 §4–5）：不透明面＋box-shadow，不用 backdrop-filter；光源在正上方；
+   邊緣＝外暗溝 1px＋內緣亮線＋平塗面；凸／凹只換參數；飽和色只給資料（--hw-a 薄荷、--hw-b 天藍）。專案設定模板內嵌那份要一起改（core/logic_console.v3.template.html 的 hardware 區塊）。 ===== */
+/*HW-TOKENS-BEGIN*/
+:root[data-theme="hardware"] {
+  color-scheme: dark;
+  --hw-chassis: #1e1f24; --hw-chassis-btm: #181920; --hw-groove: #07080e; --hw-divider: #14161b;
+  --hw-rim-top: rgba(255,255,255,.24); --hw-rim-btm: rgba(255,255,255,.20); --hw-rim-side: rgba(255,255,255,.08); --hw-lip: rgba(255,255,255,.34);
+  --hw-well: #1a1b20; --hw-raised: #292b31; --hw-raised-hi: #2c2d34; --hw-raised-lo: #26272e; --hw-head: rgba(255,255,255,.075);
+  --hw-ctl: #393a40; --hw-ctl-top: #4e4f55; --hw-field: #5a5a61; --hw-ctl-on: #6b6c72; --hw-cap: #7a858a;
+  --hw-tx: #d7d6dd; --hw-tx-hi: #e9eeee; --hw-tx-dim: #9a9ca2;
+  --hw-a: #8dfbcf; --hw-a-core: #a2fad2; --hw-a-dim: #4f9d78; --hw-a-glow: 86,252,180;
+  --hw-b: #73d4ff; --hw-b-core: #7dd8ff; --hw-b-dim: #2f5f78; --hw-b-glow: 77,218,255;
+  --hw-sheen: radial-gradient(ellipse 62% 46% at 50% 0%, rgba(255,255,255,.115) 0, rgba(255,255,255,.07) 38%, transparent 100%), radial-gradient(ellipse 60% 120% at 50% 0%, rgba(255,255,255,.06) 0, transparent 100%);
+  --hw-sh-raised: 0 0 0 1px var(--hw-groove), inset 0 1px 0 var(--hw-rim-top), inset 0 -1px 0 var(--hw-rim-btm), inset 0 0 0 1px var(--hw-rim-side), 0 2.5px 0 #000, 0 5px 8px rgba(0,0,0,.35);
+  --hw-sh-thin: 0 0 0 1px var(--hw-groove), inset 0 1px 0 var(--hw-rim-top);
+  --hw-sh-well: 0 0 0 1px var(--hw-groove), inset 0 -1px 0 var(--hw-lip), inset 0 2px 4px rgba(0,0,0,.55), inset 0 0 14px rgba(0,0,0,.25);
+  --hw-sh-pill: 0 0 0 1px var(--hw-groove), inset 0 1px 0 var(--hw-rim-top), inset 0 -1px 0 var(--hw-rim-btm), inset 0 0 0 1px rgba(255,255,255,.15), 0 2px 1px rgba(0,0,0,.55);
+  --hw-sh-pressed: 0 0 0 1px var(--hw-groove), inset 0 2px 3px rgba(0,0,0,.6), inset 0 -1px 0 rgba(255,255,255,.1);
+  --hw-sh-pop: 0 0 0 1px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.2), 0 3px 0 rgba(0,0,0,.6), 0 18px 34px rgba(0,0,0,.6);
+  --hw-glow-a: 0 0 6px rgba(var(--hw-a-glow),.42), 0 0 14px rgba(var(--hw-a-glow),.16);
+  --hw-glow-b: 0 0 6px rgba(var(--hw-b-glow),.42), 0 0 14px rgba(var(--hw-b-glow),.16);
+  /* —— 對應既有 token —— */
+  --bg: #1e1f24; --panel: #25262c; --panel2: #292b31; --field: #1a1b20; --pop: #2b2c32;
+  --line: #0c0d12; --line2: #55565d;
+  --ink: #d7d6dd; --text2: #b3b4bb; --mute: #8e9097;
+  --act-bg: #4a4b52; --act-fg: #f2f4f4; --sw-on: #e9eeee;
+  --accent: #73d4ff; --accent-fill: #2e6f94; --on-accent: #ffffff; --accent-soft: #1d3340; --sel: #2c3a44; --focus: #73d4ff;
+  --ok: #8dfbcf; --ok-soft: #1c3029; --warn: #f0c778; --warn-soft: #3a3120; --bad: #ff8c7e; --bad-soft: #3b2522;
+  --rec: #ff5a5a;
+  --mod: #f0a27f; --mod-bg: #3a2a24; --todo: #8e9097; --todo-bg: #25262c; --track: #55565d; --knob: #e9eeee;
+  --shadow: 0 18px 34px rgba(0,0,0,.6); --scrim: rgba(4,5,9,.62);
+  --stage: #13141a; --mon: #000000;
+  --tl-bg: #181920; --tl-row: #1d1e24; --tl-row2: #1a1b21; --tl-head: #25262c; --tl-headsel: #2e3a45; --tl-line: #101116; --tl-edge: #07080e;
+  --tl-text: #cfd0d6; --tl-mute: #8e9097; --tl-btn: #393a40; --tl-btnline: #55565d;
+  --tl-sel: #8dd9ff; --tl-play: #ffffff; --tl-blade: #ffb0a6; --tl-target: #f0c778; --tl-over: #ff6e64; --tl-ok: #8dfbcf;
+  --tl-tool: #8dd9ff; --tl-tool-soft: rgba(115,212,255,.2);
+  --tl-nav: #25262c; --tl-navline: #07080e; --tl-thumb: #3a4a56; --tl-thumbline: #6e8fa5; --tl-thumbhover: #475a68; --tl-grip: #cbd9e4;
+  --tl-beat: #9fd8e8; --tl-music: #3f8f7a; --tl-snap: #8dfbcf;
+  --tl-m-a: #ff6a60; --tl-m-b: #e8453d; --tl-m-ink: #fff; --tl-m-idle: rgba(255,106,96,.12); --tl-m-idleline: rgba(255,106,96,.45);
+  --tl-s-a: #f6c85f; --tl-s-b: #e0a52c; --tl-s-ink: #1a1a1a; --tl-s-idle: rgba(246,200,95,.12); --tl-s-idleline: rgba(246,200,95,.45);
+  --tl-master-bg: rgba(141,251,207,.12); --tl-master-line: #4f9d78; --tl-master-ink: #8dfbcf;
+  --tl-au-on: rgba(255,255,255,.05);
+  --cam-1: #4f7aa8; --cam-2: #3a8575; --cam-3: #9a7140; --cam-4: #7f6fb0; --cam-5: #6c7b82; --cam-6: #a66a7e; --cam-mix: #34867a;
+  --clip-v: #3f6a96; --clip-h: #3a7a5c; --clip-sq: #66589a; --clip-img: #86683c; --clip-card: #a14872; --clip-ov: #33858a;
+  --fx-vol: #8dfbcf; --fx-vol-edge: rgba(0,0,0,.6); --fx-fade: #cfeee2; --fx-hint: #8dd9ff;
+  --fx-tr-bg: rgba(34,36,42,.92); --fx-tr-bg-on: rgba(48,54,62,.96); --fx-tr-edge: rgba(0,0,0,.4); --fx-tr-line: rgba(233,238,238,.5); --fx-tr-sel: #8dd9ff; --fx-tr-ink: rgba(233,238,238,.7); --fx-tr-fill: rgba(233,238,238,.09); --fx-tr-fill-mid: rgba(233,238,238,.15);
+  --fx-box: #e9eeee; --fx-box-edge: #000; --fx-card: #8dd9ff; --fx-pad: #8dd9ff;
+  --fx-cam-on: #ff6a5c; --fx-cam-off: #cfd3d8; --fx-cam-ink: #fff;
+}
+/*HW-TOKENS-END*/
+
+/* 隱藏版 Winamp 風格（2026-11-07）：專案設定主題鈕連點 5 下開關；<html data-skin="winamp"> 覆蓋同一組 token */
+:root[data-skin="winamp"] {
+  color-scheme: dark;
+  --bg: #232332; --panel: #2c2c3d; --panel2: #343446; --field: #0b0b12; --pop: #2c2c3d;
+  --line: #0b0b12; --line2: #7a7a96;
+  --ink: #e0e0ee; --text2: #bcbcd2; --mute: #a0a0ba;
+  --act-bg: #4a4a62; --act-fg: #ffffff; --sw-on: #00e000;
+  --accent: #00e000; --accent-fill: #1b6b1b; --on-accent: #ffffff; --accent-soft: #1a2e1a; --sel: #0000c6; --focus: #e3b341;
+  --ok: #00e000; --ok-soft: #12301a; --warn: #e3b341; --warn-soft: #3a3218; --bad: #ff7a6a; --bad-soft: #3d2522;
+  --rec: #ff3b30;
+  --mod: #e3b341; --mod-bg: #3a3218; --todo: #a0a0ba; --todo-bg: #2c2c3d; --track: #7a7a96; --knob: #e0e0ee;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .6); --scrim: rgba(0, 0, 0, .65);
+  --stage: #14141c; --mon: #000000;
+  --tl-bg: #000000; --tl-row: #0a120a; --tl-row2: #060a06; --tl-head: #232332; --tl-headsel: #0000c6; --tl-line: #0a3a0a; --tl-edge: #000000;
+  --tl-text: #00ff00; --tl-mute: #00a800; --tl-btn: #3a3a4e; --tl-btnline: #7a7a96;
+  --tl-sel: #ffffff; --tl-play: #ffffff; --tl-blade: #ff5a5a; --tl-target: #e3b341; --tl-over: #d9534f; --tl-ok: #00e000;
+  --tl-tool: #00e000; --tl-tool-soft: rgba(0, 224, 0, .2);
+  --tl-nav: #232332; --tl-navline: #0b0b12; --tl-thumb: #4e4e62; --tl-thumbline: #8f8fab; --tl-thumbhover: #6a6a82; --tl-grip: #d0d0e0;
+  --tl-beat: #e3b341; --tl-music: #1b8f1b;
+  --tl-snap: #00ff00;
+  --tl-m-a: #ff5a52; --tl-m-b: #e02f2a; --tl-m-ink: #ffffff; --tl-m-idle: rgba(255, 90, 82, .14); --tl-m-idleline: rgba(255, 90, 82, .5);
+  --tl-s-a: #e3b341; --tl-s-b: #c99a22; --tl-s-ink: #1a1a1a; --tl-s-idle: rgba(227, 179, 65, .13); --tl-s-idleline: rgba(227, 179, 65, .5);
+  --tl-master-bg: rgba(0, 224, 0, .16); --tl-master-line: #00e000; --tl-master-ink: #5cff5c;
+  --tl-au-on: rgba(0, 255, 0, .06);
+  --cam-1: #4e5a86; --cam-2: #1b7a1b; --cam-3: #8a6a1c; --cam-4: #5b5b82; --cam-5: #5a6670; --cam-6: #7a5a2c; --cam-mix: #1b6b4b;
+  --clip-v: #4e5a86; --clip-h: #1b7a1b; --clip-sq: #5b5b82; --clip-img: #8a6a1c; --clip-card: #8a4a6a; --clip-ov: #2a7a80;
+}
+
+/* 鍵盤焦點環（2026-11-04 UI/UX 檢查）：所有可操作控制項在 :focus-visible 一律 2px --focus、外移 2px；滑鼠點擊不出現（只用 :focus-visible）。
+   特意用 :is(...)＋:not() 撐到 (0,3,0)，蓋過各頁／各模組舊的 outline: none 與 offset 1px；
+   放在 overflow: hidden 群組裡的按鈕（分頁鈕、分段鈕）由各頁改成內縮 -2px，免得框被裁掉。 */
+:is(button, a[href], input, select, textarea, summary, canvas, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"]):focus-visible:not([tabindex="-1"]) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* 減少動態（系統設定「減少動畫」）：所有轉場／動畫關掉，結果照樣出現（toast 直接顯示、面板直接展開）。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- 兩個剪輯面板共用元件（2026-11-07 作者：rules.md 第 16 條；訪談 preview.html 與短片 reel.html 同一份樣式，程式在 tlshared.js）----------
+   放在焦點環規則之後：.ctx 選單項的焦點環內縮要蓋過上面的全域規則（同為 (0,3,1)，後寫的贏） */
+.ctx { position: fixed; z-index:var(--z-popover); background: var(--panel); border: 1px solid var(--line2); border-radius: 8px; padding: 4px; min-width: 190px; box-sizing: border-box; box-shadow: var(--shadow); }   /* 逐字稿右鍵選單：無遮罩、只在右欄裡（不壓監視器） */
+.ctx[hidden] { display: none; }
+.ctx button { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; min-height: 36px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); font: 14px/1 var(--sans); text-align: left; cursor: pointer; }
+.ctx button:hover:not(:disabled), .ctx button:focus-visible { background: var(--sel); }
+.ctx button:focus-visible:not([tabindex="-1"]) { outline-offset: -2px; }   /* 選單項貼著邊，焦點環內縮 */
+.ctx button:disabled { color: var(--mute); opacity: .5; cursor: default; }
+.ctx kbd { font: 12.5px/1 var(--mono); color: var(--mute); }
+/* 屬性列 propRow（P2b，uxspec 3-1；參考 CapCut 右側屬性面板；程式在 tlshared.js PROP，兩個剪輯面板共用）：
+   ｜標籤 64｜拉桿 1fr｜數值框 64｜‹ ◆ › 48｜↺ 24｜，列高 36、全面板同一組欄寬；拉桿＝原生 range 自畫（4px 軌道、中性灰填色、12px 圓鈕，滑過／拖曳 14px＋焦點環）；
+   雙向值（.bi）從零點往兩邊填色、零點畫 1×8 刻度；--a／--b／--z 是 0～1 的比例（JS 設在列上）。數值框平常無框，滑過出現 --line2 框＋--field 底；◆ 三狀態：空心淡／空心＋數值 accent（內插）／實心 accent */
+.prr { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px 48px 24px; column-gap: 8px; min-height: 28px; align-items: center; }
+.prr-l { font-size: 13.5px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.prr-s { position: relative; display: flex; align-items: center; height: 28px; min-width: 0; }
+.prr-s input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; padding: 0; background: transparent; cursor: pointer; accent-color: auto; }
+.prr-s input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--line2) 0 calc(6px + (100% - 12px) * var(--a, 0)), var(--text2) calc(6px + (100% - 12px) * var(--a, 0)) calc(6px + (100% - 12px) * var(--b, 0)), var(--line2) calc(6px + (100% - 12px) * var(--b, 0)) 100%); }
+.prr-s input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--knob); border: 1px solid var(--bg); transition: transform .08s, box-shadow .08s; }
+.prr-s input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.167); }
+.prr-s input[type="range"]:active::-webkit-slider-thumb, .prr.drag .prr-s input[type="range"]::-webkit-slider-thumb { transform: scale(1.167); box-shadow: 0 0 0 2px var(--focus); }
+.prr-s input[type="range"]:disabled { cursor: default; } .prr-s input[type="range"]:disabled::-webkit-slider-thumb { background: var(--mute); transform: none; }
+.prr.bi .prr-s::after { content: ''; position: absolute; left: calc(6px + (100% - 12px) * var(--z, .5)); top: 10px; width: 1px; height: 8px; background: var(--text2); pointer-events: none; }
+/* colui（2026-11-29）漸層軌道：propRow 給 trk 的列（目前只有短片調色頁）。軌道＝--trk（TLSHARED.colorTrack 從 core/color_params.json 的 tracks 算，這裡不寫死顏色），
+   6px 高、外圈一條髮線（全黑的軌道在暗底也看得到邊）；不從零點填色（會蓋掉漸層）；拉桿頭加一圈面板色的環（壓在任何顏色上都看得清楚）；零點＝軌道上方小三角。
+   hardware 主題（已隱藏）自己的軌道規則權重較高，維持它原本的樣子。 */
+.prr.trk .prr-s input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--trk); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); }
+.prr.trk .prr-s input[type="range"]::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -4px; border: 2px solid var(--panel); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent); }
+.prr.trk .prr-s input[type="range"]:hover::-webkit-slider-thumb { transform: none; box-shadow: 0 0 0 1px var(--ink); }
+.prr.trk .prr-s input[type="range"]:active::-webkit-slider-thumb, .prr.trk.drag .prr-s input[type="range"]::-webkit-slider-thumb { transform: none; box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--focus); }
+.prr.trk .prr-s input[type="range"]:disabled::-webkit-slider-thumb { box-shadow: none; }
+.prr.bi.trk .prr-s::after { left: calc(7px + (100% - 14px) * var(--z, .5) - 3px); top: 4px; width: 0; height: 0; background: none; border: 3px solid transparent; border-top: 4px solid var(--text2); border-bottom: 0; }
+/* lin（propRow o.lin）：存檔值那條藏起來（程式與測試照舊讀寫它），畫面上是 .prr-w */
+.prr-s input[type="range"].prr-h { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.prr-v { display: flex; align-items: center; gap: 1px; height: 24px; box-sizing: border-box; border: 1px solid transparent; border-radius: 4px; padding: 0 4px 0 2px; min-width: 0; }
+.prr-v:hover, .prr.drag .prr-v { border-color: var(--line2); background: var(--field); }
+.prr .prr-v input.prr-n { flex: 1 1 auto; width: 100%; min-width: 0; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--ink); font: 13px/1 var(--mono); text-align: right; cursor: ew-resize; user-select: none; font-variant-numeric: tabular-nums; }
+.prr .prr-v input.prr-n:focus { cursor: text; user-select: text; }
+.prr-u { flex: none; font-size: 11.5px; color: var(--mute); }
+.prr.kf1 .prr-v input.prr-n { color: var(--accent); }
+.prr.dis .prr-l, .prr.dis .prr-v { opacity: .5; } .prr.dis .prr-v input.prr-n { cursor: default; }
+.prr-kf { display: flex; align-items: center; justify-content: center; width: 48px; }
+.prr-kb { display: grid; place-items: center; position: relative; width: 24px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--mute); cursor: pointer; }
+.prr-kb::before, .prr-r::before { content: ""; position: absolute; inset: -4px -2px; }   /* 視覺縮小、命中區保留 36 高（rules 第 24 條） */
+.prr-kb.kfdi svg { width: 12px; height: 12px; }
+.prr-kb.prr-kn { width: 12px; color: var(--text2); visibility: hidden; overflow: visible; }
+.prr:hover .prr-kn, .prr:focus-within .prr-kn { visibility: visible; } .prr .prr-kn:disabled { opacity: .3; cursor: default; }
+.prr-kb:hover:not(:disabled) { background: var(--act-bg); color: var(--ink); }
+.prr.kf1 .kfdi { color: var(--text2); } .prr.kf2 .kfdi, .prr.kf2 .kfdi:hover { color: var(--accent); } .kfdi .kfd-f { fill: none; } .prr.kf2 .kfdi .kfd-f { fill: currentColor; }
+.prr-r { display: grid; place-items: center; position: relative; width: 24px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text2); cursor: pointer; }
+.prr-r:hover { background: var(--act-bg); color: var(--ink); } .prr-r.off { visibility: hidden; }
+.prh { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin: 2px 0 0; font-size: 12.5px; font-weight: 600; color: var(--text2); letter-spacing: .04em; }
+.ctx .mil { display: flex; align-items: center; gap: 10px; } .ctx .mil svg { flex: none; color: var(--text2); }
+/* 播放速度：無框文字鈕，一直顯示（2026-11-07 作者），點開選單選速度（tlshared.js speedMenu；訪談 .tr、短片 .rm-tr） */
+:is(.tr, .rm-tr, .rm-menu) .btn.spd { width: auto; height: 28px; min-height: 28px; min-width: 3.2em; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; color: var(--text2); border: 0; background: transparent; }
+:is(.tr, .rm-tr, .rm-menu) .btn.spd:hover, :is(.tr, .rm-tr, .rm-menu) .btn.spd:focus-visible, :is(.tr, .rm-tr, .rm-menu) .btn.spd[aria-expanded="true"] { color: var(--ink); background: var(--act-bg); }
+.ctx button[role="menuitemradio"][aria-checked="true"] { color: var(--act-fg); background: var(--act-bg); } .ctx:not(#spdMenu) button[role="menuitemradio"][aria-checked="true"]::after { content: '✓'; font-size: 13px; }   /* 單選項（字幕樣式／位置，2026-11-08） */
+#spdMenu { min-width: 120px; } #spdMenu button[aria-checked="true"] { color: var(--act-fg); background: var(--act-bg); }
+/* 快捷鍵小框（0.5.20）：移上去顯示總覽表格（tlshared.js keysPanel） */
+:is(.tr, .rm-tr) .btn.keyshint { margin-left: auto; width: auto; height: 28px; min-height: 28px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 13px; line-height: 1; border: 1px solid var(--line); border-radius: var(--r); color: var(--text2); background: transparent; }
+:is(.tr, .rm-tr) .btn.keyshint { gap: 5px; } :is(.tr, .rm-tr) .btn.keyshint .ico + span { margin-left: 0; }   /* W11b #20：鍵盤 icon 跟「快捷鍵」字之間留空（訪談 .btn.ib 會把間距歸零） */
+:is(.tr, .rm-tr) .btn.keyshint:hover, :is(.tr, .rm-tr) .btn.keyshint:focus-visible, :is(.tr, .rm-tr) .btn.keyshint[aria-expanded="true"] { color: var(--ink); border-color: var(--line); background: transparent; }
+.keyspop { position: fixed; inset: 0; z-index:var(--z-modal); overflow: auto; background: var(--pop); color: var(--ink); padding: 16px 24px 20px; font-size: 13.5px; }   /* 2026-11-11：開啟時佔滿整個視窗（內容可捲動） */ .keyspop[hidden] { display: none; } .keyspop .kh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; } .keyspop .kh b { font-size: 14px; font-weight: 600; } .keyspop .kh span { flex: 1 1 auto; color: var(--text2); font-size: 12.5px; white-space: nowrap; } .keyspop .kcols { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 28px; align-items: start; } .keyspop h4 { margin: 0 0 6px; font: 600 12.5px/1.4 var(--sans); letter-spacing: .12em; color: var(--text2); } .keyspop .kr { display: grid; grid-template-columns: 8em minmax(0, 1fr); align-items: baseline; gap: 10px; padding: 3px 0; line-height: 1.45; } .keyspop kbd { justify-self: start; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font: 12.5px/1.5 var(--mono); color: var(--ink); white-space: normal; max-width: 100%; }   /* 長的滑鼠操作可換行，不擠掉說明欄 */ .keyspop .kr span { min-width: 0; }
+/* 快捷鍵總覽的線稿鍵盤圖（2026-11-08 作者；tlshared.js kbSection，兩頁共用）：線條 --line2、有功能的鍵 --accent 細框＋--accent-soft 淡底、打亮 --ink 粗框；無框按鈕 */
+.keyspop .kb { margin: 0 0 14px; } .keyspop .kbbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 4px; margin: 0 0 6px; } .keyspop .kbbar[hidden], .keyspop .kbsvg[hidden], .keyspop .kbimp[hidden], .keyspop .kbconfirm[hidden], .keyspop .kbb[hidden] { display: none; }
+.keyspop .kbb { height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text2); font: 12.5px/1 var(--sans); cursor: pointer; } .keyspop .kbb:hover, .keyspop .kbb:focus-visible { color: var(--ink); background: var(--act-bg); } .keyspop .kbb[aria-pressed="true"] { color: var(--act-fg); background: var(--act-bg); }
+.keyspop .kbb.rec, .keyspop kbd.rec { color: var(--accent); } .keyspop .kbsp { flex: 1 1 auto; } .keyspop .kbst { color: var(--text2); font-size: 12.5px; margin-right: 6px; }
+.keyspop .kbsvg svg { display: block; width: 100%; max-width: 760px; height: auto; user-select: none; }
+.keyspop .kb .k { cursor: pointer; } .keyspop .kb .k rect { fill: transparent; stroke: var(--line2); stroke-width: 1; } .keyspop .kb .k text { fill: var(--text2); font: 10px/1 var(--sans); pointer-events: none; } .keyspop .kb .k text.fn { fill: var(--ink); font-size: 9.5px; }
+.keyspop .kb .k.on rect { stroke: var(--accent); fill: var(--accent-soft); } .keyspop .kb .k:hover rect { stroke: var(--ink); } .keyspop .kb .k.hl rect { stroke: var(--ink); stroke-width: 2.2; } .keyspop .kb .k.mod.pressed rect { fill: var(--act-bg); stroke: var(--ink); } .keyspop .kb .k.dis { opacity: .45; cursor: default; }
+.keyspop .klayers { margin: 14px 0 0; color: var(--text2); font-size: 13px; } .keyspop .klayers summary { cursor: pointer; color: var(--ink); font-weight: 600; } .keyspop .klayers p { margin: 6px 0 8px; line-height: 1.6; }   /* A0：介面結構上下層簡圖（由上往下＝L10→L0；越上層縮排越少、底色越亮） */
+.keyspop .kstack { display: grid; gap: 2px; max-width: 520px; } .keyspop .kl { display: flex; align-items: center; gap: 10px; padding: 3px 10px; border: 1px solid var(--line2); border-radius: 6px; background: color-mix(in srgb, var(--accent) calc(var(--kl) * 4%), var(--panel)); margin-left: calc((10 - var(--kl)) * 6px); }
+.keyspop .kl b { width: 28px; color: var(--ink); } .keyspop .kl .kn { width: 72px; color: var(--ink); } .keyspop .kl .ke { color: var(--text2); }
+.keyspop .kbinfo { min-height: 1.5em; margin: 6px 0 0; color: var(--text2); font-size: 12.5px; line-height: 1.5; }
+.keyspop .kbconfirm, .keyspop .kbimp { margin: 6px 0; padding: 8px 10px; border-radius: 6px; background: var(--panel); font-size: 12.5px; line-height: 1.6; } .keyspop .kbconfirm .kbrow, .keyspop .kbimp .kbrow, .keyspop .kbrep .kbb { margin-top: 4px; } .keyspop .kbconfirm .kbb.ok { color: var(--accent); }
+.keyspop .kbfile { display: flex; gap: 12px; justify-content: space-between; width: 100%; min-height: 28px; padding: 2px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: 12.5px/1.4 var(--sans); text-align: left; cursor: pointer; } .keyspop .kbfile:hover { background: var(--act-bg); } .keyspop .kbsk { color: var(--mute); }
+.keyspop kbd.kbrec { cursor: pointer; } .keyspop kbd.kbrec:hover, .keyspop kbd.kbrec:focus-visible { border-color: var(--accent); }
+.ctx.kbmenu { z-index:calc(var(--z-popover) + 1); width: 260px; max-height: 340px; overflow: auto; } .kbmenu .kbmh { padding: 4px 8px 6px; color: var(--text2); font-size: 12.5px; } .kbmenu .kbq { width: 100%; box-sizing: border-box; margin: 0 0 4px; }
+.kbmenu .kbmg { padding: 6px 8px 2px; color: var(--mute); font-size: 11.5px; letter-spacing: .1em; } .kbmenu .kbml button { display: flex; justify-content: space-between; gap: 10px; } .kbmenu button[aria-current="true"] { color: var(--act-fg); background: var(--act-bg); }
+.kbmenu .kbclr { margin-top: 4px; border-top: 1px solid var(--line); color: var(--text2); }
+/* 時間軸工具列的數字小標（隱藏音軌數；訪談 .tltools、短片 .rtl .tools） */
+:is(.tltools, .rtl .tools) button { position: relative; } :is(.tltools, .rtl .tools) .badge { position: absolute; right: -3px; top: -3px; min-width: 14px; height: 14px; border-radius: 7px; background: var(--tl-tool); color: #101010; font: 600 10px/14px var(--sans); text-align: center; padding: 0 3px; box-sizing: border-box; }
+:is(.tltools, .rtl .tools) .badge[hidden] { display: none; }
+/* AI 重播演出（2026-11-07 作者：重播像回歸測試在操作軟體；tlshared.js fakeCursor／demoPress）：假游標＝--accent 箭頭（剃刀時換剃刀）、按下＝縮一下＋啟用底色、逐字稿被掃過的字＝選取色；
+   專案設定（單檔、沒載這份）由 tlshared.js DEMO_CSS 補同一份，改這裡要一起改那裡 */
+#__fcur { position: fixed; left: 0; top: 0; z-index:calc(var(--z-system) + 1); width: 20px; height: 20px; pointer-events: none; display: none; }
+#__fcur svg { display: block; width: 20px; height: 20px; transform-origin: 3px 2px; transition: transform .09s ease-out; }
+#__fcur.down svg { transform: scale(.8); }
+#__fcur .rz, #__fcur.razor .ar { display: none; } #__fcur.razor .rz { display: inline; }
+.demo-press { background: var(--act-bg) !important; color: var(--act-fg) !important; transform: scale(.96); transition: transform .08s; }
+.demo-sel { background: var(--sel) !important; }
+#__fcur .hl { position: absolute; left: -17px; top: -18px; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 30%, transparent); animation: __fhl 1.2s ease-in-out infinite; }   /* A8 S4：外圈光圈（呼吸） */
+#__fcur .ai { position: absolute; left: 13px; top: 13px; padding: 0 4px; border-radius: 6px; background: var(--accent); color: var(--bg); font: 700 9px/13px system-ui, sans-serif; letter-spacing: .3px; }   /* 箭頭右下小字「AI」 */
+#__fbub { position: fixed; left: 0; top: 0; z-index:calc(var(--z-system) + 1); max-width: min(320px, 60vw); padding: 3px 10px; border-radius: 12px; background: var(--pop); color: var(--ink); border: 1px solid var(--line2); box-shadow: var(--shadow); font: 13px/1.5 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; display: none; opacity: 0; transition: opacity .12s; }   /* 一句話泡泡（≤24 字） */
+#__fbub.on { opacity: 1; } #__fbub.out { opacity: 0; transition-duration: .08s; }
+@keyframes __fhl { 0%, 100% { transform: scale(.7); opacity: .35; } 50% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #__fcur svg { transition: none; } .demo-press { transform: none; } #__fcur .hl { animation: none; } #__fbub { transition: none; } }
+/* 音量錶（W11b，tlshared.js levelMeter）：時間軸右側 L／R 兩條；綠＝正常、黃＝偏大（−12 dB 起）、紅＝爆音（−3 dB 起）；.clip＝頂端紅點（峰值停 1.5 秒）。窄視窗縮成細條 */
+.lvmeter { flex: none; width: 14px; box-sizing: border-box; display: flex; gap: 2px; padding: 4px 2px; background: var(--tl-head, var(--panel)); border-left: 1px solid var(--tl-line, var(--line)); }
+.lvmeter .ch { position: relative; flex: 1; background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 1px; overflow: hidden; }
+.lvmeter .fill { position: absolute; inset: 0; background: linear-gradient(to top, var(--ok) 0 75%, var(--warn) 75% 93.75%, var(--bad) 93.75%); clip-path: inset(100% 0 0 0); }
+.lvmeter .clip { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--bad); opacity: 0; }
+.lvmeter .clip.on { opacity: 1; }
+@media (max-width: 1100px) { .lvmeter { width: 6px; gap: 1px; padding: 3px 1px; } }
+/* 橫放（vo 2026-11-18 旁白面板）：同一元件、同一套顏色與門檻，只是由左往右長；不受窄視窗縮細影響 */
+.lvmeter.h { width: auto; height: auto; flex-direction: column; gap: 4px; padding: 0; background: none; border: 0; }
+.lvmeter.h .ch { flex: none; height: 6px; border-radius: 3px; }
+.lvmeter.h .fill { background: linear-gradient(to right, var(--ok) 0 75%, var(--warn) 75% 93.75%, var(--bad) 93.75%); clip-path: inset(0 100% 0 0); }
+.lvmeter.h .clip { top: 0; bottom: 0; left: auto; right: 0; width: 4px; height: auto; }
+/*HW-LAYER-BEGIN*/
+/* ===== hardware 主題：元件質感層（2026-11-20）。全部掛在 :root[data-theme="hardware"] 底下，dark／black 不受影響；沒有 backdrop-filter，靜態元件才用多層 box-shadow，時間軸片段只用 2 層無模糊邊 ===== */
+:root[data-theme="hardware"] body { background: var(--hw-sheen), linear-gradient(#24252b 0, #1e1f24 20%, #1b1c22 80%, #181920) fixed; }
+/* 底板上的大區塊：透明，讓柔光透出來；大區塊之間只畫 1.5px 暗線 */
+:root[data-theme="hardware"] :is(.r-rail, .r-bin, .r-insp, .r-mon, .rm, .rm-monwrap, .mon, .side, .r-pane) { background: transparent; }
+:root[data-theme="hardware"] .r-rail { border-right: 1.5px solid var(--hw-divider); }
+:root[data-theme="hardware"] .r-bin { border-right: 1.5px solid var(--hw-divider); }
+:root[data-theme="hardware"] .r-insp { border-left: 1.5px solid var(--hw-divider); }
+:root[data-theme="hardware"] :is(.r-hd, .rm-tr, .tr) { background: rgba(255,255,255,.035); border-bottom: 0; border-top: 0; box-shadow: 0 1px 0 #000, inset 0 1px 0 rgba(255,255,255,.1); }
+:root[data-theme="hardware"] :is(.r-bar, .bar) { background: rgba(255,255,255,.05); border-bottom: 0; box-shadow: 0 1px 0 #000, inset 0 1px 0 rgba(255,255,255,.12), 0 2px 0 rgba(255,255,255,.04); }
+:root[data-theme="hardware"] :is(.r-hd b, .prh) { font-weight: 400; letter-spacing: .08em; color: var(--hw-tx-hi); }
+/* 按鈕：藥丸（凸）；選中＝較亮的欄位面；按下＝凹 */
+:root[data-theme="hardware"] .btn { border: 0; background: var(--hw-ctl); color: #c9cad0; border-radius: 999px; box-shadow: var(--hw-sh-pill); letter-spacing: .04em; }
+:root[data-theme="hardware"] .btn:hover, :root[data-theme="hardware"] .btn:focus-visible { background: #44454c; border: 0; color: #fff; }
+:root[data-theme="hardware"] .btn:active { background: #2f3036; box-shadow: var(--hw-sh-pressed); color: #fff; }
+:root[data-theme="hardware"] .btn:disabled { opacity: .42; }
+:root[data-theme="hardware"] .btn:disabled:hover { background: var(--hw-ctl); }
+:root[data-theme="hardware"] .btn[aria-pressed="true"], :root[data-theme="hardware"] .btn.on { background: var(--hw-ctl-on); color: #fff; box-shadow: 0 0 0 1px var(--hw-groove), inset 0 1px 0 rgba(255,255,255,.25), inset 0 -1px 0 rgba(255,255,255,.12), 0 1px 1px rgba(0,0,0,.5); }
+:root[data-theme="hardware"] .btn.pri { background: linear-gradient(#58b6e6, #2f80b0); color: #fff; box-shadow: 0 0 0 1px var(--hw-groove), inset 0 1px 0 rgba(255,255,255,.38), inset 0 -1px 0 rgba(255,255,255,.16), 0 2px 1px rgba(0,0,0,.55), 0 0 10px rgba(var(--hw-b-glow), .22); }
+:root[data-theme="hardware"] .btn.warn { color: var(--warn); }
+:root[data-theme="hardware"] .btn.busy { color: var(--hw-b); text-shadow: var(--hw-glow-b); }
+/* 分段切換 */
+:root[data-theme="hardware"] :is(.seg, .r-insp .r-tabs) { border: 0; border-radius: 999px; background: none; box-shadow: 0 0 0 1px var(--hw-groove), inset 0 -1px 0 rgba(255,255,255,.14); }
+:root[data-theme="hardware"] :is(.seg button, .r-insp .r-tabs button) { color: #c6c7cd; background: linear-gradient(#3d3f43, #2c2d31 40%, #23242a 60%, #3b3c43); border: 0; }
+:root[data-theme="hardware"] :is(.seg button + button, .r-insp .r-tabs button + button) { border-left: 1px solid rgba(0,0,0,.5); }
+:root[data-theme="hardware"] :is(.seg button[aria-selected="true"], .seg button[aria-checked="true"], .r-insp .r-tabs button[aria-selected="true"]) { color: #fff; font-weight: 400; background: linear-gradient(#787980, #63646a 30%, #606168 70%, #74757c); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+/* 數值計（目標長度）＝嵌入螢幕 */
+:root[data-theme="hardware"] .meter { border: 0; background: var(--hw-well); border-radius: 999px; box-shadow: var(--hw-sh-well); }
+:root[data-theme="hardware"] .meter .num { color: var(--hw-a); text-shadow: var(--hw-glow-a); }
+:root[data-theme="hardware"] :is(.meter.under .num, .meter.over .num) { color: var(--warn); text-shadow: 0 0 6px rgba(240,199,120,.4); }
+:root[data-theme="hardware"] .meter .trk { background: #0f1014; box-shadow: inset 0 1px 2px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.18); }
+/* 欄位／下拉／文字框：凹槽 */
+:root[data-theme="hardware"] :is(input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea, .rb-q) { background: var(--hw-well); border-color: transparent; box-shadow: 0 0 0 1px var(--hw-groove), inset 0 2px 4px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.2); color: var(--hw-tx-hi); }
+:root[data-theme="hardware"] select.btn { background: var(--hw-ctl); box-shadow: var(--hw-sh-pill); border-radius: 999px; }
+/* 凸面板：屬性磚、素材卡、聲音／字卡卡片 */
+:root[data-theme="hardware"] :is(.ri .dr-tile, .r-dr .dr-card, .r-dr .dr-tile, .r-dr .vo-card, .r-dr .dr-item, .rb-l) { border: 0; border-radius: var(--hw-r-card); background: linear-gradient(var(--hw-raised-hi), var(--hw-raised-lo)); box-shadow: var(--hw-sh-thin), inset 0 -1px 0 var(--hw-rim-btm), inset 0 0 0 1px var(--hw-rim-side), 0 2px 0 #000; color: var(--hw-tx); }
+:root[data-theme="hardware"] :is(.ri .dr-tile:hover:not(:disabled), .r-dr .dr-card:hover, .r-dr .dr-tile:hover:not(:disabled), .rb-l:hover) { background: linear-gradient(#34353c, #2c2d34); }
+:root[data-theme="hardware"] :is(.ri .dr-tile[aria-checked="true"], .r-dr .dr-tile[aria-checked="true"], .rb-l.sel) { background: linear-gradient(#34353c, #2c2d34); box-shadow: 0 0 0 1px var(--hw-groove), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 var(--hw-rim-btm), inset 0 0 0 1px rgba(var(--hw-b-glow), .5), 0 3px 0 #000, 0 0 10px rgba(var(--hw-b-glow), .22); }
+/* 素材縮圖＝嵌入螢幕 */
+:root[data-theme="hardware"] :is(.rb-th, .rb-frame) { background: #0e0f13; box-shadow: var(--hw-sh-well); border-radius: 8px; }
+/* 左側功能直欄：圖示鈕，選中＝凸起亮面 */
+:root[data-theme="hardware"] .r-rail .r-ri { border: 0; border-radius: 10px; color: var(--hw-tx-dim); }
+:root[data-theme="hardware"] .r-rail .r-ri:hover { background: rgba(255,255,255,.06); color: var(--hw-tx-hi); }
+:root[data-theme="hardware"] .r-rail .r-ri[aria-pressed="true"] { background: linear-gradient(var(--hw-raised-hi), var(--hw-raised-lo)); color: #fff; box-shadow: 0 0 0 1px var(--hw-groove), inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 rgba(255,255,255,.18), 0 2px 0 #000; }
+:root[data-theme="hardware"] .r-rail hr { border-top: 1.5px solid var(--hw-divider); }
+/* 監視器：嵌入螢幕。mpv 是原生視窗，網頁的陰影畫不到它上面，所以暗溝＋下唇亮線畫在 .rm-box／#monbox 的「外圍」 */
+:root[data-theme="hardware"] :is(.rm-box, #monbox) { border-radius: 2px; box-shadow: 0 0 0 1px #000, 0 0 0 3px #05060a, 0 2px 0 3px rgba(255,255,255,.3), 0 0 22px 2px rgba(0,0,0,.55); }
+/* 滑桿：細軌＋金屬推桿帽 */
+:root[data-theme="hardware"] .prr-s input[type="range"]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(to right, rgba(var(--hw-b-glow), .75) 0 calc(6px + (100% - 12px) * var(--a, 0)), #15161b calc(6px + (100% - 12px) * var(--a, 0)) 100%); box-shadow: inset 0 0 0 .5px #000, 1px 0 0 rgba(255,255,255,.05); }
+:root[data-theme="hardware"] .prr.bi .prr-s input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(to right, #15161b 0 calc(6px + (100% - 12px) * var(--a, 0)), rgba(var(--hw-b-glow), .75) calc(6px + (100% - 12px) * var(--a, 0)) calc(6px + (100% - 12px) * var(--b, 0)), #15161b calc(6px + (100% - 12px) * var(--b, 0)) 100%); }
+:root[data-theme="hardware"] .prr-s input[type="range"]::-webkit-slider-thumb { width: 10px; height: 20px; margin-top: -8.5px; border-radius: 3px; border: 0; background: linear-gradient(#838c90, #788387 50%, #7a858c); box-shadow: 0 0 0 .5px #101418, inset 0 1px 0 rgba(255,255,255,.3), 0 4px 3px rgba(0,0,0,.85); }
+:root[data-theme="hardware"] .prr-s input[type="range"]:hover::-webkit-slider-thumb { transform: none; background: linear-gradient(#97a1a6, #8a969b 50%, #8d9aa0); }
+:root[data-theme="hardware"] :is(.prr-s input[type="range"]:active, .prr.drag .prr-s input[type="range"])::-webkit-slider-thumb { transform: none; box-shadow: 0 0 0 .5px #101418, inset 0 1px 0 rgba(255,255,255,.3), 0 4px 3px rgba(0,0,0,.85), 0 0 8px rgba(var(--hw-b-glow), .55); }
+:root[data-theme="hardware"] :is(.prr-v:hover, .prr.drag .prr-v) { background: var(--hw-well); box-shadow: var(--hw-sh-well); border-color: transparent; }
+:root[data-theme="hardware"] .prr .prr-v input.prr-n { color: var(--hw-tx); box-shadow: none; background: transparent; }
+:root[data-theme="hardware"] :is(.prr.drag, .prr.kf1, .prr.kf2) .prr-v input.prr-n { color: var(--hw-b); text-shadow: var(--hw-glow-b); }
+:root[data-theme="hardware"] :is(.prr-l, .prh) { text-transform: uppercase; letter-spacing: .06em; }
+/* 時間碼：發光數值 */
+:root[data-theme="hardware"] :is(.tr .tc, .rm-tr .rm-tc) { color: var(--hw-a); text-shadow: var(--hw-glow-a); font-weight: 400; }
+:root[data-theme="hardware"] :is(.tr .tc small, .rm-tr .rm-tc small) { color: var(--hw-tx-dim); text-shadow: none; }
+/* 彈出選單、右鍵選單、快捷鍵總覽、對話框：浮出面板 */
+:root[data-theme="hardware"] :is(.ctx, .rb-pop, .rm-menu, .vo-pop, .pop, #rPop) { background: linear-gradient(#2e2f36, #292a31); border: 0; border-radius: var(--hw-r-pop); box-shadow: var(--hw-sh-pop); }
+:root[data-theme="hardware"] :is(.ctx button:hover:not(:disabled), .ctx button:focus-visible) { background: rgba(255,255,255,.09); }
+:root[data-theme="hardware"] .keyspop { background: var(--hw-sheen), linear-gradient(#24252b, #1b1c22 80%, #181920); }
+:root[data-theme="hardware"] .keyspop kbd { background: var(--hw-ctl); border: 0; box-shadow: var(--hw-sh-pill); border-radius: 6px; color: var(--hw-tx-hi); }
+:root[data-theme="hardware"] .keyspop h4 { font-weight: 400; letter-spacing: .12em; color: var(--hw-tx-hi); }
+/* 時間軸：資料區＝比底板暗一階的凹面；工具欄／軌頭＝台階 */
+:root[data-theme="hardware"] :is(.rtl, .tl) { background: var(--tl-bg); box-shadow: inset 0 2px 5px rgba(0,0,0,.55), inset 0 0 0 1px var(--hw-groove); border-top: 0; }
+:root[data-theme="hardware"] :is(.rtl .tools, .tltools) { background: var(--tl-head); box-shadow: inset -1px 0 0 var(--hw-groove), inset 0 1px 0 rgba(255,255,255,.08); }
+:root[data-theme="hardware"] :is(.rtl .tools button, .tltools button) { border-radius: 8px; }
+:root[data-theme="hardware"] :is(.rtl .tools button[aria-pressed="true"], .tltools button[aria-pressed="true"]) { background: var(--hw-ctl-on); color: #fff; box-shadow: 0 0 0 1px var(--hw-groove), inset 0 1px 0 rgba(255,255,255,.25); }
+/* 音量表（作者 11-20：要細長發光條）：每條寬 4.5px、兩條間距 2.5px、圓頭、置中；核心近白薄荷；光暈是靜態外暈，不每幀重算模糊 */
+:root[data-theme="hardware"] .lvmeter { background: var(--tl-head); border-left: 0; box-shadow: inset 1px 0 0 var(--hw-groove); justify-content: center; gap: 2.5px; padding: 6px 0; }
+:root[data-theme="hardware"] .lvmeter .ch { flex: none; width: 4.5px; background: #2b2c30; border-radius: 2.5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.45), 0 0 7px rgba(var(--hw-a-glow), .22); overflow: visible; }
+:root[data-theme="hardware"] .lvmeter .fill { border-radius: 2.5px; background: linear-gradient(to top, var(--hw-a-core) 0 75%, #f6d98f 75% 93.75%, #ff9a8c 93.75%); }
+:root[data-theme="hardware"] .lvmeter .clip { border-radius: 2px; height: 2px; background: #fff; box-shadow: 0 0 5px rgba(255,255,255,.8); }
+:root[data-theme="hardware"] .lvmeter.h { gap: 2.5px; padding: 0; justify-content: flex-start; }
+:root[data-theme="hardware"] .lvmeter.h .ch { width: auto; flex: none; height: 4.5px; border-radius: 2.5px; }
+:root[data-theme="hardware"] .lvmeter.h .fill { background: linear-gradient(to right, var(--hw-a-core) 0 75%, #f6d98f 75% 93.75%, #ff9a8c 93.75%); }
+:root[data-theme="hardware"] .lvmeter.h .clip { width: 2px; height: auto; }
+:root[data-theme="hardware"] :is(.badge, .ri-beta) { box-shadow: 0 0 6px rgba(var(--hw-b-glow), .4); }
+
+/* —— 右欄 AI（side.html）、匯出、安裝精靈等其他頁 —— */
+:root[data-theme="hardware"] .col { background: transparent; }
+:root[data-theme="hardware"] :is(.chat, #t, .foot, .msgs) { background: transparent; }
+:root[data-theme="hardware"] .foot { border-top: 0; box-shadow: 0 -1px 0 #000, inset 0 1px 0 rgba(255,255,255,.1); background: rgba(255,255,255,.035); }
+:root[data-theme="hardware"] :is(.bar button, .hd button, .hd select, .foot select, .ai button, .guide button, .foot button.tg) { border-color: transparent; border-radius: 999px; }
+:root[data-theme="hardware"] :is(.bar button:hover, .hd button:hover, .hd select:hover, .foot select:hover, .foot button.tg:hover) { border-color: transparent; background: rgba(255,255,255,.08); }
+:root[data-theme="hardware"] :is(.bar button[aria-pressed="true"], .bar .seg button[aria-pressed="true"], .foot button.tg[aria-pressed="true"]) { background: var(--hw-ctl-on); color: #fff; box-shadow: 0 0 0 1px var(--hw-groove), inset 0 1px 0 rgba(255,255,255,.25), inset 0 -1px 0 rgba(255,255,255,.12), 0 1px 1px rgba(0,0,0,.5); }
+:root[data-theme="hardware"] .bar .t { font-weight: 400; letter-spacing: .1em; color: var(--hw-tx-hi); }
+:root[data-theme="hardware"] .bar .seg { box-shadow: 0 0 0 1px var(--hw-groove), inset 0 -1px 0 rgba(255,255,255,.14); border-radius: 999px; gap: 0; }
+:root[data-theme="hardware"] .bar .seg button { background: linear-gradient(#3d3f43, #2c2d31 40%, #23242a 60%, #3b3c43); border-radius: 0; font-weight: 400; }
+:root[data-theme="hardware"] .bar .seg button:first-child { border-radius: 999px 0 0 999px; } :root[data-theme="hardware"] .bar .seg button:last-child { border-radius: 0 999px 999px 0; }
+:root[data-theme="hardware"] .bar .seg button[aria-pressed="true"] { background: linear-gradient(#787980, #63646a 30%, #606168 70%, #74757c); }
+/* 對話泡泡＝凸面板；自己的泡泡＝天藍面（資料色只在這裡的是「我說的話」，用暗藍不發光） */
+:root[data-theme="hardware"] .bub { border-radius: 12px; }
+:root[data-theme="hardware"] .bub.ai { border: 0; background: linear-gradient(var(--hw-raised-hi), var(--hw-raised-lo)); box-shadow: var(--hw-sh-thin), inset 0 -1px 0 var(--hw-rim-btm), 0 2px 0 #000; }
+:root[data-theme="hardware"] .bub.me { background: linear-gradient(#3a7ea3, #2c6685); color: #fff; box-shadow: 0 0 0 1px var(--hw-groove), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(255,255,255,.14), 0 2px 0 #000; }
+:root[data-theme="hardware"] .bub.ai code, :root[data-theme="hardware"] .guide .cmd { background: var(--hw-well); box-shadow: inset 0 1px 3px rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.12); border: 0; }
+:root[data-theme="hardware"] .inp textarea { border: 0; border-radius: 12px; background: var(--hw-well); box-shadow: 0 0 0 1px var(--hw-groove), inset 0 2px 4px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.2); }
+:root[data-theme="hardware"] .inp textarea:focus { box-shadow: 0 0 0 1px var(--hw-groove), inset 0 2px 4px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.2), 0 0 0 2px rgba(var(--hw-b-glow), .5); }
+:root[data-theme="hardware"] :is(.ask button, .inp button, .sug button) { border: 0; border-radius: 999px; background: var(--hw-ctl); box-shadow: var(--hw-sh-pill); color: #d3d4da; }
+:root[data-theme="hardware"] :is(.ask button, .sug button):hover { background: #44454c; }
+:root[data-theme="hardware"] :is(.ask button.go, .inp button.go, .guide .acts .go, .trust button) { background: linear-gradient(#58b6e6, #2f80b0); color: #fff; box-shadow: 0 0 0 1px var(--hw-groove), inset 0 1px 0 rgba(255,255,255,.38), inset 0 -1px 0 rgba(255,255,255,.16), 0 2px 1px rgba(0,0,0,.55), 0 0 10px rgba(var(--hw-b-glow), .22); }
+:root[data-theme="hardware"] .ask { border: 0; border-radius: 10px; background: linear-gradient(#35302a, #2d2a26); box-shadow: 0 0 0 1px var(--hw-groove), inset 0 1px 0 rgba(240,199,120,.3), 0 2px 0 #000; }
+:root[data-theme="hardware"] .guide, :root[data-theme="hardware"] .ai { background: rgba(255,255,255,.035); border: 0; box-shadow: 0 1px 0 #000, inset 0 1px 0 rgba(255,255,255,.08); }
+:root[data-theme="hardware"] :is(#cwdTip, #tip) { border: 0; background: linear-gradient(#2e2f36, #292a31); box-shadow: var(--hw-sh-pop); }
+:root[data-theme="hardware"] #edge:hover::after, :root[data-theme="hardware"] #edge.on::after { background: rgba(var(--hw-b-glow), .8); box-shadow: 0 0 8px rgba(var(--hw-b-glow), .6); }
+:root[data-theme="hardware"] .dots i { background: var(--hw-b); box-shadow: 0 0 6px rgba(var(--hw-b-glow), .6); }
+:root[data-theme="hardware"] .tools .run .sp { border-top-color: var(--hw-b); }
+:root[data-theme="hardware"] .ai .dot { background: var(--hw-a); box-shadow: var(--hw-glow-a); }
+
+/* —— v2（作者 11-20 看完 v1 的修改）—— */
+/* ① 逐字稿／字幕：整個列表＝一個嵌入式凹面板，每句只用細分隔，不做凸起小卡（.tx .seg 是「一句」，不是分段切換） */
+:root[data-theme="hardware"] .tx .body { margin: 8px 10px 10px; padding: 4px 12px 10px; border-radius: 12px; background: var(--hw-well); box-shadow: var(--hw-sh-well); }
+:root[data-theme="hardware"] :is(.tx .seg, .tx .cl) { margin: 0; padding: 5px 6px; border: 0; border-radius: 0; background: none; box-shadow: 0 1px 0 rgba(255,255,255,.055), inset 0 -1px 0 rgba(0,0,0,.35); }
+:root[data-theme="hardware"] .tx .seg:last-child { box-shadow: none; }
+/* ② 音量表更細：3px 條、間距 2px */
+:root[data-theme="hardware"] .lvmeter { gap: 2px; }
+:root[data-theme="hardware"] .lvmeter .ch { width: 3px; border-radius: 1.5px; }
+:root[data-theme="hardware"] .lvmeter .fill { border-radius: 1.5px; }
+:root[data-theme="hardware"] .lvmeter.h .ch { height: 3px; width: auto; }
+/* ④ 音量變色：>0 dB 整條琥珀（--warn）、>+4 dB 整條紅（--bad）；≤0 dB 維持薄荷。表、滑桿、時間軸音量線都用同一組 */
+:root[data-theme="hardware"] .lvmeter .ch[data-lv="a"] .fill, :root[data-theme="hardware"] .lvmeter.h .ch[data-lv="a"] .fill { background: var(--warn); }
+:root[data-theme="hardware"] .lvmeter .ch[data-lv="r"] .fill, :root[data-theme="hardware"] .lvmeter.h .ch[data-lv="r"] .fill { background: var(--bad); }
+:root[data-theme="hardware"] .lvmeter .ch[data-lv="a"] { box-shadow: inset 0 0 0 1px rgba(0,0,0,.45), 0 0 7px rgba(240,199,120,.3); }
+:root[data-theme="hardware"] .lvmeter .ch[data-lv="r"] { box-shadow: inset 0 0 0 1px rgba(0,0,0,.45), 0 0 7px rgba(255,140,126,.38); }
+/* ③ 音量滑桿：不放控制點。凹槽軌道＝可以調整的空軌道區域，已填的量用發光條（點／拖軌道任一處就能調）；hover 軌道略亮 */
+:root[data-theme="hardware"] :is(.prr[data-lv], .tr .vol, .rm-vol, .rm-menu .rm-vol) { --fc: var(--hw-a-core); --fg: var(--hw-a-glow); }
+:root[data-theme="hardware"] .prr[data-lv="a"], :root[data-theme="hardware"] input[data-lv="a"] { --fc: var(--warn); --fg: 240,199,120; }
+:root[data-theme="hardware"] .prr[data-lv="r"], :root[data-theme="hardware"] input[data-lv="r"] { --fc: var(--bad); --fg: 255,140,126; }
+/* 屬性列（音量 dB；雙向：從 0 dB 往兩邊填）。--a／--b 是 0～1 的填色範圍 */
+:root[data-theme="hardware"] .prr[data-lv] .prr-s input[type="range"] { height: 28px; cursor: pointer;
+  background: linear-gradient(to bottom, transparent, rgba(var(--fg, 86,252,180), .26) 50%, transparent) calc(var(--a, 0) / (1.0001 - var(--b, 0) + var(--a, 0)) * 100%) 50% / calc((var(--b, 0) - var(--a, 0)) * 100%) 100% no-repeat; }
+:root[data-theme="hardware"] .prr[data-lv] .prr-s input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, transparent calc(var(--a, 0) * 100%), var(--fc) calc(var(--a, 0) * 100%) calc(var(--b, 0) * 100%), transparent 0), #15161b; box-shadow: inset 0 1px 3px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.14); transition: background-color .12s; }
+:root[data-theme="hardware"] .prr[data-lv] .prr-s:hover input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(to right, transparent calc(var(--a, 0) * 100%), var(--fc) calc(var(--a, 0) * 100%) calc(var(--b, 0) * 100%), transparent 0), #21232b; }
+:root[data-theme="hardware"] .prr[data-lv] .prr-s input[type="range"]::-webkit-slider-thumb, :root[data-theme="hardware"] .prr[data-lv] .prr-s input[type="range"]:hover::-webkit-slider-thumb, :root[data-theme="hardware"] .prr[data-lv] .prr-s input[type="range"]:active::-webkit-slider-thumb, :root[data-theme="hardware"] .prr[data-lv].drag .prr-s input[type="range"]::-webkit-slider-thumb { width: 1px; height: 8px; margin-top: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none; opacity: 0; }
+:root[data-theme="hardware"] .prr[data-lv].bi .prr-s::after { top: 11px; height: 6px; background: rgba(255,255,255,.55); }
+/* 播控列音量（訪談 #vol／短片 .rm-vol）：0～130％，--pct 由 tlshared 定時寫入 */
+:root[data-theme="hardware"] :is(.tr .vol input[type="range"], .rm-vol input[type="range"]) { -webkit-appearance: none; appearance: none; height: 20px; margin: 0; cursor: pointer; accent-color: auto;
+  background: linear-gradient(to bottom, transparent, rgba(var(--fg, 86,252,180), .26) 50%, transparent) 0 50% / calc(var(--pct, 0) * 1%) 100% no-repeat; }
+:root[data-theme="hardware"] :is(.tr .vol input[type="range"], .rm-vol input[type="range"])::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--fc, var(--hw-a-core)) calc(var(--pct, 0) * 1%), transparent 0), #15161b; box-shadow: inset 0 1px 3px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.14); }
+:root[data-theme="hardware"] :is(.tr .vol input[type="range"], .rm-vol input[type="range"]):hover::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--fc, var(--hw-a-core)) calc(var(--pct, 0) * 1%), transparent 0), #21232b; }
+:root[data-theme="hardware"] :is(.tr .vol input[type="range"], .rm-vol input[type="range"])::-webkit-slider-thumb { -webkit-appearance: none; width: 1px; height: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; opacity: 0; }
+:root[data-theme="hardware"] :is(.tr .vol input[type="range"], .rm-vol input[type="range"])[data-lv="a"] { --fc: var(--warn); } :root[data-theme="hardware"] :is(.tr .vol input[type="range"], .rm-vol input[type="range"])[data-lv="r"] { --fc: var(--bad); }
+:root[data-theme="hardware"] :is(.tr .vol #volv) { color: var(--hw-tx-hi); }
+/*HW-LAYER-END*/
+
+/* ===== hw88：今天新增元件的 hardware 質感（boot 啟動選擇框；全部用 token，不寫死顏色） ===== */
+:root[data-theme="hardware"] body:has(.stage) { background: var(--hw-sheen), linear-gradient(#24252b 0, #1e1f24 20%, #1b1c22 80%, #181920) fixed; }
+:root[data-theme="hardware"] .stage .card { border: 0; border-radius: var(--hw-r-pop, 14px); background: linear-gradient(var(--hw-raised-hi), var(--hw-raised-lo)); box-shadow: var(--hw-sh-raised); }
+:root[data-theme="hardware"] .stage .card:hover { background: linear-gradient(#32343b, var(--hw-raised)); }
+:root[data-theme="hardware"] .stage .card[aria-checked="true"] { background: linear-gradient(var(--hw-raised-hi), var(--hw-raised-lo)); box-shadow: var(--hw-sh-raised), 0 0 0 1.5px var(--hw-b), 0 0 14px rgba(var(--hw-b-glow), .35); }
+:root[data-theme="hardware"] .stage .card .bar { background: var(--hw-well); box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+:root[data-theme="hardware"] .stage .card .bar i { background: rgba(var(--hw-b-glow), .85); box-shadow: 0 0 8px rgba(var(--hw-b-glow), .5); }
+:root[data-theme="hardware"] #sponsor { border: 0; background: var(--hw-well); box-shadow: var(--hw-sh-well); }
+:root[data-theme="hardware"] .hint kbd { border: 0; background: var(--hw-ctl); box-shadow: var(--hw-sh-thin); }
+/* A2 監視器獨立視窗（Mac）：監視器彈出後原位置留一條 L3 提示（tlshared.js monOutInit）；版面怎麼讓位在各頁（preview.html body.mon-out、reel.css body.mon-out） */
+.monout-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; background: var(--panel); color: var(--text2); font-size: 13px; }
+.monout-hint[hidden] { display: none; }
+.monout-hint .monout-tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 4px; }
+#monPopBtn[hidden] { display: none !important; }   /* 短片 .btn 是 inline-flex，會蓋掉 [hidden]；Windows／退路模式不顯示 */
+#monHdrBtn[hidden] { display: none !important; }   /* D2：同上，.btn.ib 的 display 會蓋掉 [hidden]＝非 HDR 片太陽鈕也亮著 */

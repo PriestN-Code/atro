@@ -1,0 +1,5303 @@
+{
+ "schema": "logic-console/v3",
+ "title": "剪輯邏輯專案設定",
+ "nle_targets": {
+  "premiere": {
+   "name": "Premiere Pro",
+   "state": "現用（MCP）",
+   "platform": "Windows／Mac"
+  },
+  "fcp": {
+   "name": "Final Cut Pro",
+   "state": "預留",
+   "platform": "Mac"
+  },
+  "resolve": {
+   "name": "DaVinci Resolve",
+   "state": "預留",
+   "platform": "Mac／Windows"
+  }
+ },
+ "stages": [
+  {
+   "id": "project",
+   "name": "專案規格",
+   "order": 1,
+   "desc": "先決定這支短片要什麼：尺寸、幀率、長度、節奏。所有後面的階段都讀這裡，改這裡等於改整條流程的目標。"
+  },
+  {
+   "id": "io",
+   "name": "影像輸入輸出/規格",
+   "order": 2,
+   "layout": "cols",
+   "desc": "由左到右四步：①來源（素材、機位、片頭放哪）→ ②位置（專案與輸出放哪）→ ③規格（取樣率、壓縮格式、聲音）→ ④檢查（自動檢查素材與對時）。畫幅、尺寸、幀率在「專案規格」。",
+   "cols": [
+    "① 來源",
+    "② 專案與輸出位置",
+    "③ 規格與格式",
+    "④ 檢查"
+   ]
+  },
+  {
+   "id": "analyze",
+   "name": "內容分析",
+   "order": 3,
+   "desc": "用 AI 看懂畫面與聲音，判斷每個窗口值不值得用。分兩次確認：先粗篩縮圖，再找關鍵物件與說話內容，最後評分決定。"
+  },
+  {
+   "id": "edit",
+   "name": "剪輯",
+   "order": 4,
+   "desc": "決定每段用哪裡、放多久、怎麼排、怎麼構圖，並在剪輯軟體裡組裝成時間軸。"
+  },
+  {
+   "id": "text",
+   "name": "生成文本",
+   "order": 5,
+   "desc": "由 AI 產生文字內容：口白稿、字幕與標題、發布文案。文字會回頭影響剪輯節奏與聲音。"
+  },
+  {
+   "id": "audio",
+   "name": "聲音",
+   "order": 6,
+   "desc": "處理所有聲音：原音降噪、音樂與拍點、口白語音合成、混音與閃避。音樂拍點會回頭影響剪點。"
+  },
+  {
+   "id": "adapter",
+   "name": "跨剪輯軟體轉接層（預留 Mac）",
+   "order": 7,
+   "desc": "讓同一套邏輯能接不同剪輯軟體。核心只產生「與軟體無關」的剪輯清單，再由轉接器翻譯成 Premiere、Final Cut Pro、DaVinci Resolve 各自的操作或檔案。目前只有 Premiere 接通。"
+  },
+  {
+   "id": "memory",
+   "name": "記憶與護欄",
+   "order": 8,
+   "desc": "貫穿全程：怎麼記住決定、怎麼避免出錯、哪些事一定要人確認。"
+  }
+ ],
+ "modules": [
+  {
+   "id": "project.spec",
+   "stage": "project",
+   "name": "規格與輸出目標",
+   "status": "完成",
+   "summary": "先決定這支片是影片剪輯還是訪談，再定尺寸、幀率、總長。其他階段只會顯示對應目標的功能。",
+   "inputs": "你的需求",
+   "outputs": "project.json 的 output 區塊",
+   "impl": "core/harness.py（驗證）",
+   "nle": [],
+   "params": [
+    {
+     "path": "output.width",
+     "label": "輸出解析度（寬×高，常用規格選單）",
+     "type": "number",
+     "pin": true,
+     "short": "解析度",
+     "unit": "px",
+     "ui": "res",
+     "default_by_mode": {
+      "reel": 1080,
+      "talk": 3840
+     }
+    },
+    {
+     "path": "output.height",
+     "label": "高（像素）",
+     "type": "number",
+     "short": "輸出高",
+     "unit": "px",
+     "ui": "skip",
+     "default_by_mode": {
+      "reel": 1920,
+      "talk": 2160
+     }
+    },
+    {
+     "path": "output.fps_num",
+     "label": "影格率（fps，常用規格選單）",
+     "type": "number",
+     "hint": "59.94fps＝60000／1001",
+     "ui": "fps",
+     "short": "幀率",
+     "pin": true,
+     "default_by_mode": {
+      "reel": 30,
+      "talk": 24000
+     }
+    },
+    {
+     "path": "output.fps_den",
+     "label": "幀率分母",
+     "type": "number",
+     "ui": "skip",
+     "default_by_mode": {
+      "reel": 1,
+      "talk": 1001
+     }
+    },
+    {
+     "path": "output.target_seconds",
+     "label": "AI 剪輯目標長度（分＋秒；取消勾選＝不指定，依內容自然長度）",
+     "type": "number",
+     "pin": true,
+     "short": "AI剪輯目標長度",
+     "ui": "minsec",
+     "with": 6,
+     "hint": "AI 會把整支影片湊到這個長度附近（容許誤差在進階）。存成秒數，舊專案不用改。"
+    },
+    {
+     "path": "output.duration_tolerance_s",
+     "label": "長度容許誤差（秒）",
+     "type": "number"
+    },
+    {
+     "path": "output.target_enabled",
+     "label": "是否指定目標總長",
+     "short": "指定總長",
+     "type": "json",
+     "default": true,
+     "ui": "skip"
+    },
+    {
+     "path": "mode",
+     "label": "剪輯目標",
+     "short": "剪輯目標",
+     "type": "select",
+     "default": "REEL 短片",
+     "options": [
+      "REEL 短片",
+      "訪談長片"
+     ],
+     "pin": true,
+     "pin_order": 0,
+     "rerender": true,
+     "hint": "先選這支片要剪什麼；選了之後，只顯示這個目標會用到的功能"
+    }
+   ],
+   "example": "例：改成橫向 1920×1080、30fps、總長 30 秒。"
+  },
+  {
+   "id": "project.tools",
+   "stage": "project",
+   "name": "工具與平台設定",
+   "status": "完成",
+   "summary": "視覺模型、語音轉文字、ffmpeg 的位置，分 Windows 與 Mac 兩套設定，換電腦只改這份。",
+   "inputs": "本機環境",
+   "outputs": "tools.json（profiles.windows／profiles.mac）",
+   "impl": "core/common.py",
+   "nle": [],
+   "params": [],
+   "example": "例：Mac 上改用 Metal 版的 llama.cpp，語音轉文字改用 mlx-whisper。"
+  },
+  {
+   "id": "qc.inventory",
+   "stage": "io",
+   "name": "素材盤點",
+   "status": "待做",
+   "summary": "掃描素材，讀出解析度、幀率、編碼、長度、有沒有音軌，標出讀不了、幀率不一致、可變幀率的檔案。",
+   "inputs": "素材資料夾",
+   "outputs": "素材報告（每支一列＋警告）",
+   "impl": "尚未實作（目前只讀長度）",
+   "nle": [],
+   "params": [
+    {
+     "path": null,
+     "label": "最低解析度（高）",
+     "type": "number",
+     "default": 720,
+     "col": 4
+    },
+    {
+     "path": null,
+     "label": "預期幀率（空白＝不檢查）",
+     "type": "text",
+     "default": "",
+     "col": 4
+    }
+   ],
+   "example": "例：幀率和專案不同的素材要警告；沒有音軌的素材標出來。"
+  },
+  {
+   "id": "qc.signals",
+   "stage": "analyze",
+   "name": "輔助訊號對時（選用）",
+   "status": "試跑",
+   "summary": "素材若帶 GPS、感測器，或有外部紀錄（運動手錶），把時間對齊，當作選片的額外訊號。沒有也能走後面的流程。",
+   "inputs": "素材內建資料、外部紀錄",
+   "outputs": "每秒的位置、速度、功率等",
+   "impl": "modules/gopro_garmin/",
+   "nle": [],
+   "params": [
+    {
+     "path": null,
+     "label": "訊號來源",
+     "type": "text",
+     "default": "gopro_garmin"
+    }
+   ],
+   "example": "例：只在功率超過 300W 的地方取候選窗口。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "qc.windows",
+   "stage": "analyze",
+   "name": "候選片段切分（Scene windows）",
+   "status": "完成",
+   "summary": "把素材切成固定長度的窗口，每個窗口之後會被評分。窗口越密，找到好畫面的機會越高，但分析越久。",
+   "inputs": "素材",
+   "outputs": "windows.json",
+   "impl": "core/gen_windows.py",
+   "nle": [],
+   "params": [
+    {
+     "path": "selection.window_s",
+     "label": "每段候選片段長度（秒）",
+     "type": "number",
+     "pin": true,
+     "short": "片段長度",
+     "min": 1,
+     "max": 10,
+     "step": 0.5,
+     "unit": "秒"
+    },
+    {
+     "path": "selection.stride_s",
+     "label": "每隔幾秒切一段（秒）",
+     "type": "number",
+     "pin": true,
+     "short": "切段間隔",
+     "min": 10,
+     "max": 300,
+     "step": 10,
+     "unit": "秒"
+    }
+   ],
+   "example": "例：每 20 秒取一個窗口；片頭片尾各 5 秒不要取。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "import.media",
+   "stage": "io",
+   "name": "匯入素材與整理",
+   "status": "試跑",
+   "summary": "把素材匯入剪輯軟體並分箱整理。只引用原檔路徑，不複製、不移動。",
+   "inputs": "素材資料夾",
+   "outputs": "剪輯軟體裡的素材箱",
+   "impl": "轉接器（Premiere：MCP）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "素材箱結構",
+     "type": "text",
+     "default": "依資料夾名稱",
+     "col": 1,
+     "grp": "匯入與整理"
+    },
+    {
+     "path": null,
+     "label": "匯入方式",
+     "type": "select",
+     "options": [
+      "只引用原檔",
+      "複製到專案"
+     ],
+     "default": "只引用原檔",
+     "col": 1,
+     "grp": "匯入與整理"
+    }
+   ],
+   "example": "例：手機素材與 GoPro 素材分成兩個素材箱。"
+  },
+  {
+   "id": "import.sequence",
+   "stage": "io",
+   "name": "建立序列",
+   "status": "完成",
+   "summary": "依規格建立序列。空序列改幀率不會移動任何片段，所以先建好再放片。",
+   "inputs": "專案規格",
+   "outputs": "空的時間軸",
+   "impl": "轉接器",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "音訊取樣率",
+     "type": "select",
+     "default": "48 kHz（影片標準）",
+     "col": 3,
+     "options": [
+      "44.1 kHz（CD、部分網路影片）",
+      "48 kHz（影片標準）",
+      "96 kHz（高音質錄音）"
+     ],
+     "hint": "影片與串流平台幾乎都用 48 kHz；44.1 kHz 多用於音樂；96 kHz 只在原始錄音就是 96 kHz 時用"
+    }
+   ],
+   "example": "例：序列名稱用「專案名＿版本號」。"
+  },
+  {
+   "id": "import.proxy",
+   "stage": "io",
+   "name": "代理檔",
+   "status": "待做",
+   "summary": "4K 高壓縮素材在剪輯軟體裡很吃力，先做低解析度代理檔，剪輯順暢，輸出時再換回原檔。",
+   "inputs": "原始素材",
+   "outputs": "代理檔",
+   "impl": "尚未實作",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "代理解析度（高）",
+     "type": "number",
+     "default": 540,
+     "col": 3
+    }
+   ],
+   "example": "例：只有 4K 以上的素材才做代理。",
+   "optional": true,
+   "default_on": false
+  },
+  {
+   "id": "analyze.pass1",
+   "stage": "analyze",
+   "name": "AI 媒體分析①：畫面初篩",
+   "status": "試跑",
+   "summary": "每個窗口取一張中點縮圖，送給本機視覺模型，濾掉霧白、純黑、被遮住、只拍路面或遠處小點的畫面。",
+   "inputs": "候選窗口",
+   "outputs": "通過／不通過",
+   "impl": "core/select_pipeline.py（Qwen3-VL，本機）",
+   "nle": [],
+   "params": [
+    {
+     "path": "selection.topic",
+     "label": "影片主題（讓 AI 知道這支片在拍什麼）",
+     "type": "text",
+     "short": "影片主題",
+     "hint": "AI 判斷畫面有沒有意義時會參考這個主題，例如「自行車賽事」。"
+    },
+    {
+     "path": "selection.pass1_keep.v2_min",
+     "label": "畫面內容最低分（0～5）",
+     "type": "number",
+     "hint": "AI 會先描述畫面再打分，低於這個分數就淘汰，例如全黑、只拍到路面、被擋住的畫面。",
+     "pin": true,
+     "short": "畫面最低分",
+     "min": 0,
+     "max": 5,
+     "step": 1,
+     "unit": "分"
+    },
+    {
+     "path": "selection.pass1_keep.v1_min",
+     "label": "第一眼印象最低分（0～5）",
+     "type": "number",
+     "hint": "AI 看第一眼給的整體印象分。兩種分數只要有一種達標，這個畫面就先留下來。",
+     "pin": true,
+     "short": "印象最低分",
+     "min": 0,
+     "max": 5,
+     "step": 1,
+     "unit": "分"
+    }
+   ],
+   "example": "例：夜間畫面可以寬鬆一點；只有背影沒有臉的畫面一律不要。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "analyze.pass2",
+   "stage": "analyze",
+   "name": "AI 媒體分析②：關鍵物件",
+   "status": "試跑",
+   "summary": "通過的窗口再取頭、中、尾三張，找人臉、自拍、笑容、地標，並量主體在畫面裡多大。含人臉的片段對外發布前要你確認。",
+   "inputs": "通過的窗口",
+   "outputs": "物件旗標與加減分",
+   "impl": "core/select_pipeline.py＋core/decide.py",
+   "nle": [],
+   "params": [
+    {
+     "path": "selection.weights.landmark",
+     "label": "看到地標加幾分",
+     "type": "number",
+     "pin": true,
+     "short": "地標加分",
+     "min": 0,
+     "max": 5,
+     "step": 0.5,
+     "unit": "分",
+     "hint": "畫面裡有牌樓、里程碑、終點拱門、補給站這類一眼認得出地點的東西時，這段加幾分。"
+    },
+    {
+     "path": "selection.weights.face_clear",
+     "label": "看得到清楚人臉加幾分",
+     "type": "number",
+     "pin": true,
+     "short": "人臉加分",
+     "min": 0,
+     "max": 5,
+     "step": 0.5,
+     "unit": "分",
+     "hint": "畫面裡看得到清楚的正臉或側臉時加分。"
+    },
+    {
+     "path": "selection.weights.smile",
+     "label": "有人在笑加幾分",
+     "type": "number",
+     "pin": true,
+     "short": "笑容加分",
+     "min": 0,
+     "max": 5,
+     "step": 0.5,
+     "unit": "分",
+     "hint": "畫面中有人明顯在笑時加分。"
+    },
+    {
+     "path": "selection.weights.facing_camera",
+     "label": "有人看著鏡頭加幾分",
+     "type": "number",
+     "short": "看鏡頭加分",
+     "hint": "有人看著鏡頭（打招呼、對鏡頭說話）時，這段加幾分。"
+    },
+    {
+     "path": "selection.weights.selfie",
+     "label": "自拍畫面加幾分",
+     "type": "number",
+     "short": "自拍加分",
+     "hint": "自拍畫面（看得到手臂或手機、臉很靠近鏡頭）加分。"
+    },
+    {
+     "path": "selection.weights.subject_height",
+     "label": "主角在畫面中的大小加減分",
+     "type": "json",
+     "short": "主角大小",
+     "hint": "主角在畫面裡越大越加分，太小就扣分。格式是一組組［主角占畫面高度的比例, 加減分］，比例由大排到小。"
+    }
+   ],
+   "example": "例：有笑容的畫面一定要入選；牌樓一出現就加 3 分。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "analyze.speech",
+   "stage": "analyze",
+   "name": "說話偵測（Speech detection）",
+   "status": "試跑",
+   "summary": "檢查窗口的聲音有沒有人說話，轉成文字，再依內容判斷要不要加入。風噪常被誤判成說話，所以太短或像字幕雜訊的結果會被忽略。",
+   "inputs": "通過的窗口",
+   "outputs": "說話旗標與文字",
+   "impl": "core/speech_check.py（Whisper）",
+   "nle": [],
+   "params": [
+    {
+     "path": "selection.speech.pad_s",
+     "label": "判斷有沒有人說話時，前後多聽幾秒",
+     "type": "number",
+     "short": "前後多聽",
+     "hint": "判斷這段有沒有人說話時，前後各多聽幾秒。一般不用動。"
+    },
+    {
+     "path": "selection.weights.speech",
+     "label": "有人說話加幾分",
+     "type": "number",
+     "short": "說話加分",
+     "hint": "這段有清楚的人聲就加分。"
+    }
+   ],
+   "example": "例：只收錄我本人說的話；別人的對話一律不收。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "analyze.vad_tracks",
+   "stage": "analyze",
+   "name": "分軌講話偵測",
+   "status": "試跑",
+   "summary": "Podcast／多人訪談專用：每位講話者一軌獨立聲音，扣掉底噪與其他軌串音，判斷「此刻誰在講話」、誰只是附和、何時重疊或冷場。只靠 ffmpeg，不需轉文字。",
+   "inputs": "分軌聲音（多聲道檔的某一聲道或各自獨立檔）",
+   "outputs": "speaker_switch/timeline.json（每段誰在講）",
+   "impl": "core/speaker_switch.py",
+   "nle": [],
+   "params": [
+    {
+     "path": "podcast.vad.snr_db",
+     "label": "比背景雜音大多少 dB 才算有人說話",
+     "type": "number",
+     "min": 3,
+     "max": 30,
+     "step": 0.5,
+     "unit": "dB",
+     "pin": true,
+     "short": "說話判定",
+     "hint": "環境比較吵就調大，講話很小聲的人就調小。"
+    },
+    {
+     "path": "podcast.vad.dominance_db",
+     "label": "比其他麥克風大聲幾 dB，才算是他在講",
+     "type": "number",
+     "min": 2,
+     "max": 20,
+     "step": 0.5,
+     "unit": "dB",
+     "pin": true,
+     "short": "領先音量",
+     "hint": "同一時間，某人的麥克風要比別人大聲這麼多，才判定是他在講話，用來排除麥克風收到別人聲音的情況。數字越大，判定越嚴格。"
+    },
+    {
+     "path": "podcast.vad.hangover_ms",
+     "label": "停頓多短仍算同一人還在講（毫秒）",
+     "type": "number",
+     "min": 100,
+     "max": 1500,
+     "step": 50,
+     "unit": "ms",
+     "pin": true,
+     "short": "句中停頓",
+     "hint": "同一個人說話中間的短暫停頓，仍算在講同一句，畫面不會因此切走。調大＝更不容易在句中切走；調小＝停頓一下就當作講完。"
+    },
+    {
+     "path": "podcast.vad.min_speech_ms",
+     "label": "短於幾毫秒的聲音不算說話",
+     "type": "number",
+     "min": 100,
+     "max": 800,
+     "step": 25,
+     "unit": "ms",
+     "short": "最短說話長度",
+     "hint": "太短的聲音（咳嗽、碰到桌子）當成雜音，不會因此切機位。調大＝更不容易被雜音誤切；調小＝連很短的字也會算說話。"
+    },
+    {
+     "path": "podcast.vad.co_rel_db",
+     "label": "兩人同時說話的判定（dB）",
+     "type": "number",
+     "min": -30,
+     "max": 0,
+     "step": 1,
+     "unit": "dB",
+     "short": "同時說話",
+     "hint": "兩個人的音量都接近自己平常說話的音量，才算同時開口（搶話）。數字越接近 0 判定越嚴格。"
+    }
+   ],
+   "example": "例：串音嚴重時把「領先音量」調大；講話停頓很長的來賓，把「句中停頓」調大。",
+   "optional": true,
+   "default_on": true,
+   "modes": [
+    "talk"
+   ]
+  },
+  {
+   "id": "analyze.decide",
+   "stage": "analyze",
+   "name": "亮點評分（Highlight score）",
+   "status": "試跑",
+   "summary": "合併兩次確認的結果，每個窗口得到「加入／考慮／排除」與一句理由。",
+   "inputs": "兩次確認的結果",
+   "outputs": "table.csv",
+   "impl": "core/decide.py",
+   "nle": [],
+   "params": [
+    {
+     "path": "selection.decision.include_min",
+     "label": "總分達到幾分就採用",
+     "type": "number",
+     "pin": true,
+     "short": "採用門檻",
+     "min": 0,
+     "max": 6,
+     "step": 1,
+     "unit": "分",
+     "hint": "總分到這個分數，這段就放進剪輯。"
+    },
+    {
+     "path": "selection.decision.maybe_min",
+     "label": "總分達到幾分列為備選",
+     "type": "number",
+     "short": "備選分數",
+     "hint": "總分介於備選分數和採用分數之間的段落會列為備選，需要時再補進來。"
+    }
+   ],
+   "example": "例：分數不夠時寧可少放，不要硬湊。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "edit.pacing",
+   "stage": "edit",
+   "name": "節奏與段數（Pacing）",
+   "status": "試跑",
+   "summary": "依平均節奏目標算出段數，再按分數分配每段長短，湊滿總長。分數越高放越久，單段不超過上限。",
+   "inputs": "評分表",
+   "outputs": "cutlist_draft.json",
+   "impl": "core/draft_cutlist.py",
+   "nle": [],
+   "params": [
+    {
+     "path": "pacing.avg_clip_s_target",
+     "label": "平均每段長度目標（秒）",
+     "type": "number",
+     "pin": true,
+     "short": "平均每段",
+     "min": 0.5,
+     "max": 10,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "pacing.avg_clip_s_tolerance",
+     "label": "平均每段長度可容許的誤差（秒）",
+     "type": "number",
+     "pin": true,
+     "short": "平均誤差",
+     "min": 0,
+     "max": 8,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "pacing.max_clip_s_soft",
+     "label": "每段最長幾秒",
+     "type": "number",
+     "pin": true,
+     "short": "單段上限",
+     "min": 1,
+     "max": 15,
+     "step": 0.5,
+     "unit": "秒"
+    },
+    {
+     "path": "pacing.max_clip_s_hard",
+     "label": "每段最長幾秒（絕對上限）",
+     "type": "number"
+    },
+    {
+     "path": "pacing.soft_over_ratio_max",
+     "label": "可以超過長度上限的比例",
+     "type": "number"
+    },
+    {
+     "path": "pacing.duration_by_score",
+     "label": "分數對應每段長度（[分數, 秒]，從高分排到低分）",
+     "type": "json"
+    },
+    {
+     "path": "selection.min_gap_s",
+     "label": "同一支素材取的片段至少相隔幾秒",
+     "type": "number"
+    }
+   ],
+   "example": "例：開頭 3 段要快，結尾最後一段放慢到 2 秒。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "edit.assemble",
+   "stage": "edit",
+   "name": "組裝時間軸",
+   "status": "試跑",
+   "summary": "依剪輯清單把每段放進時間軸。59.94fps 時每段起點必須是影格整數倍，片段之間不能有空隙。",
+   "inputs": "剪輯清單",
+   "outputs": "時間軸",
+   "impl": "轉接器（Premiere：MCP）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "自動修補空隙",
+     "type": "select",
+     "options": [
+      "是",
+      "否"
+     ],
+     "default": "是"
+    }
+   ],
+   "example": "例：同一支素材連續出現時，中間要插入其他畫面。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "edit.speaker_switch",
+   "stage": "edit",
+   "name": "自動切換機位（Auto podcast edit）",
+   "status": "試跑",
+   "summary": "依分軌偵測結果決定畫面：誰講話就切到誰。預設（看內容找斷口）：盡量切在句尾與停頓，兩位特寫可直接互切，太久會換鏡或插反應鏡頭。舊規則（關掉「看內容找斷口」）：兩位講話者特寫之間一律經全景轉場，特寫太久插全景再回同一特寫。兩者都：短促附和與少於最短鏡頭的插話不切；搶話、冷場切全景；不做同機位跳剪；在搶話、長靜音、無法安全處理處加時間軸標記。舊規則參考常見訪談節目的剪輯做法。",
+   "inputs": "講話時間軸、各機位檔案與偏移",
+   "outputs": "speaker_switch/cutlist.json",
+   "impl": "core/speaker_switch.py",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": "podcast.switch.min_shot_s",
+     "label": "每個鏡頭至少停留幾秒（特寫和全景都算）",
+     "type": "number",
+     "min": 0.5,
+     "max": 8,
+     "step": 0.5,
+     "unit": "秒",
+     "pin": true,
+     "short": "最短鏡頭"
+    },
+    {
+     "path": "podcast.switch.max_shot_s",
+     "label": "特寫最長停留幾秒（超過就插一段全景）",
+     "type": "number",
+     "min": 4,
+     "max": 30,
+     "step": 0.5,
+     "unit": "秒",
+     "pin": true,
+     "short": "特寫上限"
+    },
+    {
+     "path": "podcast.switch.close_ideal_max_s",
+     "label": "特寫最好不超過幾秒（太久會插一段全景）",
+     "type": "number",
+     "min": 3,
+     "max": 10,
+     "step": 0.5,
+     "unit": "秒"
+    },
+    {
+     "path": "podcast.switch.cutaway_s",
+     "label": "插入全景的理想長度（特寫→全景→回同一個特寫，秒）",
+     "type": "number",
+     "min": 3,
+     "max": 12,
+     "step": 0.5,
+     "unit": "秒"
+    },
+    {
+     "path": "podcast.switch.wide_max_s",
+     "label": "全景最長幾秒（超過只加記號，不強制切）",
+     "type": "number",
+     "min": 6,
+     "max": 30,
+     "step": 1,
+     "unit": "秒"
+    },
+    {
+     "path": "podcast.switch.bridge_via_wide",
+     "label": "兩位講話者的特寫不直接互切，中間先切到全景",
+     "type": "json",
+     "pin": true,
+     "short": "特寫不直接互切"
+    },
+    {
+     "path": "podcast.switch.bridge_wide_s",
+     "label": "兩個特寫之間插入的全景長度",
+     "type": "number",
+     "min": 2,
+     "max": 10,
+     "step": 0.5,
+     "unit": "秒",
+     "pin": true,
+     "short": "過場全景長度",
+     "needs": "podcast.switch.bridge_via_wide"
+    },
+    {
+     "path": "podcast.switch.ignore_backchannel_s",
+     "label": "短於幾秒的插話當作附和、不切過去",
+     "type": "number",
+     "min": 0.2,
+     "max": 8,
+     "step": 0.2,
+     "unit": "秒",
+     "pin": true,
+     "short": "附和門檻",
+     "hint": "別人很短的插話（像「對、嗯、哇」）當作附和，畫面不切過去。調大＝更多插話被當附和；調小＝短插話也會切過去。"
+    },
+    {
+     "path": "podcast.switch.snap_to_pause",
+     "label": "換鏡頭盡量切在句子停頓上",
+     "type": "json"
+    },
+    {
+     "path": "podcast.switch.snap_window_s",
+     "label": "在理想切點前後幾秒內找停頓",
+     "type": "number",
+     "min": 0,
+     "max": 3,
+     "step": 0.25,
+     "unit": "秒",
+     "needs": "podcast.switch.snap_to_pause"
+    },
+    {
+     "path": "podcast.switch.silence_hold_s",
+     "label": "沒人說話幾秒後切到全景",
+     "type": "number",
+     "min": 0.5,
+     "max": 5,
+     "step": 0.1,
+     "unit": "秒",
+     "needs": "podcast.switch.silence_to_wide"
+    },
+    {
+     "path": "podcast.switch.overlap_min_s",
+     "label": "兩人同時講超過幾秒，才切到全景",
+     "type": "number",
+     "min": 0.5,
+     "max": 5,
+     "step": 0.1,
+     "unit": "秒",
+     "needs": "podcast.switch.overlap_to_wide"
+    },
+    {
+     "path": "podcast.switch.prelap_s",
+     "label": "畫面比聲音提早幾秒切換",
+     "type": "number",
+     "min": 0,
+     "max": 0.5,
+     "step": 0.05,
+     "unit": "秒"
+    },
+    {
+     "path": "podcast.switch.silence_mark_s",
+     "label": "安靜超過幾秒就在時間軸上加記號",
+     "type": "number",
+     "min": 1,
+     "max": 10,
+     "step": 0.5,
+     "unit": "秒"
+    },
+    {
+     "path": "podcast.switch.overlap_to_wide",
+     "label": "兩人同時講話（搶話）時切到全景",
+     "type": "json"
+    },
+    {
+     "path": "podcast.switch.silence_to_wide",
+     "label": "沒人說話時切到全景",
+     "type": "json"
+    }
+   ],
+   "example": "例：想要節奏更快，把最短鏡頭和特寫上限調小；不想每次換人都經過全景，把「特寫不直接互切」關掉。",
+   "optional": true,
+   "default_on": true,
+   "modes": [
+    "talk"
+   ]
+  },
+  {
+   "id": "edit.dialogue_cleanup",
+   "stage": "edit",
+   "name": "重新講／贅字移除（Remove repetition／fillers）",
+   "status": "試跑",
+   "modes": [
+    "talk"
+   ],
+   "optional": true,
+   "default_on": true,
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "summary": "用逐字稿找出不需要的內容，產生刪除計畫（不直接動剪輯軟體）。三種判斷，全部標『需複核』：（1）開頭確認：刪掉開頭的準備對話（例如「好了嗎、測試」），留到正式問候語前。（2）重講：同一個人把同一句開頭又說了一次，刪掉第一次、保留第二次；連續說話中的強調沒有停頓，不算重講。（3）重來標記：長停頓後單獨一個「好／NG／重來」，刪掉停頓前沒講完的那一句。另有保護：被刪範圍內另一位講話者也有講話時，很短的插話一起刪，較長的只標記不刪。刪除邊界落在字與字之間。計畫會同時輸出序列時間與錄音機時間，並讓時間軸標記跟著位移。套用時在序列複製版上刪除，所有軌一起位移。已知抓不到：講到一半改口但前後用字不同、靜音刪除（目前只標記較長的靜音）、疊音處的口吃。\n\n待判斷的項目在序列留 DECIDE 標記；另輸出三層清理檔（assembly 不動／rough_cut 只拿掉絕不會用的／decide 待判斷），以及逐字稿加刪除計畫的檢視表格（紅＝建議刪、黃＝待判斷）。",
+   "inputs": "分軌逐字稿、主音訊開頭、各軌音量",
+   "outputs": "talk/cleanup_plan.json／.md、talk/markers_shifted.json",
+   "impl": "core/talk_cleanup.py",
+   "params": [
+    {
+     "path": "talk.cleanup.remove_opening_check",
+     "label": "刪掉開頭的準備對話",
+     "short": "刪開頭準備",
+     "type": "json",
+     "hint": "把開頭「好了嗎、重來、測試」這類準備對話刪掉，一直刪到正式問候（例如「大家好」）之前。"
+    },
+    {
+     "path": "talk.cleanup.remove_restarts",
+     "label": "刪掉講錯重講的部分",
+     "short": "刪除重講",
+     "type": "json"
+    },
+    {
+     "path": "talk.cleanup.remove_reset_words",
+     "label": "刪掉「停很久之後單獨說一聲好／NG」的重來片段",
+     "short": "刪重來片段",
+     "type": "json"
+    },
+    {
+     "path": "talk.cleanup.opening_cue_words",
+     "label": "開頭「還沒正式開始」的提示詞（用逗號分隔）",
+     "short": "開頭提示詞",
+     "type": "text",
+     "needs": "talk.cleanup.remove_opening_check"
+    },
+    {
+     "path": "talk.cleanup.greeting_phrases",
+     "label": "正式開場的問候語（逗號分隔）",
+     "short": "問候語",
+     "type": "text",
+     "hint": "開頭的「好了嗎、重來」等確認對話，會一路刪到這些問候語之前，從問候語開始保留。",
+     "needs": "talk.cleanup.remove_opening_check"
+    },
+    {
+     "path": "talk.cleanup.greeting_lead_s",
+     "label": "問候語前留多少秒（留呼吸）",
+     "short": "問候語前留",
+     "type": "number",
+     "min": 0,
+     "max": 1,
+     "step": 0.02,
+     "unit": "秒",
+     "needs": "talk.cleanup.remove_opening_check"
+    },
+    {
+     "path": "talk.cleanup.onset_snap_s",
+     "label": "對準問候語真正開口的位置，最多往前後找幾秒",
+     "short": "開口校正範圍",
+     "type": "number",
+     "min": 0,
+     "max": 4,
+     "step": 0.25,
+     "unit": "秒",
+     "hint": "語音轉文字給的時間會有誤差，這裡用音量找出真正開口的位置，避免剪到字。調大＝找得更遠，但可能找到別句。",
+     "needs": "talk.cleanup.remove_opening_check"
+    },
+    {
+     "path": "talk.cleanup.onset_speech_db",
+     "label": "音量高於多少 dB 算開始說話",
+     "short": "開口門檻",
+     "type": "number",
+     "min": -60,
+     "max": -30,
+     "step": 1,
+     "unit": "dB",
+     "needs": "talk.cleanup.remove_opening_check"
+    },
+    {
+     "path": "talk.cleanup.onset_min_silence_s",
+     "label": "開口前至少要有多長的安靜（秒）",
+     "short": "開口前安靜",
+     "type": "number",
+     "min": 0.05,
+     "max": 0.5,
+     "step": 0.01,
+     "unit": "秒",
+     "needs": "talk.cleanup.remove_opening_check"
+    },
+    {
+     "path": "talk.cleanup.opening_max_s",
+     "label": "開頭準備對話最多找幾秒（從起剪點算）",
+     "short": "開頭找多久",
+     "type": "number",
+     "min": 10,
+     "max": 120,
+     "step": 5,
+     "unit": "秒",
+     "needs": "talk.cleanup.remove_opening_check"
+    },
+    {
+     "path": "talk.cleanup.repeat_min_chars",
+     "label": "重複幾個字以上，才算同一句重講",
+     "short": "重複字數",
+     "type": "number",
+     "min": 2,
+     "max": 8,
+     "step": 1,
+     "unit": "字",
+     "hint": "重複的字數夠多，才算同一句重講。數字越小越容易抓到重講，但也越容易抓錯；設太小幾乎一定會誤刪。",
+     "needs": "talk.cleanup.remove_restarts"
+    },
+    {
+     "path": "talk.cleanup.repeat_window_s",
+     "label": "同一句話重講，兩次最多相隔幾秒",
+     "short": "重講間隔",
+     "type": "number",
+     "min": 2,
+     "max": 20,
+     "step": 1,
+     "unit": "秒",
+     "needs": "talk.cleanup.remove_restarts"
+    },
+    {
+     "path": "talk.cleanup.repeat_cover_ratio",
+     "label": "兩次說法要多像才算重講",
+     "short": "重講相似度",
+     "type": "number",
+     "min": 0.3,
+     "max": 1.0,
+     "step": 0.05,
+     "hint": "數字越高越嚴格，只抓幾乎整句重講；越低越寬鬆，連換句話說也可能被當成重講。",
+     "needs": "talk.cleanup.remove_restarts"
+    },
+    {
+     "path": "talk.cleanup.repeat_min_pause_s",
+     "label": "重講的兩次之間至少要停頓幾秒",
+     "short": "重講停頓",
+     "type": "number",
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "unit": "秒",
+     "hint": "同一句話講兩次，中間要有停頓或換句才算重講。沒有停頓的重複多半是在強調，不會刪。",
+     "needs": "talk.cleanup.remove_restarts"
+    },
+    {
+     "path": "talk.cleanup.reset_pause_s",
+     "label": "停頓幾秒以上才算「重來」",
+     "short": "重來停頓",
+     "type": "number",
+     "min": 0.5,
+     "max": 5,
+     "step": 0.25,
+     "unit": "秒",
+     "needs": "talk.cleanup.remove_reset_words"
+    },
+    {
+     "path": "talk.cleanup.reset_words",
+     "label": "表示「重來」的字（逗號分隔）",
+     "short": "重來字",
+     "type": "text",
+     "hint": "長停頓後單獨說出這些字，會把前面沒講完的那句一起刪掉。因為「好」平常也是附和，所以一定要接在長停頓後面才算。",
+     "needs": "talk.cleanup.remove_reset_words"
+    },
+    {
+     "path": "talk.cleanup.clause_lookback_words",
+     "label": "往前找句子開頭時最多看幾個詞",
+     "short": "句首回看詞數",
+     "type": "number",
+     "min": 1,
+     "max": 12,
+     "step": 1,
+     "unit": "詞",
+     "needs": "talk.cleanup.remove_restarts"
+    },
+    {
+     "path": "talk.cleanup.overlap_policy",
+     "label": "要刪的段落裡，另一個人也在講話時怎麼處理",
+     "short": "兩人同講",
+     "type": "select",
+     "options": [
+      "cut_short",
+      "flag",
+      "cut_all"
+     ],
+     "hint": "別人插話時怎麼處理：「短插話一起刪」＝對方只是很短的插話就一起刪，較長的只標記讓你確認；「只標記不刪」＝一律只標記；「一律一起刪」＝全部一起刪。"
+    },
+    {
+     "path": "talk.cleanup.auto_remove_confidence",
+     "label": "多有把握才標成「建議刪除」",
+     "short": "刪除把握度",
+     "type": "select",
+     "options": [
+      "high",
+      "medium+high"
+     ],
+     "hint": "「只刪很確定的」＝只有幾乎整句重講才建議刪，其他只做標記；「不太確定的也刪」＝比較不確定的也建議刪，數量會多很多，要逐一檢查。"
+    },
+    {
+     "path": "talk.cleanup.overlap_max_other_s",
+     "label": "別人插話短於幾秒，可以一起刪掉",
+     "short": "可一併刪插話",
+     "type": "number",
+     "min": 0,
+     "max": 3,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "talk.cleanup.boundary_pad_s",
+     "label": "刪除範圍往內縮多少秒（避免切到字尾）",
+     "short": "刪除邊界內縮",
+     "type": "number",
+     "min": 0,
+     "max": 0.1,
+     "step": 0.01,
+     "unit": "秒"
+    },
+    {
+     "path": "talk.cleanup.min_remove_s",
+     "label": "要刪的部分短於幾秒就不刪",
+     "short": "最短刪除",
+     "type": "number",
+     "min": 0.1,
+     "max": 2,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "talk.silence_cut_s",
+     "label": "標出超過幾秒的停頓（目前只標記，不會自動刪）",
+     "short": "停頓長度",
+     "type": "number",
+     "min": 1,
+     "max": 10,
+     "step": 0.5,
+     "unit": "秒",
+     "hint": "對話中超過這個長度的空白會被標記出來。因為有些停頓和笑聲是有意義的，所以先只標記，要不要刪由你決定。"
+    },
+    {
+     "path": "talk.remove_stutter",
+     "label": "清掉口吃（同一個詞連講好幾次）",
+     "short": "清口吃",
+     "type": "json",
+     "hint": "目前只會在報告裡提醒，不會真的剪掉；兩人同時講話的地方不處理。只清不影響意思的部分。"
+    },
+    {
+     "path": "talk.cleanup.decide_markers",
+     "label": "拿不準的地方在時間軸留「待決定」標記",
+     "short": "留待決定標記",
+     "type": "json",
+     "hint": "沒把握的地方不直接刪，只在時間軸上標成「待決定」（DECIDE），讓你自己判斷要不要刪。"
+    },
+    {
+     "path": "talk.cleanup.layers_out",
+     "label": "另外輸出三份清單（完整初排／粗剪／待你決定）",
+     "short": "輸出三份",
+     "type": "json"
+    },
+    {
+     "path": "talk.cleanup.html_report",
+     "label": "把逐字稿和刪除清單做成網頁表格",
+     "short": "網頁表格",
+     "type": "json",
+     "hint": "開啟後，逐字稿和要刪的段落會整理成網頁表格（talk 資料夾裡的 review_table.html），打開就能檢查，不會整份貼在對話裡。"
+    }
+   ],
+   "example": "例：想更積極清重講，把「重講相似度」和「重複字數」調低（會多誤判，要人工看）；怕誤刪，把疊音處理改成 flag。"
+  },
+  {
+   "id": "edit.framing",
+   "stage": "edit",
+   "name": "自動重構圖（Auto Reframe）",
+   "status": "試跑",
+   "summary": "把橫向素材裁成目標比例。目前是置中固定縮放，之後可以加入主體追蹤。",
+   "inputs": "時間軸",
+   "outputs": "縮放與位置",
+   "impl": "轉接器",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": "media.scale_percent",
+     "label": "縮放百分比",
+     "type": "number",
+     "pin": true,
+     "short": "縮放比例",
+     "min": 50,
+     "max": 150,
+     "step": 1,
+     "unit": "%"
+    },
+    {
+     "path": null,
+     "label": "構圖方式",
+     "type": "select",
+     "options": [
+      "置中",
+      "主體追蹤（待做）"
+     ],
+     "default": "置中"
+    }
+   ],
+   "example": "例：主體偏左的畫面，位置往左移 10%。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "edit.transitions",
+   "stage": "edit",
+   "name": "轉場與特效（Transitions）",
+   "status": "待做",
+   "summary": "目前全是直接切。之後可依節奏或拍點加入轉場、速度變化、色彩調整。",
+   "inputs": "時間軸",
+   "outputs": "轉場與特效",
+   "impl": "尚未實作",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "轉場類型",
+     "type": "select",
+     "options": [
+      "直接切",
+      "交叉溶解",
+      "依拍點閃白"
+     ],
+     "default": "直接切"
+    }
+   ],
+   "example": "例：夜晚轉白天時用 0.3 秒交叉溶解。",
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "text.script",
+   "stage": "text",
+   "name": "口白稿生成（Script）",
+   "status": "待做",
+   "summary": "依整支影片的畫面與長度，由 AI 寫口白稿。字數要配合語速，專有名詞要標發音，你的口頭禪用你的說法。",
+   "inputs": "剪輯清單、畫面描述",
+   "outputs": "口白稿（附時間點）",
+   "impl": "尚未實作",
+   "nle": [],
+   "params": [
+    {
+     "path": null,
+     "label": "語速（字／秒）",
+     "type": "number",
+     "default": 4.5,
+     "pin": true,
+     "short": "語速",
+     "min": 2,
+     "max": 8,
+     "step": 0.5,
+     "unit": "字/秒"
+    },
+    {
+     "path": null,
+     "label": "用語對照",
+     "type": "json",
+     "default": {
+      "3Q": "謝拉"
+     }
+    }
+   ],
+   "example": "例：語氣輕鬆、不要超過 200 字、結尾不要喊口號。",
+   "optional": true,
+   "default_on": false,
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "text.captions",
+   "stage": "text",
+   "name": "自動字幕（Auto Caption）",
+   "status": "擱置",
+   "summary": "【2026-10-31 作者確認的流程】①底稿＝分軌逐字稿（男／女各一軌，扣掉另一支麥克風漏進來的串音），不再對成品混音重轉；②簡轉繁（台灣用語）、套用專有名詞與用語對照；③丟掉被刪範圍內的字，其餘依刪除位移成序列時間（含片頭）；④各講者各自斷句（標點、停頓≥0.35 秒、每行≤上限字數），不跨講者；⑤起訖用音量修正、不信詞時間戳（起＝說話起音前 0.05 秒，止＝聲音降到 −45 dB 以下連續 0.10 秒才收）；⑥短於 1 秒、≤3 字的附和（嗯、對、哇）不放；⑦兩人時間重疊且各自夠長 → 同一條上下兩行（不加講者標記），否則留較長的一條；⑧輸出草稿（編號｜文字）→ Claude 逐條校正同音字與專有名詞、不改語意，不確定處標『？』不自己猜 → 你只看標『？』的與抽查清單 → 輸出 SRT。可選燒進影片。腳本：core/caption_build.py（底稿與 SRT）；core/gen_captions.py 保留作『對成品聲音直接轉寫』的備案。",
+   "inputs": "分軌逐字稿、各軌與主音訊音量、刪除清單（talk/cut_plan.json）",
+   "outputs": "captions/<名稱>_draft.txt、_cues.json、.srt",
+   "impl": "core/caption_build.py（需 opencc，用 whisper.python 執行）；備案 core/gen_captions.py（Whisper large-v3）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": "captions.max_chars",
+     "label": "每行最多幾個字",
+     "short": "每行字數",
+     "type": "number",
+     "default": 14,
+     "min": 6,
+     "max": 24,
+     "step": 1,
+     "unit": "字",
+     "pin": true
+    },
+    {
+     "path": "captions.max_lines",
+     "label": "字幕一次顯示幾行",
+     "short": "行數",
+     "type": "number",
+     "default": 1,
+     "min": 1,
+     "max": 2,
+     "step": 1,
+     "unit": "行"
+    },
+    {
+     "path": "captions.burn_in",
+     "label": "把字幕直接壓在影片畫面上（關＝只輸出字幕檔）",
+     "short": "壓進畫面",
+     "type": "json",
+     "default": false,
+     "pin": true
+    },
+    {
+     "path": "captions.position",
+     "label": "字幕位置（字幕直接做在畫面上時）",
+     "short": "位置",
+     "type": "select",
+     "default": "下方",
+     "options": [
+      "下方",
+      "置中",
+      "上方"
+     ],
+     "needs": "captions.burn_in"
+    },
+    {
+     "path": "captions.offset_s",
+     "label": "字幕往後移幾秒（有片頭時填片頭長度）",
+     "short": "片頭長度",
+     "type": "number",
+     "default": 0,
+     "min": 0,
+     "max": 60,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "language",
+     "label": "專案語言（語音辨識與字幕）",
+     "short": "專案語言",
+     "type": "select",
+     "default": "zh",
+     "options": [
+      "zh",
+      "en",
+      "ja",
+      "auto"
+     ],
+     "labels": {
+      "zh": "中文",
+      "en": "English（英文）",
+      "ja": "日本語（日文）",
+      "auto": "自動偵測"
+     },
+     "hint": "整個專案共用一個語言：逐字稿、短片語音字幕、字幕斷行都照它（選單「專案 → 專案語音語言」改的是同一個）。\n「自動偵測」＝辨識時由模型判斷，結果記在專案裡。改了之後要重新製作逐字稿／字幕才會生效。\n簡轉繁只在中文做；日文漢字不會被改。"
+    },
+    {
+     "path": "captions.s2t",
+     "label": "簡體轉繁體（台灣用語）",
+     "short": "簡轉繁",
+     "type": "json",
+     "default": true,
+     "hint": "逐字稿常混到簡體字，所以預設開啟。"
+    },
+    {
+     "path": "captions.break_pause_s",
+     "label": "停頓超過幾秒就換一行字幕",
+     "short": "斷句停頓",
+     "type": "number",
+     "default": 0.35,
+     "min": 0.1,
+     "max": 1.0,
+     "step": 0.05,
+     "unit": "秒"
+    },
+    {
+     "path": "captions.min_cue_s",
+     "label": "每條字幕最短顯示幾秒",
+     "short": "最短顯示",
+     "type": "number",
+     "default": 1.0,
+     "min": 0.3,
+     "max": 3,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "captions.max_cue_s",
+     "label": "每條字幕最長顯示幾秒",
+     "short": "最長顯示",
+     "type": "number",
+     "default": 6.0,
+     "min": 2,
+     "max": 12,
+     "step": 0.5,
+     "unit": "秒"
+    },
+    {
+     "path": "captions.drop_backchannel_s",
+     "label": "短於幾秒的附和不上字幕",
+     "short": "附和不上字幕",
+     "type": "number",
+     "default": 1.0,
+     "min": 0,
+     "max": 3,
+     "step": 0.1,
+     "unit": "秒",
+     "hint": "只針對很短的「嗯、對、哇」，預設 1 秒；填 0＝全部都上字幕。"
+    },
+    {
+     "path": "captions.overlap_min_s",
+     "label": "兩人同時說話多久，字幕才分上下兩行",
+     "short": "兩行門檻",
+     "type": "number",
+     "default": 0.3,
+     "min": 0.1,
+     "max": 2,
+     "step": 0.1,
+     "unit": "秒",
+     "hint": "預設 0.3 秒。重疊比這短時，只保留比較長的那句字幕。"
+    },
+    {
+     "path": "captions.quiet_db",
+     "label": "字幕何時收掉：聲音低於這個音量算講完",
+     "short": "結束音量",
+     "type": "number",
+     "default": -45.0,
+     "min": -60,
+     "max": -30,
+     "step": 1,
+     "unit": "dB"
+    }
+   ],
+   "example": "例：附和也要留，把「附和最短秒數」調到 0.4；字幕太擠，把每行字數降到 14。",
+   "optional": true,
+   "default_on": true,
+   "modes": [
+    "talk",
+    "reel"
+   ]
+  },
+  {
+   "id": "text.publish",
+   "stage": "text",
+   "name": "發布文案（AI Copywriting）",
+   "status": "待做",
+   "summary": "為各平台產生標題、說明、標籤。",
+   "inputs": "口白稿、整支影片",
+   "outputs": "文案",
+   "impl": "尚未實作",
+   "nle": [],
+   "params": [
+    {
+     "path": null,
+     "label": "平台",
+     "type": "text",
+     "default": "Instagram Reels、YouTube Shorts"
+    }
+   ],
+   "example": "例：標題 20 字內，標籤 5 個。",
+   "optional": true,
+   "default_on": false
+  },
+  {
+   "id": "audio.clean",
+   "stage": "audio",
+   "name": "降噪與人聲增強（Audio Denoise）",
+   "status": "待做",
+   "summary": "原始素材的風噪、雜音處理。要保留呼吸聲與變速器聲這類臨場感，又不能讓風噪蓋過其他聲音。",
+   "inputs": "原始音軌",
+   "outputs": "處理後音軌",
+   "impl": "尚未實作",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "降噪強度（0~100）",
+     "type": "number",
+     "default": 40,
+     "pin": true,
+     "short": "降噪強度",
+     "min": 0,
+     "max": 100,
+     "step": 5,
+     "unit": "%"
+    }
+   ],
+   "example": "例：保留 30% 原音；風噪大的段落直接靜音換音效。"
+  },
+  {
+   "id": "audio.music",
+   "stage": "audio",
+   "name": "音樂與拍點（Auto Beat Sync）",
+   "status": "待做",
+   "summary": "偵測音樂的節拍，把剪點貼齊鼓點。拍點時間會回頭影響剪輯節奏。",
+   "inputs": "音樂檔",
+   "outputs": "拍點時間表",
+   "impl": "Premiere MCP 的拍點偵測（已測過）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "剪點貼齊誤差（毫秒）",
+     "type": "number",
+     "default": 50
+    },
+    {
+     "path": null,
+     "label": "貼齊對象",
+     "type": "select",
+     "options": [
+      "每一拍",
+      "強拍",
+      "每兩拍"
+     ],
+     "default": "強拍"
+    }
+   ],
+   "example": "例：副歌開始的地方要剛好換成最好的畫面。",
+   "optional": true,
+   "default_on": false,
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "audio.voice",
+   "stage": "audio",
+   "name": "AI 配音（Voiceover／Voice clone）",
+   "status": "試跑",
+   "summary": "用本機語音模型複製你的聲音念口白。專有名詞常念錯，要靠同音字或多生成幾版挑選，再用語音轉文字回檢。",
+   "inputs": "口白稿",
+   "outputs": "口白音檔",
+   "impl": "Voice Clone Studio（Qwen3-TTS，本機）",
+   "nle": [],
+   "params": [
+    {
+     "path": null,
+     "label": "每句生成版本數",
+     "type": "number",
+     "default": 3
+    }
+   ],
+   "example": "例：「武嶺」改寫成「五領」再生成；英文句另用英文參考音檔。",
+   "optional": true,
+   "default_on": false,
+   "modes": [
+    "reel"
+   ]
+  },
+  {
+   "id": "audio.mix",
+   "stage": "audio",
+   "name": "混音、閃避與響度（Ducking／Auto Normalize）",
+   "status": "待做",
+   "summary": "口白、音樂、原音三軌混合：口白出現時音樂自動壓低，整體響度對齊平台標準。",
+   "inputs": "口白、音樂、原音",
+   "outputs": "混好的音軌",
+   "impl": "轉接器",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "目標響度（LUFS）",
+     "type": "number",
+     "default": -14,
+     "pin": true,
+     "short": "目標響度",
+     "min": -24,
+     "max": -6,
+     "step": 1,
+     "unit": "LUFS"
+    },
+    {
+     "path": null,
+     "label": "音樂閃避量（dB）",
+     "type": "number",
+     "default": -12,
+     "pin": true,
+     "short": "音樂閃避量",
+     "min": -30,
+     "max": 0,
+     "step": 1,
+     "unit": "dB"
+    }
+   ],
+   "example": "例：口白停頓超過 1 秒時音樂回升。"
+  },
+  {
+   "id": "deliver.export",
+   "stage": "io",
+   "name": "輸出影片（Export）",
+   "status": "試跑",
+   "summary": "成品的壓縮格式與畫質。H.264 相容性最好；H.265 檔案較小；ProRes 適合再回到剪輯軟體精修。解析度與幀率在「專案規格」。",
+   "inputs": "時間軸",
+   "outputs": "整支影片",
+   "impl": "core/export_video.py（ffmpeg）；NEWS 專案的 render_final.py 也讀這組設定",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": "export.codec",
+     "label": "影片壓縮格式",
+     "short": "壓縮格式",
+     "type": "select",
+     "default": "H.264（MP4）",
+     "options": [
+      "H.264（MP4）",
+      "H.265／HEVC（MP4）",
+      "ProRes 422（MOV）",
+      "ProRes 422 HQ（MOV）"
+     ],
+     "pin": true,
+     "col": 3
+    },
+    {
+     "path": "export.bitrate",
+     "label": "壓縮率（越高檔案越大、畫質越好）",
+     "short": "壓縮率",
+     "type": "select",
+     "default": "自動（依畫質）",
+     "options": [
+      "自動（依畫質）",
+      "100 Mbps（母帶級）",
+      "50 Mbps（高）",
+      "35 Mbps（4K 上傳建議）",
+      "16 Mbps（1080p 上傳建議）",
+      "8 Mbps（小檔）"
+     ],
+     "hint": "只影響輸出的影片檔；匯出到剪輯軟體的專案檔不受影響。選「自動」會依進階設定裡的「畫質」決定。",
+     "pin": true,
+     "col": 3
+    },
+    {
+     "path": "export.quality",
+     "label": "畫質（越高檔案越大）",
+     "short": "畫質",
+     "type": "select",
+     "default": "高品質",
+     "options": [
+      "高品質",
+      "標準",
+      "小檔案"
+     ],
+     "pin": true,
+     "col": 3,
+     "adv": true
+    },
+    {
+     "path": "export.audio",
+     "label": "聲音格式",
+     "short": "聲音",
+     "type": "select",
+     "default": "AAC 320k",
+     "options": [
+      "AAC 320k",
+      "AAC 192k",
+      "PCM（無壓縮）"
+     ],
+     "col": 3
+    },
+    {
+     "path": "export.platform",
+     "label": "發佈平台（輸出視窗「發佈影片」選）",
+     "short": "平台",
+     "type": "select",
+     "default": "youtube",
+     "options": [
+      "youtube",
+      "custom"
+     ],
+     "hint": "youtube＝照 YouTube 建議設定（H.264、碼率依尺寸與影格率，core/export_presets.json），格式／檔案大小／畫質／聲音不生效；custom＝用這四個設定",
+     "adv": true,
+     "col": 3
+    }
+   ],
+   "example": "例：給客戶看的用 H.264 標準；要送去調色的用 ProRes 422 HQ。"
+  },
+  {
+   "id": "adapter.premiere",
+   "stage": "adapter",
+   "name": "Premiere Pro（MCP）",
+   "status": "試跑",
+   "summary": "目前唯一接通的轉接器。由 Claude 透過 Premiere 的 MCP 工具逐步操作：匯入、建序列、放片、縮放、存檔、輸出。Win10 不在官方支援名單，長時間運作可能需要重開。",
+   "inputs": "cutlist.json",
+   "outputs": "Premiere 專案與整支影片",
+   "impl": "Premiere MCP（CEP 橋接）",
+   "nle": [],
+   "params": [],
+   "example": "例：下次先試批次工具，一次放多段。"
+  },
+  {
+   "id": "adapter.fcp",
+   "stage": "adapter",
+   "name": "Final Cut Pro（Mac）",
+   "status": "預留",
+   "summary": "預留。最可行的路徑是把剪輯清單轉成 FCPXML 檔，讓 Final Cut Pro 匯入；縮放、位置等屬性也能寫進 FCPXML。需要在 Mac 上用實機驗證。",
+   "inputs": "cutlist.json",
+   "outputs": "FCPXML",
+   "impl": "core/adapters/fcpxml.py（骨架）",
+   "nle": [],
+   "params": [],
+   "example": "例：匯入後要有同樣的素材箱名稱與序列名稱。"
+  },
+  {
+   "id": "adapter.resolve",
+   "stage": "adapter",
+   "name": "DaVinci Resolve",
+   "status": "預留",
+   "summary": "預留。兩條路：一是匯入通用交換格式（EDL、FCPXML、OTIO），二是用 Resolve 的 Python 腳本介面直接操作（外部腳本需要 Studio 版）。Mac 與 Windows 都有。",
+   "inputs": "cutlist.json",
+   "outputs": "Resolve 時間軸",
+   "impl": "core/adapters/resolve_script.py（骨架）",
+   "nle": [],
+   "params": [],
+   "example": "例：先走 EDL 匯入，確認可行再做腳本版。"
+  },
+  {
+   "id": "adapter.portable",
+   "stage": "adapter",
+   "name": "通用交換格式",
+   "status": "試跑",
+   "summary": "不依賴任何剪輯軟體的輸出：EDL 已可輸出（只含剪點，不含縮放）；OTIO 與 FCPXML 預留。這是換軟體時最低成本的路。",
+   "inputs": "cutlist.json",
+   "outputs": "EDL 檔",
+   "impl": "core/adapters/edl_export.py",
+   "nle": [],
+   "params": [
+    {
+     "path": null,
+     "label": "輸出格式",
+     "type": "select",
+     "options": [
+      "EDL",
+      "OTIO（預留）",
+      "FCPXML（預留）"
+     ],
+     "default": "EDL"
+    }
+   ],
+   "example": "例：輸出 EDL 時片段名稱要包含來源檔名與入點。"
+  },
+  {
+   "id": "memory.log",
+   "stage": "memory",
+   "name": "決策日誌與記憶",
+   "status": "完成",
+   "summary": "主檔只寫結論與待辦，開新對話自動載入前 6,000 字；推導過程寫進歸檔；跨對話的踩坑與偏好寫進記憶檔；分區 MANIFEST 登記所有我建立的檔案。",
+   "inputs": "每個決定",
+   "outputs": "日誌、記憶、MANIFEST",
+   "impl": "knowledge/（rules.md、gotchas.md、decisions.log、privacy.md）",
+   "nle": [],
+   "params": [],
+   "example": "例：每次改邏輯都要在日誌留一行為什麼。"
+  },
+  {
+   "id": "memory.guard",
+   "stage": "memory",
+   "name": "護欄與隱私",
+   "status": "完成",
+   "summary": "原始素材只讀、不複製不移動；含人臉與說話內容的片段對外發布前先問你；他人說話未經同意不收錄；對外動作（發布、寄信）一律先問。 【Premiere 操作已知限制（2026-10-31 實測）】1）MCP 的 import_edl 被禁用，改用 FCP7 XML（import_fcp_xml）。2）XML 匯入的每個素材都要宣告音訊，否則被當純影像。3）開啟 Premiere 的對話框（如 Create Multi-Camera Source Sequence）會鎖住 MCP 橋接，需 inspect／acknowledge recovery；不要用視窗自動操作。4）ripple 刪除要先 dry-run 取確認碼，單次有效、會過期；超過 400 個片段要 allow_large_ripple。5）ripple 不會移動標記，需刪除重建。6）overwrite_clip 放進片段時，素材項目若是純影像則音訊放不進去，需重新 import_media。7）在序列『複製版』上動手，原序列保留。8）刪除或另存專案前先看目標；Premiere 另存會關掉原專案（原檔不動）。 【節省用量原則（修正）】以『總 token 與是否需人介入』為準來選方法：本機腳本（一次呼叫、輸出少、有快取、不需人按鈕）通常最省；剪輯軟體內建功能要多次 MCP 呼叫且常需人按對話框，只在腳本不可靠或需獨立驗證時用。 9）add_audio_keyframes 在疊軌序列的音訊片段上失敗（Unreadable key storage）並使橋接進入 HOST_RECOVERY；MCP 沒有音訊轉場工具，聲音接點淡化改由人套 Constant Power 或 XML 轉場。10）inspect_operation_recovery 會回傳整條序列快照（約 1.5 萬 token），非必要不要觸發復原狀態；平行呼叫編輯類工具有風險，編輯一律循序。",
+   "inputs": "—",
+   "outputs": "—",
+   "impl": "knowledge/（rules.md、gotchas.md、decisions.log、privacy.md）",
+   "nle": [],
+   "params": [],
+   "example": "例：任何含兒童臉部的片段一律排除。"
+  },
+  {
+   "id": "qc.av_sync",
+   "stage": "io",
+   "name": "影音對齊（Sync Audio）",
+   "status": "試跑",
+   "modes": [
+    "talk"
+   ],
+   "optional": true,
+   "default_on": true,
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "summary": "多機位＋外接錄音機時，每台攝影機自己的收音要先跟錄音機對時。【預設：腳本（音量包絡互相關），全程不需人介入、最省 token；剪輯軟體內建對時改成「想確認時」才用】理由（2026-10-31 實測評估）：腳本一次 Bash 呼叫、輸出幾行，約 1 千 token，之後有快取；內建對時要建序列、匯入帶音訊的素材、逐一 overwrite、全選、開對話框、人按確定、讀回，約 9–12 次工具呼叫、1–1.5 萬 token，還要人介入且對話框會鎖住橋接。兩者在 NEWS 結果完全一致（−0.48／−0.44／−0.28）。 【內建做法（想確認時用）】做法依軟體：Premiere＝把各機位與主音訊分軌放上序列，選取後 Clip > Synchronize > Audio（或 Merge Clips／Create Multi-Camera Source Sequence 的音訊同步）；FCP＝Synchronize Clips（音訊波形）；Resolve＝Auto Sync Audio（波形）。這一步需要在軟體裡點對話框，Claude 無法代按（對話框會鎖住 MCP 橋接）；流程：Claude 用 MCP 把素材分軌放好 → 你點一次同步 → Claude 讀回各片段在序列的起點，換算偏移＝錄音機片段起點 − 攝影機片段起點（攝影機時間＝錄音機時間＋偏移），寫進專案（av_sync.py --from-nle），全程不分析聲音、用量極低。備援一：MCP 的 plan_media_synchronization（本機 PCM 相關，不需軟體介面）；備援二：core/av_sync.py 的音量包絡互相關（粗掃 0.2 秒一格 ±60 秒→細掃 20 毫秒一格 ±0.5 秒；相關係數低於門檻判為不可靠）。同步後仍要驗證：讀回的偏移與備援估計差不到 1–2 影格才採用；差很多就人工聽一段。起剪秒數是另一件事（開機前空檔不要）。實測 NEWS（腳本估計）：錄音機比攝影機早 0.28–0.48 秒，相關係數 0.71–0.92。 【實測 Premiere 內建 Clip > Synchronize（2026-10-31）】Claude 用 MCP 建序列、各機位（含攝影機收音）與主音訊分軌 overwrite 到 0 秒（機位素材要用 import_media 匯入的版本；XML 匯入的機位只有畫面、沒有音訊），選取全部片段後開 Clip > Synchronize，預設選項『Audio track channel』即音訊同步；完成後三台攝影機片段各自位移到 0.48／0.44／0.28 秒，換算偏移 −0.48／−0.44／−0.28，與本系統自己的音量包絡互相關結果完全一致。注意：放素材要用 overwrite_clip（add_to_timeline_batch 是插入，會互相推擠）。\n\n【2026-10-31 新增，參考 premiere-ai，未測】漂移檢查：在整段內取多個視窗各自量偏移，回報最大差；超過容許值代表攝影機與錄音機時鐘有漂移（只回報，不改偏移）。",
+   "inputs": "主音訊、各機位內建收音",
+   "outputs": "talk/av_sync.json；偏移寫進 podcast.speakers[].camera_offset_s、podcast.wide.offset_s；時間軸起點 podcast.start_s＝最早啟動的設備（自動，2026-11-07 作者取消「起剪秒數」）",
+   "impl": "core/av_sync.py（預設）；剪輯軟體內建＋av_sync.py --from-nle（驗證用）",
+   "params": [
+    {
+     "path": "podcast.sync.engine",
+     "label": "對時方式（自動比對聲音，或用剪輯軟體內建功能）",
+     "short": "對時方式",
+     "type": "select",
+     "default": "腳本音量包絡（預設，不需人介入）",
+     "options": [
+      "腳本音量包絡（預設，不需人介入）",
+      "剪輯軟體內建（需人按確定，較耗 token）",
+      "MCP 本機相關（備援）"
+     ],
+     "hint": "預設用自動比對聲音：最快，也不用你按任何按鈕。只有自動對時的吻合度太低、或想再用另一種方法確認時，才改用剪輯軟體內建的對時。",
+     "pin": true,
+     "col": 4
+    },
+    {
+     "path": "podcast.sync.verify_tol_frames",
+     "label": "用剪輯軟體再核對時，容許差幾幀",
+     "short": "核對容許差",
+     "type": "number",
+     "default": 2,
+     "min": 0,
+     "max": 12,
+     "step": 1,
+     "unit": "格",
+     "hint": "設 0＝不再核對（最快）。想用剪輯軟體內建的對齊功能再確認一次時才設大於 0，兩邊結果相差在這個幀數以內就採用。預設 2 幀。",
+     "col": 4
+    },
+    {
+     "path": "podcast.sync.nle_method",
+     "label": "在 Premiere 裡對齊聲音時用哪個功能",
+     "short": "Premiere 對齊",
+     "type": "select",
+     "default": "Clip > Synchronize（音訊）",
+     "options": [
+      "Clip > Synchronize（音訊）",
+      "Merge Clips（音訊）",
+      "Create Multi-Camera Source Sequence（音訊）"
+     ],
+     "hint": "多機位建議用第一個：把各機位分軌放好、全部選起來一次對齊，再把對齊後的起點讀回來就好。一般不需要用這個，預設會自動對齊。",
+     "col": 4
+    },
+    {
+     "path": "podcast.sync.coarse_range_s",
+     "label": "自動對齊時，前後最多找幾秒",
+     "short": "搜尋範圍",
+     "type": "number",
+     "default": 60.0,
+     "min": 5,
+     "max": 600,
+     "step": 5,
+     "unit": "秒",
+     "hint": "預設前後各 60 秒。如果攝影機和錄音機開始錄的時間差得很遠（超過 1 分鐘），才需要調大。",
+     "col": 4
+    },
+    {
+     "path": "podcast.sync.coarse_step_s",
+     "label": "（自動對時）先粗略比對時，每一步跳幾秒",
+     "short": "粗比間隔",
+     "type": "number",
+     "default": 0.2,
+     "min": 0.04,
+     "max": 1.0,
+     "step": 0.02,
+     "unit": "秒",
+     "col": 4,
+     "adv": true
+    },
+    {
+     "path": "podcast.sync.fine_range_s",
+     "label": "精細對齊的範圍（正負幾秒）",
+     "short": "精細範圍",
+     "type": "number",
+     "default": 0.5,
+     "min": 0.1,
+     "max": 2,
+     "step": 0.1,
+     "unit": "秒",
+     "hint": "先大致找出時間差，再在這個範圍內精準對齊。預設 0.5 秒，一般不用動。",
+     "col": 4,
+     "adv": true
+    },
+    {
+     "path": "podcast.sync.min_corr",
+     "label": "聲音要多像才算對齊成功",
+     "short": "對齊可信度",
+     "type": "number",
+     "default": 0.6,
+     "min": 0.2,
+     "max": 0.95,
+     "step": 0.05,
+     "hint": "預設 0.6。數字越高越嚴格。攝影機收到的聲音太差（風聲大、離得遠）時可能對不準，低於這個數字就會標示「不可靠」，需要你自己檢查。",
+     "col": 4,
+     "adv": true
+    },
+    {
+     "path": "podcast.sync.env_floor_db",
+     "label": "（自動對齊）忽略多小的聲音",
+     "short": "小聲忽略值",
+     "type": "number",
+     "default": -70.0,
+     "min": -90,
+     "max": -40,
+     "step": 1,
+     "unit": "dB",
+     "col": 4,
+     "adv": true
+    },
+    {
+     "path": "podcast.sync.env_ceil_db",
+     "label": "（自動對時）音量上限：比這個大聲的都當成這個音量",
+     "short": "音量上限",
+     "type": "number",
+     "default": -10.0,
+     "min": -30,
+     "max": 0,
+     "step": 1,
+     "unit": "dB",
+     "hint": "把特別大聲的地方壓平，避免少數爆音干擾對時的比對。一般不用動。",
+     "col": 4,
+     "adv": true
+    },
+    {
+     "path": "podcast.sync.max_corr_s",
+     "label": "只比對前幾秒的聲音",
+     "short": "比對長度",
+     "type": "number",
+     "default": 60.0,
+     "min": 20,
+     "max": 600,
+     "step": 10,
+     "unit": "秒",
+     "hint": "自動對齊時拿多長的聲音來比對，預設 60 秒。越長越準，但越慢。",
+     "col": 4,
+     "adv": true
+    },
+    {
+     "path": "podcast.sync.drift_check",
+     "label": "修正影音漂移",
+     "short": "修正漂移",
+     "hint": "攝影機時鐘跟錄音機有誤差時，長片越後面聲音畫面會慢慢錯開（98 分鐘約 0.2 秒）。開（預設）＝長片不會越來越不同步，但每台攝影機的素材會切成多段各自對位，Final Cut 多機位的角度也會被切開。關＝只用開頭對齊，素材整條不切，片尾最多差上面那個量。要整條調色或套效果：關掉這一項，Final Cut 用多機位格式在角度編輯器調一次；Premiere 把 Lumetri 套在來源素材（主片段效果）。換說話者的機位剪點不受影響。",
+     "type": "json",
+     "default": true
+    },
+    {
+     "path": "podcast.sync.drift_points",
+     "label": "檢查時間有沒有慢慢跑掉，抽查幾個點",
+     "short": "抽查點數",
+     "type": "number",
+     "default": 10,
+     "min": 2,
+     "max": 10,
+     "step": 1
+    },
+    {
+     "path": "podcast.sync.drift_window_s",
+     "label": "每個檢查點拿多長的聲音來比對",
+     "short": "比對長度",
+     "type": "number",
+     "default": 60.0,
+     "min": 20,
+     "max": 300,
+     "step": 10,
+     "unit": "秒"
+    },
+    {
+     "path": "podcast.sync.drift_tol_s",
+     "label": "多個位置的時間差相差多少以內算正常",
+     "short": "錯開容許",
+     "type": "number",
+     "default": 0.04,
+     "hint": "預設 0.04 秒，約 1 幀。超過就表示錄影途中聲音和畫面慢慢錯開了。擬合後各點殘差超過一半（0.02 秒）的點剔除；全片漂移不到一半就不修正。",
+     "min": 0.01,
+     "max": 0.5,
+     "step": 0.01,
+     "unit": "秒"
+    }
+   ],
+   "example": "例：平常維持預設（腳本，免人按、最省 token）；腳本相關係數低於 0.6 或想核對時，改『剪輯軟體內建』手動驗證一次。"
+  },
+  {
+   "id": "analyze.talk_transcript",
+   "stage": "analyze",
+   "name": "製作逐字稿（MIX 一次・Transcribe）",
+   "status": "試跑",
+   "modes": [
+    "talk"
+   ],
+   "optional": true,
+   "default_on": true,
+   "nle": [],
+   "summary": "【2026-11-01 作者拍板；2026-11-06 預設引擎改 Qwen3-ASR＋對齊器，Whisper／Breeze 保留可選】只對錄音機的 MIX 總音軌跑一次語音辨識（字級時間），再用各分軌的 20ms 音量把每個字分給「那一刻自己麥克風相對最大聲」的講話者；分軌不再各跑一次（三軌各跑太耗時，而且同一句話會得到三份時間不一致的文字）。同一份分軌音量也給自動切換機位當依據。另外把 MIX 開頭一段加增益、不過 VAD 單獨辨識，專門抓『好了嗎、重來』。靜音處 Whisper 會把提示詞念出來，有幻聽詞表過濾。時間一律是錄音機時間。",
+   "inputs": "錄音機 MIX 總音軌（轉文字）、各講話者分軌（只量音量）",
+   "outputs": "talk/transcript_mix.json、talk/transcript_<講話者>.json、talk/opening_mix.json、talk/lv_<講話者>.json",
+   "impl": "core/talk_transcribe_mix.py＋core/asr_qwen.py（用 whisper.python 執行）",
+   "params": [
+    {
+     "path": "talk.transcript.engine",
+     "label": "語音辨識引擎（把聲音變成文字用哪一個）",
+     "short": "辨識引擎",
+     "type": "select",
+     "default": "qwen",
+     "default_by_platform": {
+      "windows": "whisper"
+     },
+     "options": [
+      "qwen",
+      "whisper",
+      "breeze"
+     ],
+     "labels": {
+      "qwen": "Qwen3-ASR（預設，最準）",
+      "whisper": "Whisper",
+      "breeze": "Breeze-ASR-25（台灣華語）"
+     },
+     "hint": "一般維持預設就好。\n・Qwen3-ASR：錯字最少（16 分鐘的實測，錯字約是 Whisper 的一半），專有名詞也比較準。只能在 Apple 晶片的 Mac 上用；第一次用會自動下載模型（約 6 GB，只下載一次）。\n・Whisper：Mac 和 Windows 都能用。\n・Breeze-ASR-25：聯發科針對台灣口音訓練的版本，台語夾雜時可以試試；這支不吃提示詞。\nQwen 不能用時（例如 Windows、或模型下載失敗），會自動改用 Whisper，不會整步失敗。"
+    },
+    {
+     "path": "talk.transcript.align_words",
+     "label": "字的時間用對齊器校正（Whisper／Breeze 用）",
+     "short": "對齊器校正",
+     "type": "json",
+     "default": true,
+     "hint": "開著（預設）：選 Whisper 或 Breeze 時，文字不變，但每個字的開始和結束時間會再用 Qwen3 對齊器重新對一次，刪字的切點比較準（實測誤差從約 0.1 秒降到約 0.05 秒，16 分鐘的節目多花約 10 秒）。Qwen3-ASR 本來就會用對齊器，這個開關對它沒影響。只有 Mac 能用，Windows 會自動略過。"
+    },
+    {
+     "path": "talk.transcript.model",
+     "label": "語音辨識模型",
+     "short": "辨識模型",
+     "type": "select",
+     "default": "large-v3-turbo",
+     "options": [
+      "large-v3-turbo",
+      "large-v3",
+      "medium",
+      "small"
+     ],
+     "hint": "只有「辨識引擎」選 Whisper 時才用到。預設 large-v3-turbo：比 large-v3 快約 3 倍、錯字差不多；medium 沒有比 turbo 快也沒有比較準。第一次用某個模型會自動下載（turbo 約 1.6 GB）。"
+    },
+    {
+     "path": "language",
+     "label": "專案語言（語音辨識與字幕）",
+     "short": "專案語言",
+     "type": "select",
+     "default": "zh",
+     "options": [
+      "zh",
+      "en",
+      "ja",
+      "auto"
+     ],
+     "labels": {
+      "zh": "中文",
+      "en": "English（英文）",
+      "ja": "日本語（日文）",
+      "auto": "自動偵測"
+     },
+     "hint": "整個專案共用一個語言：逐字稿、短片語音字幕、字幕斷行都照它（選單「專案 → 專案語音語言」改的是同一個）。\n「自動偵測」＝辨識時由模型判斷，結果記在專案裡。改了之後要重新製作逐字稿／字幕才會生效。\n簡轉繁只在中文做；日文漢字不會被改。"
+    },
+    {
+     "path": "talk.transcript.initial_prompt",
+     "label": "提示詞（影響逐字稿的用字）",
+     "short": "提示詞",
+     "type": "text",
+     "default": "以下是繁體中文的逐字稿，使用台灣用語。",
+     "hint": "只有 Whisper 會用到（Qwen3-ASR 不需要；Breeze 一給提示詞就會亂掉，所以一律不給）。給語音轉文字參考的一句開頭，會影響用字。想要繁體就用繁體寫，專有名詞可以加在後面。寫太長的話，安靜的地方可能會把提示詞誤寫進逐字稿。"
+    },
+    {
+     "path": "talk.transcript.zh_variant",
+     "label": "中文字形（預設統一轉成繁體台灣用語，英文不動）",
+     "short": "中文字形",
+     "type": "select",
+     "default": "繁體（台灣用語）",
+     "options": [
+      "繁體（台灣用語）",
+      "不轉換"
+     ],
+     "hint": "Qwen3-ASR 出來的是簡體字，Whisper 有時也會混出簡體。這個設定會整句轉成繁體並換成台灣用語（例如「软件」→「軟體」、「哦」→「喔」），每個字的時間不變。中英夾雜沒問題，英文和數字保持原樣。"
+    },
+    {
+     "path": "talk.transcript.beam_size",
+     "label": "辨識仔細程度",
+     "short": "仔細程度",
+     "type": "number",
+     "default": 5,
+     "min": 1,
+     "max": 10,
+     "step": 1,
+     "hint": "數字越大辨識越準，但也越慢。預設 5，一般不用動。"
+    },
+    {
+     "path": "talk.transcript.vad_filter",
+     "label": "辨識前先過濾掉沒人說話的部分",
+     "short": "先濾掉靜音",
+     "type": "json",
+     "default": true,
+     "hint": "開著（預設）：只辨識有人說話的地方。關掉：比較能抓到小聲的話和別人漏進來的聲音，但安靜處比較容易辨識出不存在的字。"
+    },
+    {
+     "path": "talk.transcript.condition_on_previous_text",
+     "label": "辨識時參考前一段的文字",
+     "short": "參考前文",
+     "type": "json",
+     "default": false,
+     "hint": "關掉比較不會一錯就一路錯下去，或一直重複同一句。預設關閉，一般不用動。"
+    },
+    {
+     "path": "talk.transcript.crosstalk_margin_db",
+     "label": "自己的麥克風要比別人大聲多少，才算是他講的",
+     "short": "大聲差距",
+     "type": "number",
+     "default": 3.0,
+     "min": -6,
+     "max": 12,
+     "step": 0.5,
+     "unit": "dB",
+     "hint": "預設 3 dB（數字越大，差距要越明顯）。如果別人的聲音常漏進這支麥克風、導致講話者分錯，就調大；但調大後，小聲的附和可能會被漏掉。"
+    },
+    {
+     "path": "talk.transcript.pre_roll_s",
+     "label": "從起剪點之前幾秒開始辨識",
+     "short": "提前秒數",
+     "type": "number",
+     "default": 1.5,
+     "min": 0,
+     "max": 10,
+     "step": 0.5,
+     "unit": "秒"
+    },
+    {
+     "path": "talk.transcript.opening_window_s",
+     "label": "開頭檢查範圍（從開始剪的地方算起，秒）",
+     "short": "開頭範圍",
+     "type": "number",
+     "default": 40.0,
+     "min": 10,
+     "max": 120,
+     "step": 5,
+     "unit": "秒"
+    },
+    {
+     "path": "talk.transcript.opening_gain_db",
+     "label": "開頭那段先放大音量再辨識（dB）",
+     "short": "開頭放大",
+     "type": "number",
+     "default": 12.0,
+     "min": 0,
+     "max": 30,
+     "step": 1,
+     "unit": "dB",
+     "hint": "節目開頭的「好了嗎、重來」常講得很小聲，先放大才辨識得到。預設 12 dB（數字越大放得越大聲）。"
+    },
+    {
+     "path": "talk.transcript.opening_chunk_s",
+     "label": "錄音開頭切成幾秒一小段來辨識",
+     "short": "開頭分段",
+     "type": "number",
+     "default": 12.0,
+     "min": 6,
+     "max": 30,
+     "step": 1,
+     "unit": "秒",
+     "hint": "開頭切小段辨識，是為了抓到「好像不用、重來」這類小聲的話。每段太長容易漏掉：實測 40 秒一次辨識會漏，12 秒一段才抓得到。"
+    },
+    {
+     "path": "talk.transcript.opening_prompt",
+     "label": "開頭辨識用的提示詞（越短越好）",
+     "short": "開頭提示詞",
+     "type": "text",
+     "default": "繁體中文",
+     "hint": "提示詞太長會讓辨識變保守，容易漏掉小聲的話。預設「繁體中文」，一般不用動。"
+    },
+    {
+     "path": "talk.transcript.hallucination_phrases",
+     "label": "誤聽字詞清單（逗號分隔，含這些字的句子會刪掉）",
+     "short": "誤聽字詞",
+     "type": "text",
+     "default": "台灣用語,繁體中文的逐字稿,字幕,謝謝觀看,訂閱"
+    }
+   ],
+   "example": "例：想要簡體逐字稿就把提示詞改成簡體；串音太重、女生被辨識成男生的話，把串音容許差調到 6。"
+  },
+  {
+   "id": "edit.join_smooth",
+   "stage": "edit",
+   "name": "修剪停頓（Cut silences）",
+   "status": "試跑",
+   "modes": [
+    "talk"
+   ],
+   "optional": true,
+   "default_on": true,
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "summary": "預設切法：純看音量、不採信逐字稿的詞時間。切出點等聲音確實結束再切；切入點留在下一句開口前一點點；預定切點剛好落在說話中時，改找最近的一段安靜處；找不到安靜處（連續語流）才取最小聲的地方，並靠交叉淡化或畫面蓋住。\n\n刪掉內容之後，前後兩段聲音接起來要順。工具會量每個接點：字尾有沒有被硬切、字頭有沒有被切到、是不是斷音加長停頓、前後音量與波形落差（喀聲），再依結果微調切點與淡入淡出。字與字之間沒有停頓的剪接（連續說話中刪一句）只能靠交叉淡化。每個接點輸出「目前 vs 建議」兩個試聽檔讓人聽，並可另輸出一版較短淡化的試聽檔做 A/B 比較。",
+   "inputs": "整理對話的刪除計畫、主音訊",
+   "outputs": "talk/cut_plan.json、talk/join_plan.json、talk/join_demos/*.wav",
+   "impl": "core/cut_refine.py（預設切點，純 Python）＋ core/join_smooth.py（量測與試聽，需 numpy，用 whisper.python 執行）",
+   "params": [
+    {
+     "path": "talk.joins.crossfade_ms",
+     "label": "接點前後聲音的交叉淡化長度",
+     "short": "淡入淡出",
+     "type": "number",
+     "min": 0,
+     "max": 300,
+     "step": 10,
+     "unit": "ms",
+     "hint": "接點前後聲音的淡入淡出。設 0＝直接接上，不淡化；越長聽起來越柔順，但可能吃掉字的開頭或結尾。一般不用動。",
+     "pin": true
+    },
+    {
+     "path": "talk.joins.lead_keep_ms",
+     "label": "接回說話前，保留多少毫秒的安靜",
+     "short": "保留停頓",
+     "type": "number",
+     "min": 0,
+     "max": 600,
+     "step": 10,
+     "unit": "ms",
+     "hint": "刪掉內容後，把下一句開口前的空白縮短到這個長度，留一點呼吸感。"
+    },
+    {
+     "path": "talk.joins.long_gap_ms",
+     "label": "接上後的靜音超過幾毫秒算太長",
+     "short": "長靜音門檻",
+     "type": "number",
+     "min": 100,
+     "max": 1000,
+     "step": 25,
+     "unit": "ms"
+    },
+    {
+     "path": "talk.joins.onset_preroll_ms",
+     "label": "一接上就有聲音時，往前多留幾毫秒保住第一個字",
+     "short": "字頭保留",
+     "type": "number",
+     "min": 0,
+     "max": 100,
+     "step": 5,
+     "unit": "ms"
+    },
+    {
+     "path": "talk.joins.tail_extend_max_ms",
+     "label": "剪掉前，最多多留幾毫秒讓尾音收完",
+     "short": "尾音保留上限",
+     "type": "number",
+     "min": 0,
+     "max": 400,
+     "step": 10,
+     "unit": "ms",
+     "hint": "剪掉前，多留一點讓尾音收完。留太多可能把已刪的字帶回來；設 0＝完全不多留。一般不用動。"
+    },
+    {
+     "path": "talk.joins.speech_th_db",
+     "label": "音量高於多少 dB 算有人說話",
+     "short": "說話門檻",
+     "type": "number",
+     "min": -60,
+     "max": -30,
+     "step": 1,
+     "unit": "dB"
+    },
+    {
+     "path": "talk.joins.dip_th_db",
+     "label": "低於這個音量算聲音已經降下來（dB）",
+     "short": "降音門檻",
+     "type": "number",
+     "min": -60,
+     "max": -30,
+     "step": 1,
+     "unit": "dB"
+    },
+    {
+     "path": "talk.joins.click_step_th",
+     "label": "接點前後聲音落差超過多少，算會有「喀」聲",
+     "short": "喀聲門檻",
+     "type": "number",
+     "min": 0.005,
+     "max": 0.2,
+     "step": 0.005,
+     "hint": "代表接點兩邊聲音波形的落差大小。數字越小，越容易被判定會有喀聲。一般不用動。"
+    },
+    {
+     "path": "talk.joins.level_jump_th_db",
+     "label": "接點前後音量差超過多少 dB 要提醒",
+     "short": "音量落差",
+     "type": "number",
+     "min": 3,
+     "max": 30,
+     "step": 1,
+     "unit": "dB"
+    },
+    {
+     "path": "talk.joins.check_window_s",
+     "label": "往前檢查幾秒的聲音",
+     "short": "檢查範圍",
+     "type": "number",
+     "min": 0.2,
+     "max": 2,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "talk.joins.env_hop_ms",
+     "label": "判斷聲音大小時，每隔幾毫秒量一次",
+     "short": "量測間隔",
+     "type": "number",
+     "min": 5,
+     "max": 50,
+     "step": 5,
+     "unit": "ms"
+    },
+    {
+     "path": "talk.joins.cut_quiet_db",
+     "label": "判定「安靜」的音量（dB）",
+     "short": "安靜門檻",
+     "type": "number",
+     "min": -60,
+     "max": -30,
+     "step": 1,
+     "unit": "dB",
+     "hint": "聲音低於這個音量並持續一小段，才算這句真的說完、可以下刀（數字越大越大聲）。",
+     "pin": true
+    },
+    {
+     "path": "talk.joins.cut_out_min_quiet_s",
+     "label": "話講完後要安靜多久才剪",
+     "short": "講完後靜音",
+     "type": "number",
+     "min": 0.04,
+     "max": 0.5,
+     "step": 0.01,
+     "unit": "秒",
+     "hint": "太短可能剪在字和字的空隙，字還沒講完就被切掉；太長可能把後面重講的話也帶進來。"
+    },
+    {
+     "path": "talk.joins.cut_in_pre_s",
+     "label": "接回來的位置留在下一句開口前幾秒",
+     "short": "開口前保留",
+     "type": "number",
+     "min": 0,
+     "max": 0.6,
+     "step": 0.01,
+     "unit": "秒",
+     "hint": "在開口前留一點空間，第一個字不會被切掉，聽起來也有自然的換氣感。"
+    },
+    {
+     "path": "talk.joins.cut_out_back_s",
+     "label": "找剪掉的位置時，先往前退幾秒開始找",
+     "short": "回退秒數",
+     "type": "number",
+     "min": 0,
+     "max": 0.5,
+     "step": 0.02,
+     "unit": "秒"
+    },
+    {
+     "path": "talk.joins.cut_search_fwd_s",
+     "label": "找剪掉的位置時，最多往後找幾秒的安靜處",
+     "short": "往後找秒數",
+     "type": "number",
+     "min": 0.3,
+     "max": 4,
+     "step": 0.1,
+     "unit": "秒",
+     "hint": "範圍內都找不到安靜處，就選最小聲的地方下刀，並標示「連續說話」提醒你檢查。"
+    },
+    {
+     "path": "talk.joins.cut_in_search_s",
+     "label": "切點落在說話中時，往外找安靜處的範圍（秒）",
+     "short": "找安靜範圍",
+     "type": "number",
+     "min": 0.2,
+     "max": 3,
+     "step": 0.1,
+     "unit": "秒",
+     "hint": "自動算出的時間點有時不準、剛好在說話中，這時會在這個範圍內找最近的安靜處當切點，避免切到字。"
+    },
+    {
+     "path": "talk.joins.cut_mode",
+     "label": "切點怎麼找（多人密集對話選「最近空隙」）",
+     "short": "切點找法",
+     "type": "select",
+     "options": [
+      "first_after",
+      "nearest_gap"
+     ],
+     "hint": "「往後找第一個停頓」＝從原本預定的切點往後找第一個安靜處（兩人訪談用，預設）；「找最近的句間空隙」＝找最近的句子空隙，找不到安全位置就不切（多人、麥克風互相收到彼此聲音時用）。"
+    },
+    {
+     "path": "talk.joins.cut_gap_min_s",
+     "label": "句子間空隙的最短長度（秒）",
+     "short": "最短空隙",
+     "type": "number",
+     "min": 0.03,
+     "max": 0.3,
+     "step": 0.01,
+     "unit": "秒",
+     "hint": "音量低於靜音門檻、而且持續夠久，才算句子之間的空隙。一般不用動。"
+    },
+    {
+     "path": "talk.joins.cut_snap_window_s",
+     "label": "找最近的安靜空隙：前後各找幾秒",
+     "short": "空隙範圍",
+     "type": "number",
+     "min": 0.2,
+     "max": 1.5,
+     "step": 0.1,
+     "unit": "秒",
+     "hint": "逐字稿標的時間可能有誤差，所以切點前後各找一段範圍，確保下刀在真正安靜的地方。一般不用動。"
+    },
+    {
+     "path": "talk.joins.cut_safe_db",
+     "label": "切點允許的最大音量（超過就不切）",
+     "short": "切點音量上限",
+     "type": "number",
+     "min": -60,
+     "max": -25,
+     "step": 1,
+     "unit": "dB",
+     "hint": "切點的聲音比這個大，代表會切到字，寧可不刪也不切壞（數字越大越大聲）。"
+    },
+    {
+     "path": "talk.joins.fade_alt_ms",
+     "label": "另做一份淡入淡出較短的試聽檔來比較",
+     "short": "對照淡化",
+     "type": "number",
+     "hint": "另做一份淡入淡出較短的試聽檔，用來和正常的接點比較哪個好聽，單位是毫秒；設 0＝不做。",
+     "min": 0,
+     "max": 300,
+     "step": 10,
+     "unit": "ms"
+    }
+   ],
+   "example": "例：覺得切完還是有喀聲，把交叉淡化加長；覺得停頓被縮得太趕，把保留停頓調大。"
+  },
+  {
+   "id": "edit.jl_cut",
+   "stage": "edit",
+   "name": "J cut／L cut 接點平順",
+   "status": "試跑（手動套用）",
+   "modes": [
+    "talk"
+   ],
+   "optional": true,
+   "default_on": true,
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "summary": "問題：刪掉內容後，聲音接點（ripple）與畫面換機位剛好疊在同一個瞬間，或接點兩邊是同一機位（跳接），或兩個接點之間夾著很短的特寫碎片——看起來像連續硬切。實測 NEWS 7:32–7:35：廣角→女特寫(1.75 秒)→廣角，兩個聲音接點各與一次畫面硬切重疊。做法（照這個順序）：1）合併碎片：短於最短鏡頭的夾層鏡頭併回相鄰鏡頭，讓兩個聲音接點落在同一個連續鏡頭底下（NEWS：改成連續廣角 10.97 秒，聲音接點被廣角蓋住，畫面不跳）。2）接點不要正好對在畫面切換上：聲音接點與最近一次畫面切換至少相隔 min_clearance 秒。3）畫面切換改切在句子停頓：把切換移到附近的停頓（NEWS：特寫由 7:39.58 提前到停頓 7:38.5）；畫面比聲音早切＝L cut（前一段的聲音延續到新畫面上），畫面比聲音晚切＝J cut（新一段的聲音先進來），位移上限由 lcut_max／jcut_max 控制。4）聲音接點加淡化：預設 40 毫秒淡出淡入或 constant power 交叉淡化（join_smooth 的建議值）；MCP 目前沒有音訊轉場工具，且在這份序列上設音量關鍵影格失敗（Unreadable key storage，並使橋接進入 HOST_RECOVERY），改由人在 Premiere 選取接點套用 Constant Power（Sequence > Apply Audio Transition），或日後由 export_pr_stack 在 XML 加 transitionitem。5）全部在序列複製版上做；用 razor（只切影像軌）＋啟用／停用片段完成，不動聲音軌，標記不受影響。",
+   "inputs": "整理對話後的序列、主音訊音量（找停頓）、機位切換",
+   "outputs": "調整後的機位啟用狀態與切換點（序列複製版）",
+   "impl": "目前由 Claude 用 MCP 的 razor_all_tracks＋enable_disable_clip 手動套用；core/jl_cut.py 尚未實作",
+   "params": [
+    {
+     "path": "jl.cover_joins",
+     "label": "刪掉內容的接點用同一個連續畫面蓋住（併掉中間太短的畫面）",
+     "short": "接點用畫面蓋",
+     "type": "json",
+     "default": true,
+     "hint": "開著（預設）：刪掉內容的地方，畫面不會跟著跳，看起來比較順。關掉就維持原本的機位切換。"
+    },
+    {
+     "path": "jl.merge_sliver_s",
+     "label": "夾在中間的鏡頭短於幾秒，就併回前後的鏡頭",
+     "short": "碎鏡頭門檻",
+     "type": "number",
+     "default": 4.0,
+     "min": 1,
+     "max": 8,
+     "step": 0.5,
+     "unit": "秒",
+     "hint": "通常設成和「最短鏡頭」一樣。太短的鏡頭夾在中間，看起來像畫面連續亂跳，併掉比較順，例如 1.75 秒的特寫會被併掉。"
+    },
+    {
+     "path": "jl.min_clearance_s",
+     "label": "聲音接點和畫面切換至少錯開幾秒",
+     "short": "錯開秒數",
+     "type": "number",
+     "default": 0.4,
+     "min": 0,
+     "max": 2,
+     "step": 0.1,
+     "unit": "秒",
+     "hint": "預設 0.4 秒。聲音剪接和畫面切換擠在同一瞬間，看起來會很突兀；錯開一點比較自然。設 0＝不限制。",
+     "needs": "jl.cover_joins"
+    },
+    {
+     "path": "jl.snap_cut_to_pause",
+     "label": "換鏡頭移到附近的句子停頓",
+     "short": "換鏡對停頓",
+     "type": "json",
+     "default": true
+    },
+    {
+     "path": "jl.snap_window_s",
+     "label": "往前後找停頓的範圍（換機位前後幾秒）",
+     "short": "找停頓範圍",
+     "type": "number",
+     "default": 1.5,
+     "min": 0,
+     "max": 3,
+     "step": 0.25,
+     "unit": "秒",
+     "needs": "jl.snap_cut_to_pause"
+    },
+    {
+     "path": "jl.pause_ms",
+     "label": "聲音低於說話音量多久，才算停頓",
+     "short": "停頓長度",
+     "type": "number",
+     "default": 150,
+     "min": 50,
+     "max": 600,
+     "step": 25,
+     "unit": "ms",
+     "needs": "jl.snap_cut_to_pause"
+    },
+    {
+     "path": "jl.lcut_max_s",
+     "label": "畫面最多比聲音早切幾秒（前一句聲音延續到新畫面）",
+     "short": "畫面提早上限",
+     "type": "number",
+     "default": 1.0,
+     "min": 0,
+     "max": 3,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "jl.jcut_max_s",
+     "label": "聲音先換、畫面晚切，最多晚幾秒",
+     "short": "畫面晚切上限",
+     "type": "number",
+     "default": 1.0,
+     "min": 0,
+     "max": 3,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "jl.audio_dip_ms",
+     "label": "聲音接點前後各淡出淡入多久（毫秒）",
+     "short": "接點淡化",
+     "type": "number",
+     "default": 40,
+     "min": 0,
+     "max": 200,
+     "step": 10,
+     "unit": "ms",
+     "hint": "讓刪掉內容的接點聲音不會突然一跳。跟「剪接頓點處理」的交叉淡化二選一；預設 40 毫秒，填 0＝不處理。"
+    },
+    {
+     "path": "jl.audio_fix_method",
+     "label": "聲音接點淡入淡出的做法",
+     "short": "淡化做法",
+     "type": "select",
+     "default": "人手動套 Constant Power 轉場",
+     "options": [
+      "人手動套 Constant Power 轉場",
+      "XML 轉場（重新產生序列時）",
+      "MCP 音量關鍵影格（目前不穩）"
+     ],
+     "hint": "自動操作剪輯軟體的工具沒辦法加聲音轉場，用關鍵影格調音量在這份時間軸上也失敗過，所以預設由你在剪輯軟體裡手動套用聲音轉場。"
+    }
+   ],
+   "example": "例：覺得畫面還是跳，把接點與切換間隔調大到 0.8、L cut 上限放寬到 1.5；不想動原本的機位安排就關掉『蓋住聲音接點』。"
+  },
+  {
+   "id": "import.multicam_stack",
+   "stage": "io",
+   "name": "多機自動排列（Multicam）",
+   "status": "試跑",
+   "modes": [
+    "talk"
+   ],
+   "optional": true,
+   "default_on": true,
+   "nle": [
+    "premiere",
+    "fcp"
+   ],
+   "summary": "讓剪出來的專案之後還能換機位：每台攝影機一軌（預設 V1 廣角、V2 男、V3 女），每軌都有完整對時的連續片段，並在每個切點切開；只有目前選中的那一段啟用，其他軌同一段停用。要換機位＝啟用另一軌那一段、停用原本那一段。片頭放在最下面一軌最前面；主音訊 A1／A2；片頭音訊 A3。重要：XML 裡每個素材的音訊都要宣告（片頭只寫畫面會讓 Premiere 把它當純影像，聲音放不進去）。Premiere 的 XML 匯入不會變成原生多機位；原生多機位（Clip > Create Multi-Camera Source Sequence）要手動建立，對話框裡的『音訊軌聲道』同步選項在選資料夾時會是灰的，改手動選片段或用片段標記同步；MCP 沒有這個功能，勉強用視窗自動操作會鎖住橋接。FCP 的 FCPXML 有 mc-clip，可做原生多機位，但尚未實作也未驗證。\n\n【2026-10-31 新增，參考 prep，未測】可選：把每台攝影機自己的收音也放進序列但停用（camera_audio，預設關），之後想換用某台收音只要啟用。XML 內攝影機素材需宣告音訊。",
+   "inputs": "cutlist、各機位檔案與偏移、片頭",
+   "outputs": "exports/premiere_stack.xml → Premiere 專案",
+   "impl": "core/export_pr_stack.py",
+   "params": [
+    {
+     "path": "deliver.project.track_order",
+     "label": "各機位在時間軸上的上下順序",
+     "short": "軌道順序",
+     "type": "json",
+     "default": [
+      "wide"
+     ],
+     "hint": "用 ▲▼ 調整。匯出到 Premiere 和 Final Cut 的專案都照這個順序排；清單最下面的是最底層的影像軌，片頭也放在這一軌最前面。",
+     "col": 1,
+     "grp": "片頭與機位",
+     "ui": "order"
+    },
+    {
+     "path": "deliver.project.disable_unchosen",
+     "label": "沒用到的機位畫面保留但先關閉（關掉這項＝直接不放）",
+     "short": "未用機位保留",
+     "type": "json",
+     "default": true,
+     "hint": "開著：每台攝影機的畫面都會放進時間軸，沒用到的先關閉，之後在剪輯軟體裡可以輕鬆換機位。關掉：只放用到的畫面，檔案較小，但之後不能換機位。",
+     "col": 3,
+     "grp": "序列結構"
+    },
+    {
+     "path": "deliver.project.intro_with_audio",
+     "label": "片頭的聲音也放進去",
+     "short": "片頭含聲音",
+     "type": "json",
+     "default": true,
+     "hint": "關掉的話，片頭只放畫面。片頭檔本身沒有聲音時，開著也不會有聲音。",
+     "col": 3,
+     "grp": "序列結構",
+     "needs": "deliver.project.intro_enabled"
+    },
+    {
+     "path": "deliver.project.intro_file",
+     "label": "片頭影片檔",
+     "short": "片頭檔",
+     "type": "text",
+     "default": "",
+     "hint": "片頭會放在整支影片最前面，後面的內容自動往後排。不需要片頭就留空。",
+     "pick": "file",
+     "col": 1,
+     "grp": "片頭與機位",
+     "needs": "deliver.project.intro_enabled"
+    },
+    {
+     "path": "deliver.project.markers",
+     "label": "把標記一起放進時間軸",
+     "short": "帶入標記",
+     "type": "json",
+     "default": true,
+     "col": 3,
+     "grp": "序列結構"
+    },
+    {
+     "path": "deliver.project.sequence_name",
+     "label": "剪輯軟體裡的時間軸（序列）名稱",
+     "short": "序列名稱",
+     "type": "text",
+     "default": "multicam_stack",
+     "col": 3,
+     "grp": "序列結構"
+    },
+    {
+     "path": "deliver.project.camera_audio",
+     "label": "攝影機自己錄的聲音也放進時間軸（先關閉）",
+     "short": "帶入機身收音",
+     "type": "json",
+     "default": false,
+     "hint": "把每台攝影機自己錄到的聲音也放進時間軸，但先關閉，不影響主混音；需要時再打開。目前只有匯出到 Premiere 的檔案會帶，Final Cut 還不支援；尚未在 Premiere 實際測過。",
+     "col": 3,
+     "grp": "序列結構"
+    },
+    {
+     "path": "deliver.project.intro_enabled",
+     "label": "在時間軸最前面放片頭影片",
+     "short": "使用片頭",
+     "type": "json",
+     "default": true,
+     "hint": "關掉就不放片頭。選好的片頭檔會記住，之後再打開不用重選。",
+     "col": 1,
+     "grp": "片頭與機位"
+    }
+   ],
+   "example": "例：想讓全景在最上面，把全景按 ▲ 移到第一列；不需要片頭就把「使用片頭檔」關掉。"
+  },
+  {
+   "id": "deliver.project_file",
+   "stage": "io",
+   "name": "匯出到剪輯軟體（Handoff：Premiere／Resolve／FCP）",
+   "status": "試跑",
+   "modes": [
+    "talk",
+    "reel"
+   ],
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "summary": "這個系統最重要的產出是『可再編輯的剪輯專案』，不是攤平的 MP4。預設流程：產生專案（Premiere 專案＋FCP7 XML／EDL，保留機位、主音訊、片頭、標記、對時偏移）→ 在 Premiere 裡匯入並檢查 → 所有刪除與調整都在序列的『複製版』上做，原序列保留 → 存檔。MP4 只當預覽（ffmpeg 或 Premiere 匯出），不是成品。注意：Premiere 的 CMX3600 EDL 匯入在 MCP 被禁用，改用 FCP7 XML；EDL 只含影像。",
+   "inputs": "剪輯清單、素材、對時偏移",
+   "outputs": "exports/premiere_stack.xml（Premiere，FCP7 XML）、exports/<序列名>.fcpxml（Final Cut Pro 疊軌）、exports/<序列名>_multicam.fcpxml（Final Cut Pro 多機位）",
+   "impl": "core/export_handoff.py → export_pr_stack.py＋export_fcpxml.py → handoff_check.py（輸出檢查：素材路徑／範圍／幀率／聲道，有問題擋下並說明；Final Cut 版通過且本機有 FCP 就自動送進去）",
+   "params": [
+    {
+     "path": "deliver.project.targets",
+     "label": "匯出給哪些剪輯軟體（至少勾一個）",
+     "short": "匯出給",
+     "type": "json",
+     "ui": "checks",
+     "default": [
+      "premiere",
+      "fcp",
+      "fcp_mc"
+     ],
+     "options": [
+      {
+       "k": "premiere",
+       "l": "Premiere Pro",
+       "hint": "產生 Premiere 用的專案檔，在 Premiere 用「檔案 > 讀入」打開即可。"
+      },
+      {
+       "k": "resolve",
+       "l": "DaVinci Resolve",
+       "hint": "和 Premiere 用同一份專案檔。在 Resolve 選 File > Import > Timeline 匯入，各機位的疊放和停用片段都會保留。"
+      },
+      {
+       "k": "fcp",
+       "l": "Final Cut Pro",
+       "hint": "產生 Final Cut 用的專案檔，選 File > Import > XML 匯入。目前還沒在 Final Cut 上實際測試過。"
+      },
+      {
+       "k": "fcp_mc",
+       "l": "Final Cut Pro（多機位）",
+       "hint": "Final Cut 的多機位版本：每台攝影機和主混音各是一個角度，在角度檢視器點一下就能換機位。目前還沒在 Final Cut 上實際測試過。"
+      },
+      {
+       "k": "otio",
+       "l": "OpenTimelineIO（DaVinci／其他）",
+       "hint": "產生 .otio 檔，DaVinci Resolve 和其他支援 OpenTimelineIO 的剪輯軟體都能讀；每台攝影機一軌、只啟用被選中的那段，並附上標記與剪輯說明。目前還沒在實機上測試過。"
+      },
+      {
+       "k": "capcut",
+       "l": "剪映",
+       "off": true,
+       "hint": "規劃中，目前還不能選。"
+      }
+     ],
+     "hint": "勾哪個就產生給哪個軟體開的檔案。Premiere 和 DaVinci Resolve 共用同一種檔案；Final Cut 用自己的格式（可同時勾疊軌和多機位兩種）。舊專案沒有這個設定時，會沿用舊的「主要輸出」。"
+    },
+    {
+     "path": "deliver.project.output_type",
+     "label": "主要輸出（舊設定，已改用「匯出給」）",
+     "short": "輸出（舊）",
+     "type": "select",
+     "default": "Premiere XML＋Final Cut FCPXML（兩者都產）",
+     "options": [
+      "Premiere XML＋Final Cut FCPXML（兩者都產）",
+      "只 Premiere XML",
+      "只 Final Cut FCPXML"
+     ],
+     "hint": "勾哪個就產生哪個剪輯軟體能開的檔案，兩個都勾就兩份都產生。舊的「Premiere 專案＋FCP7 XML」等同兩個都勾。不會輸出成 MP4 影片。",
+     "col": 2,
+     "grp": "專案與輸出",
+     "ui": "skip"
+    },
+    {
+     "path": "deliver.project.work_on_copy",
+     "label": "在序列的複製版上修改",
+     "short": "改複製版",
+     "type": "json",
+     "default": true,
+     "hint": "開啟時，刪除和調整都在複製出來的序列（剪輯軟體裡的時間軸）上做，原本的保留不動。關掉就直接改原序列，改了無法回頭。",
+     "col": 2,
+     "grp": "專案與輸出"
+    },
+    {
+     "path": "deliver.project.save_after_edit",
+     "label": "每做完一步就存檔",
+     "short": "每步存檔",
+     "type": "json",
+     "default": true,
+     "col": 2,
+     "grp": "專案與輸出"
+    },
+    {
+     "path": "media.dir",
+     "label": "原始素材資料夾",
+     "short": "素材位置",
+     "type": "text",
+     "default": "",
+     "pick": "folder",
+     "hint": "攝影機原始檔所在的資料夾。按「選擇…」可以從電腦裡挑資料夾。",
+     "col": 1,
+     "grp": "來源資料夾"
+    },
+    {
+     "path": "media.xmp_embed",
+     "label": "寫入檔案內部（EXIF／影片 metadata）",
+     "short": "寫入檔案",
+     "type": "json",
+     "default": false,
+     "hint": "分析結果（人物、地點、場景、逐字稿…）一律存在素材旁邊的同名 .xmp，搬檔或重開不必重新分析。打開這個：另外把簡短標籤（人物、地點、場景、一句描述）寫進影片或照片本身，Premiere、Lightroom 等軟體可以直接看到。只在能原地寫入時才寫（先寫暫存、檢查完整才取代，保留修改時間）；不能寫的檔會跳過。預設關。",
+     "col": 2,
+     "grp": "來源資料夾"
+    },
+    {
+     "path": "deliver.project.project_dir",
+     "label": "剪輯專案存放位置",
+     "short": "專案位置",
+     "type": "text",
+     "default": "",
+     "pick": "folder",
+     "hint": "剪輯專案檔（.prproj）和過程中產生的檔案放在哪個資料夾。留白＝沿用目前位置。",
+     "col": 2,
+     "grp": "專案與輸出"
+    },
+    {
+     "path": "deliver.project.out_mode",
+     "label": "輸出檔放哪裡",
+     "short": "輸出位置",
+     "type": "select",
+     "options": [
+      "原始素材旁邊",
+      "專案資料夾內",
+      "自訂位置"
+     ],
+     "default": "專案資料夾內",
+     "hint": "預覽影片、字幕、剪輯軟體專案檔等輸出檔要存放的位置。",
+     "col": 2,
+     "grp": "專案與輸出"
+    },
+    {
+     "path": "deliver.project.out_dir",
+     "label": "自訂輸出資料夾",
+     "short": "自訂輸出",
+     "type": "text",
+     "default": "",
+     "pick": "folder",
+     "hint": "上面選了「自訂位置」才會用到。",
+     "col": 2,
+     "grp": "專案與輸出"
+    }
+   ],
+   "example": "例：只是要快速看節奏，輸出類型選『只輸出預覽 MP4』；正式剪輯一律用預設。"
+  },
+  {
+   "id": "edit.apply_cuts",
+   "stage": "edit",
+   "name": "套用剪輯到時間軸（Apply cuts）",
+   "status": "試跑",
+   "modes": [
+    "talk"
+   ],
+   "optional": true,
+   "default_on": true,
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "summary": "把聲音切點計畫（cut_plan.json）的刪除範圍套進切機位清單：被切開的鏡頭各自保留、時間軸往前接；夾在同一機位之間的碎片併鏡；可選擇把某位講話者的短插話（1–6 秒）改成全景、前後留 0.25 秒；標記跟著位移。輸出 cutlist_final.json，輸出專案與驗證都用它。取代原本 NEWS 專用的 build_final_xml.py。 【2026-11-02 作者】刪除接點前後若是同一機位，人物會跳格：接點後那側自動改成別的機位（特寫→全景、全景→接點後講話者的特寫）至少維持「接點換機位維持秒數」；換不了就留 jump_cut 標記。",
+   "inputs": "speaker_switch/cutlist.json、talk/cut_plan.json、（選用）talk/transcript_<講話者>.json",
+   "outputs": "speaker_switch/cutlist_final.json",
+   "impl": "core/apply_cuts.py",
+   "params": [
+    {
+     "path": "talk.apply.sliver_merge_s",
+     "label": "夾在同一機位中間、短於幾秒的鏡頭併掉",
+     "short": "短鏡頭合併",
+     "type": "number",
+     "default": 1.5,
+     "min": 0,
+     "max": 4,
+     "step": 0.1,
+     "unit": "秒",
+     "pin": true
+    },
+    {
+     "path": "talk.apply.jump_cut.enabled",
+     "label": "接點自動換機位（避免畫面跳一下）",
+     "short": "剪接換機位",
+     "type": "json",
+     "default": true,
+     "hint": "刪掉一段話後，如果前後都是同一個機位，人物動作會突然跳一下。開著時會自動換到別的機位（特寫換全景，全景換講話者的特寫）。關掉就允許同一機位直接接上。"
+    },
+    {
+     "path": "talk.apply.jump_cut.hold_s",
+     "label": "刪除處換過去的機位至少維持幾秒",
+     "short": "換機位維持",
+     "type": "number",
+     "default": 4.0,
+     "min": 1,
+     "max": 15,
+     "step": 0.5,
+     "unit": "秒",
+     "hint": "刪除處前後是同一機位時會自動換機位，換過去的鏡頭至少維持這麼久；如果剩下的長度不到這個秒數的兩倍，整段都換。預設 4 秒。"
+    },
+    {
+     "path": "talk.apply.interject.speaker",
+     "label": "誰的短插話改用全景（填講話者名字，空白＝不做）",
+     "short": "插話改全景",
+     "type": "text",
+     "default": "",
+     "pin": true,
+     "hint": "例如：男主持。需要先有這位講話者自己的逐字稿。"
+    },
+    {
+     "path": "talk.apply.interject.min_s",
+     "label": "短插話至少幾秒，才改成全景",
+     "short": "插話最短",
+     "type": "number",
+     "default": 1.0,
+     "min": 0.2,
+     "max": 5,
+     "step": 0.1,
+     "unit": "秒"
+    },
+    {
+     "path": "talk.apply.interject.max_s",
+     "label": "插話最長幾秒（更長就當正式發言）",
+     "short": "插話最長",
+     "type": "number",
+     "default": 6.0,
+     "min": 2,
+     "max": 15,
+     "step": 0.5,
+     "unit": "秒"
+    },
+    {
+     "path": "talk.apply.interject.pad_s",
+     "label": "插話前後各多留幾秒全景",
+     "short": "前後餘裕",
+     "type": "number",
+     "default": 0.25,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "unit": "秒",
+     "pin": true
+    },
+    {
+     "path": "talk.apply.interject.merge_gap_s",
+     "label": "同一人兩段話間隔小於幾秒就算同一段",
+     "short": "插話合併間隔",
+     "type": "number",
+     "default": 0.6,
+     "min": 0,
+     "max": 2,
+     "step": 0.1,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "talk.apply.interject.neighbor_window_s",
+     "label": "前後幾秒內有別人在講，才算插話",
+     "short": "前後範圍",
+     "type": "number",
+     "default": 1.2,
+     "min": 0,
+     "max": 3,
+     "step": 0.1,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "talk.apply.overrides",
+     "label": "手動指定某段用哪個機位",
+     "short": "手動指定",
+     "type": "json",
+     "default": [],
+     "adv": true
+    }
+   ],
+   "example": "例：碎片門檻改 1.0；男主持的插話不要改全景就把「誰」清空。"
+  },
+  {
+   "id": "edit.shorts_from_talk",
+   "stage": "edit",
+   "name": "長片轉短片（Auto shorts）",
+   "status": "待做",
+   "summary": "從訪談逐字稿找亮點句（完整句、有笑點或金句、說話者清楚），切成 30～90 秒直式 Reels 候選，接到影片剪輯面板的節奏與構圖。這是兩大功能之間的橋。\n參考：Firecut「Auto shorts」、Filmora「Smart Short Clips」、Opus Clip",
+   "inputs": "",
+   "outputs": "",
+   "impl": "尚未實作（2026-11-01 對照 Firecut／Filmora 補上）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "每支長度上限",
+     "type": "number",
+     "default": 60,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": null,
+     "label": "最多幾支",
+     "type": "number",
+     "default": 5,
+     "unit": "支",
+     "adv": true
+    },
+    {
+     "path": null,
+     "label": "挑法",
+     "type": "select",
+     "options": [
+      "金句優先",
+      "笑點優先",
+      "依主題關鍵字"
+     ],
+     "default": "金句優先",
+     "adv": true
+    }
+   ],
+   "example": "例：找「武嶺」相關的三段做 Reels。",
+   "modes": [
+    "talk"
+   ],
+   "optional": true
+  },
+  {
+   "id": "edit.zoom",
+   "stage": "edit",
+   "name": "自動變焦（Add zooms）",
+   "status": "擱置",
+   "summary": "在特寫停太久或講到關鍵字時，切到同一機位放大 10% 的版本（「變焦切」，不做關鍵影格）。全景不變焦；重跑會先把上次的變焦段併回去。匯出 Premiere 時變焦段的 Motion > Scale 會是 110。",
+   "inputs": "speaker_switch/cutlist_final.json、talk/transcript_*.json",
+   "outputs": "talk/zoom_plan.json；cutlist 的段加 scale（export_pr_stack 寫成 Basic Motion 的 Scale）",
+   "impl": "core/auto_zoom.py",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": "talk.zoom.trigger",
+     "label": "什麼時候推進",
+     "short": "觸發",
+     "type": "select",
+     "options": [
+      "特寫停太久",
+      "關鍵字",
+      "兩者"
+     ],
+     "default": "特寫停太久",
+     "pin": true
+    },
+    {
+     "path": "talk.zoom.scale_pct",
+     "label": "推進幅度（%）",
+     "short": "推進幅度",
+     "type": "number",
+     "default": 10,
+     "min": 3,
+     "max": 30,
+     "step": 1,
+     "unit": "%",
+     "pin": true
+    },
+    {
+     "path": "talk.zoom.long_s",
+     "label": "特寫超過幾秒算停太久",
+     "short": "特寫停太久",
+     "type": "number",
+     "default": 8.0,
+     "min": 4,
+     "max": 20,
+     "step": 0.5,
+     "unit": "秒",
+     "pin": true
+    },
+    {
+     "path": "talk.zoom.after_s",
+     "label": "停太久的特寫，從第幾秒開始推進",
+     "short": "幾秒後推",
+     "type": "number",
+     "default": 5.0,
+     "min": 2,
+     "max": 15,
+     "step": 0.5,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "talk.zoom.hold_s",
+     "label": "關鍵字觸發時推進多久",
+     "short": "關鍵字持續",
+     "type": "number",
+     "default": 4.0,
+     "min": 1,
+     "max": 10,
+     "step": 0.5,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "talk.zoom.hold_min_s",
+     "label": "推進段最短幾秒（不足就不做）",
+     "short": "最短推進",
+     "type": "number",
+     "default": 2.0,
+     "min": 0.5,
+     "max": 5,
+     "step": 0.5,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "talk.zoom.min_gap_s",
+     "label": "兩次推進至少隔幾秒",
+     "short": "最短間隔",
+     "type": "number",
+     "default": 8.0,
+     "min": 2,
+     "max": 30,
+     "step": 1,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "talk.zoom.keywords",
+     "label": "關鍵字（逗號分隔；觸發含關鍵字時用）",
+     "short": "關鍵字",
+     "type": "text",
+     "default": "",
+     "adv": true,
+     "hint": "例：重點,其實,最重要"
+    }
+   ],
+   "example": "例：推進幅度改 8%，特寫超過 10 秒才推。",
+   "modes": [
+    "talk",
+    "reel"
+   ],
+   "optional": true,
+   "default_on": false
+  },
+  {
+   "id": "text.chapters",
+   "stage": "text",
+   "name": "章節標記（Add chapters）",
+   "status": "擱置",
+   "summary": "依逐字稿的話題切換產生章節：候選＝句子開頭，分數＝前面停頓＋轉折詞（接下來／另外／最後…）＋換人講話；每章至少 min_s 秒。章名：本機 LLM 伺服器開著就請它取 ≤12 字，否則用該章第一句去語助詞截短。寫成時間軸標記匯出 Premiere，chapters.txt 可直接貼 YouTube 說明。",
+   "inputs": "talk/transcript_*.json、speaker_switch/cutlist_final.json",
+   "outputs": "talk/chapters.json、talk/chapters.txt（YouTube 格式）；cutlist 標記 CHAPTER",
+   "impl": "core/chapters.py（用 whisper 的 python 跑，才有簡轉繁）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": "talk.chapters.min_s",
+     "label": "每章至少幾秒",
+     "short": "最短章節",
+     "type": "number",
+     "default": 90,
+     "min": 30,
+     "max": 600,
+     "step": 10,
+     "unit": "秒",
+     "pin": true
+    },
+    {
+     "path": "talk.chapters.max_s",
+     "label": "超過幾秒一定切一章",
+     "short": "最長章節",
+     "type": "number",
+     "default": 300,
+     "min": 60,
+     "max": 1200,
+     "step": 30,
+     "unit": "秒",
+     "pin": true
+    },
+    {
+     "path": "talk.chapters.title_source",
+     "label": "章名怎麼取",
+     "short": "章名來源",
+     "type": "select",
+     "options": [
+      "AI 摘要",
+      "第一句"
+     ],
+     "default": "AI 摘要",
+     "pin": true
+    },
+    {
+     "path": "talk.chapters.max_title_chars",
+     "label": "章名最多幾字",
+     "short": "章名字數",
+     "type": "number",
+     "default": 12,
+     "min": 6,
+     "max": 30,
+     "step": 1,
+     "unit": "字",
+     "adv": true
+    },
+    {
+     "path": "talk.chapters.threshold",
+     "label": "切點分數門檻（停頓秒數＋加分）",
+     "short": "切點門檻",
+     "type": "number",
+     "default": 2.0,
+     "min": 0.5,
+     "max": 6,
+     "step": 0.5,
+     "unit": "",
+     "adv": true
+    },
+    {
+     "path": "talk.chapters.cue_bonus",
+     "label": "轉折詞加分",
+     "short": "轉折詞加分",
+     "type": "number",
+     "default": 2.0,
+     "min": 0,
+     "max": 5,
+     "step": 0.5,
+     "unit": "",
+     "adv": true
+    },
+    {
+     "path": "talk.chapters.speaker_bonus",
+     "label": "換人講話加分",
+     "short": "換人加分",
+     "type": "number",
+     "default": 0.5,
+     "min": 0,
+     "max": 3,
+     "step": 0.5,
+     "unit": "",
+     "adv": true
+    },
+    {
+     "path": "talk.chapters.cue_words",
+     "label": "轉折詞（逗號分隔）",
+     "short": "轉折詞",
+     "type": "text",
+     "default": "接下來,再來,另外,最後,第一個,第二個,第三個,下一個,換個話題,講到,說到,那我們,然後我們,今天要,我們來,首先,再講",
+     "adv": true
+    },
+    {
+     "path": "talk.chapters.first_title",
+     "label": "第一章固定章名（空白＝用內容取）",
+     "short": "第一章章名",
+     "type": "text",
+     "default": "開場",
+     "adv": true
+    },
+    {
+     "path": "talk.chapters.include_intro",
+     "label": "chapters.txt 的時間要加上片頭長度",
+     "short": "含片頭時間",
+     "type": "json",
+     "default": true,
+     "adv": true
+    }
+   ],
+   "example": "例：每章至少 2 分鐘；章名用第一句就好。",
+   "modes": [
+    "talk"
+   ],
+   "optional": true,
+   "default_on": true
+  },
+  {
+   "id": "edit.profanity",
+   "stage": "edit",
+   "name": "髒話消音（Remove profanity）",
+   "status": "待做",
+   "summary": "用逐字稿找髒話或指定詞，自動靜音或嗶聲，對外版用；內部版可關掉。詞表可加你們的禁詞（品牌名、客戶名）。\n參考：Firecut「Remove profanity」",
+   "inputs": "",
+   "outputs": "",
+   "impl": "尚未實作（2026-11-01 對照 Firecut／Filmora 補上）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "處理",
+     "type": "select",
+     "options": [
+      "靜音",
+      "嗶聲",
+      "只標記"
+     ],
+     "default": "只標記",
+     "adv": true
+    },
+    {
+     "path": null,
+     "label": "額外禁詞（逗號分隔）",
+     "type": "text",
+     "default": "",
+     "adv": true
+    }
+   ],
+   "example": "例：對外版把客戶名字嗶掉。",
+   "modes": [
+    "talk",
+    "reel"
+   ],
+   "optional": true
+  },
+  {
+   "id": "edit.broll",
+   "stage": "edit",
+   "name": "B-roll 自動插入（Auto B-roll）",
+   "status": "擱置",
+   "summary": "依逐字稿關鍵字，從你自己的素材庫挑畫面蓋在講話段上：關鍵字＝檔名（用 _ - 空白切開）＋ 資料夾裡 broll_tags.txt 的標註（一行「檔名: 關鍵字1, 關鍵字2」）。只在特寫段起頭、離切點 1 秒、兩段至少隔 20 秒、同一檔最多用 2 次。可以跨過機位切點（蓋住切點更順）。",
+   "inputs": "talk.broll.dir 的影片／圖片（＋broll_tags.txt）、talk/transcript_*.json、cutlist_final.json",
+   "outputs": "talk/broll_plan.json；cutlist 的 overlays（export_pr_stack 放最上面一軌、自動縮放）；標記 BROLL",
+   "impl": "core/broll_plan.py",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": "talk.broll.dir",
+     "label": "B-roll 素材資料夾",
+     "short": "B-roll 資料夾",
+     "type": "text",
+     "default": "",
+     "pin": true,
+     "hint": "放影片或圖片；檔名就是關鍵字，例：東京_空拍.mp4",
+     "pick": "folder"
+    },
+    {
+     "path": "talk.broll.per_s",
+     "label": "每段 B-roll 幾秒",
+     "short": "每段長度",
+     "type": "number",
+     "default": 4.0,
+     "min": 1,
+     "max": 12,
+     "step": 0.5,
+     "unit": "秒",
+     "pin": true
+    },
+    {
+     "path": "talk.broll.min_gap_s",
+     "label": "兩段 B-roll 至少隔幾秒",
+     "short": "最少間隔",
+     "type": "number",
+     "default": 20.0,
+     "min": 5,
+     "max": 120,
+     "step": 5,
+     "unit": "秒",
+     "pin": true
+    },
+    {
+     "path": "talk.broll.avoid_cut_s",
+     "label": "起點離機位切點至少幾秒",
+     "short": "避開切點",
+     "type": "number",
+     "default": 1.0,
+     "min": 0,
+     "max": 3,
+     "step": 0.25,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "talk.broll.lead_s",
+     "label": "從講到關鍵字後幾秒才蓋上",
+     "short": "延後",
+     "type": "number",
+     "default": 0.3,
+     "min": 0,
+     "max": 2,
+     "step": 0.1,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "talk.broll.min_s",
+     "label": "短於幾秒就不放",
+     "short": "最短",
+     "type": "number",
+     "default": 2.0,
+     "min": 0.5,
+     "max": 5,
+     "step": 0.5,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "talk.broll.max_use",
+     "label": "同一個檔最多用幾次",
+     "short": "重複上限",
+     "type": "number",
+     "default": 2,
+     "min": 1,
+     "max": 10,
+     "step": 1,
+     "unit": "次",
+     "adv": true
+    },
+    {
+     "path": "talk.broll.on_wide",
+     "label": "全景段也可以放",
+     "short": "全景也放",
+     "type": "json",
+     "default": false,
+     "adv": true
+    },
+    {
+     "path": "talk.broll.exts",
+     "label": "接受的副檔名",
+     "short": "副檔名",
+     "type": "text",
+     "default": "mp4,mov,mxf,mts,m4v,jpg,jpeg,png",
+     "adv": true
+    }
+   ],
+   "example": "例：每段 3 秒、隔 30 秒；講到「武嶺」時蓋上騎車空拍。",
+   "modes": [
+    "talk"
+   ],
+   "optional": true,
+   "default_on": false
+  },
+  {
+   "id": "analyze.search",
+   "stage": "analyze",
+   "name": "素材搜尋（Smart Search）",
+   "status": "擱置",
+   "summary": "用關鍵字在逐字稿（訪談）或畫面標籤（REEL 的理由與旗標）裡找時間段，列出錄音秒、成品秒、講話者與整句；被刪掉的也會列出並標示。結果寫成標記匯出 Premiere，也是挑 Reels、補 B-roll 的入口。",
+   "inputs": "訪談：talk/transcript_*.json；REEL：pipeline_out/table.csv",
+   "outputs": "search/<關鍵字>.json／.md；訪談另寫標記 SEARCH",
+   "impl": "core/media_search.py",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": "search.query",
+     "label": "關鍵字（多個用逗號分開，符合任一個就列出）",
+     "short": "關鍵字",
+     "type": "text",
+     "default": "",
+     "pin": true,
+     "hint": "例如：補給,武嶺"
+    },
+    {
+     "path": "search.scope",
+     "label": "搜尋範圍",
+     "short": "範圍",
+     "type": "select",
+     "options": [
+      "逐字稿",
+      "畫面標籤",
+      "兩者"
+     ],
+     "default": "兩者",
+     "pin": true
+    },
+    {
+     "path": "search.speaker",
+     "label": "只找某位講話者（空白＝全部）",
+     "short": "講話者",
+     "type": "text",
+     "default": "",
+     "pin": true
+    },
+    {
+     "path": "search.pad_s",
+     "label": "找到的句子前後各多留幾秒",
+     "short": "前後餘裕",
+     "type": "number",
+     "default": 1.0,
+     "min": 0,
+     "max": 5,
+     "step": 0.5,
+     "unit": "秒",
+     "adv": true
+    },
+    {
+     "path": "search.add_markers",
+     "label": "把搜尋結果標在時間軸上",
+     "short": "加標記",
+     "type": "json",
+     "default": true,
+     "adv": true
+    },
+    {
+     "path": "search.max_hits",
+     "label": "最多列出幾筆結果",
+     "short": "上限",
+     "type": "number",
+     "default": 200,
+     "min": 10,
+     "max": 2000,
+     "step": 10,
+     "unit": "筆",
+     "adv": true
+    }
+   ],
+   "example": "例：找所有提到「補給」的段落，只看男主持。",
+   "modes": [
+    "talk",
+    "reel"
+   ],
+   "optional": true,
+   "default_on": false
+  },
+  {
+   "id": "text.translate",
+   "stage": "text",
+   "name": "翻譯字幕（AI Translation）",
+   "status": "待做",
+   "summary": "把校正後的繁中字幕翻成英文或日文，產生第二條字幕軌；不做配音。\n參考：Filmora「AI Translation」、Firecut 50+ 語言字幕",
+   "inputs": "",
+   "outputs": "",
+   "impl": "尚未實作（2026-11-01 對照 Firecut／Filmora 補上）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "目標語言",
+     "type": "select",
+     "options": [
+      "英文",
+      "日文",
+      "簡中"
+     ],
+     "default": "英文",
+     "adv": true
+    }
+   ],
+   "example": "例：英文版字幕每行不超過 42 字元。",
+   "modes": [
+    "talk",
+    "reel"
+   ],
+   "optional": true
+  },
+  {
+   "id": "edit.face_blur",
+   "stage": "edit",
+   "name": "人臉馬賽克（AI Face Mosaic）",
+   "status": "待做",
+   "summary": "偵測並追蹤未授權的人臉，自動打碼；跟護欄「含人臉片段發布前先問」接在一起，預設只標記不處理。\n參考：Filmora「AI Face Mosaic」",
+   "inputs": "",
+   "outputs": "",
+   "impl": "尚未實作（2026-11-01 對照 Firecut／Filmora 補上）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "處理",
+     "type": "select",
+     "options": [
+      "只標記",
+      "模糊",
+      "馬賽克"
+     ],
+     "default": "只標記",
+     "adv": true
+    },
+    {
+     "path": null,
+     "label": "對象",
+     "type": "select",
+     "options": [
+      "所有非主角",
+      "指定人"
+     ],
+     "default": "所有非主角",
+     "adv": true
+    }
+   ],
+   "example": "例：路人臉全部模糊，主持人與來賓不動。",
+   "modes": [
+    "reel",
+    "talk"
+   ],
+   "optional": true
+  },
+  {
+   "id": "edit.stabilize",
+   "stage": "edit",
+   "name": "防手震（AI Stabilization）",
+   "status": "待做",
+   "summary": "騎車、手持的 Reels 素材先做穩定再重構圖；GoPro／手機已有機內防震的片段略過。\n參考：Filmora「AI Stabilization」",
+   "inputs": "",
+   "outputs": "",
+   "impl": "尚未實作（2026-11-01 對照 Firecut／Filmora 補上）",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": null,
+     "label": "強度",
+     "type": "select",
+     "options": [
+      "輕",
+      "中",
+      "強"
+     ],
+     "default": "中",
+     "adv": true
+    },
+    {
+     "path": null,
+     "label": "略過已有機內防震",
+     "type": "json",
+     "default": true,
+     "adv": true
+    }
+   ],
+   "example": "例：只穩定手持段，GoPro 不動。",
+   "modes": [
+    "reel"
+   ],
+   "optional": true
+  },
+  {
+   "id": "text.thumbnail",
+   "stage": "text",
+   "name": "縮圖挑選（AI Thumbnail）",
+   "status": "擱置",
+   "summary": "從整支影片挑候選縮圖：訪談取最長特寫的段中點（每位講話者都有），REEL 取分數最高的窗口中點。評分＝清晰度（邊緣強度）＋亮度合理；本機視覺模型開著時再加：有正臉、看鏡頭、笑 加分，閉眼、張嘴講話中 扣分。前 count 張複製成 pick_N.png。",
+   "inputs": "訪談：cutlist 的特寫段＋機位檔；REEL：pipeline_out/table.csv",
+   "outputs": "thumbs/pick_1.png…、thumbs/cand_XX.png、thumbs/candidates.md",
+   "impl": "core/thumb_pick.py",
+   "nle": [
+    "premiere",
+    "fcp",
+    "resolve"
+   ],
+   "params": [
+    {
+     "path": "thumb.count",
+     "label": "要挑幾張縮圖",
+     "short": "張數",
+     "type": "number",
+     "default": 3,
+     "min": 1,
+     "max": 10,
+     "step": 1,
+     "unit": "張",
+     "pin": true
+    },
+    {
+     "path": "thumb.sample_n",
+     "label": "先抓幾張候選再挑",
+     "short": "候選數",
+     "type": "number",
+     "default": 12,
+     "min": 3,
+     "max": 40,
+     "step": 1,
+     "unit": "張",
+     "pin": true
+    },
+    {
+     "path": "thumb.use_vlm",
+     "label": "有開本機看圖模型就用它判斷人臉",
+     "short": "用看圖模型",
+     "type": "json",
+     "default": true
+    },
+    {
+     "path": "thumb.per_speaker",
+     "label": "每位講話者都要有縮圖",
+     "short": "每人都有",
+     "type": "json",
+     "default": true,
+     "adv": true
+    },
+    {
+     "path": "thumb.long_side",
+     "label": "縮圖長邊幾像素",
+     "short": "長邊",
+     "type": "number",
+     "default": 1280,
+     "min": 640,
+     "max": 3840,
+     "step": 64,
+     "unit": "px",
+     "adv": true
+    },
+    {
+     "path": "thumb.min_sharp",
+     "label": "清晰度低於多少就當作模糊、不選",
+     "short": "模糊門檻",
+     "type": "number",
+     "default": 6.0,
+     "min": 1,
+     "max": 20,
+     "step": 0.5,
+     "unit": "",
+     "adv": true
+    }
+   ],
+   "example": "例：要 5 張，兩位主持各至少 2 張。",
+   "modes": [
+    "talk",
+    "reel"
+   ],
+   "optional": true,
+   "default_on": true
+  },
+  {
+   "id": "media.audio",
+   "name": "聲音檔與講話者（Audio & Speakers）",
+   "status": "可用",
+   "optional": false,
+   "params": [
+    {
+     "path": "podcast.main_audio.file",
+     "label": "主混音檔（錄音機錄下的整體混音）",
+     "short": "主混音",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "做逐字稿和整支影片的聲音都用這個檔。開新專案時會自動找檔名含 mix、stereo、master 或「混音」的音檔；沒找到就在這裡自己指定。"
+    },
+    {
+     "path": "podcast.speakers.0.name",
+     "label": "講話者 1 名稱",
+     "short": "講話者1",
+     "type": "text",
+     "default": "",
+     "hint": "會顯示在時間軸和逐字稿上。開新專案時會先用收音檔的檔名填入，可以自己改。",
+     "col": 3
+    },
+    {
+     "path": "podcast.speakers.0.audio.file",
+     "label": "講話者 1 的麥克風錄音檔",
+     "short": "講話者1 收音",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "這位講話者自己那支麥克風的錄音（wav、mp3、flac）。用來判斷現在誰在說話、該切哪個機位。"
+    },
+    {
+     "path": "podcast.speakers.0.camera",
+     "label": "講話者 1 的特寫攝影機檔",
+     "short": "講話者1特寫",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "專門拍這位講話者的攝影機檔，可填素材資料夾裡的檔名或完整路徑。沒有特寫就留空，他說話時會用全景。",
+     "adv": true
+    },
+    {
+     "path": "podcast.speakers.1.name",
+     "label": "講話者 2 名稱",
+     "short": "講話者2",
+     "type": "text",
+     "default": "",
+     "hint": "會顯示在時間軸和逐字稿上。開新專案時會先用收音檔的檔名填入，可以自己改。",
+     "col": 3
+    },
+    {
+     "path": "podcast.speakers.1.audio.file",
+     "label": "講話者 2 的麥克風錄音檔",
+     "short": "講話者2收音",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "這位講話者自己那支麥克風的錄音（wav、mp3、flac）。用來判斷現在誰在說話、該切哪個機位。"
+    },
+    {
+     "path": "podcast.speakers.1.camera",
+     "label": "講話者 2 的特寫攝影機檔",
+     "short": "講話者2 機位",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "專門拍這位講話者的攝影機檔案（可填素材資料夾裡的檔名或完整路徑）。沒有特寫就留空，他說話時會用全景。",
+     "adv": true
+    },
+    {
+     "path": "podcast.speakers.2.name",
+     "label": "講話者 3 的名字",
+     "short": "講話者3",
+     "type": "text",
+     "default": "",
+     "hint": "會顯示在時間軸和逐字稿上。開新專案時會先用他的錄音檔檔名當名字，可以改。",
+     "col": 3
+    },
+    {
+     "path": "podcast.speakers.2.audio.file",
+     "label": "講話者 3 的麥克風錄音檔",
+     "short": "講話者3 收音",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "這位講話者自己那支麥克風的錄音（wav、mp3、flac）。用來判斷現在誰在說話、該切哪個機位。"
+    },
+    {
+     "path": "podcast.speakers.2.camera",
+     "label": "講話者 3 的特寫攝影機檔",
+     "short": "講話者3特寫",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "專門拍這位講話者的攝影機檔，可填素材資料夾裡的檔名或完整路徑。沒有特寫就留空，他說話時會用全景。",
+     "adv": true
+    },
+    {
+     "path": "podcast.speakers.3.name",
+     "label": "講話者 4 名稱",
+     "short": "講話者4",
+     "type": "text",
+     "default": "",
+     "hint": "會顯示在時間軸和逐字稿上。開新專案時會先用收音檔的檔名填入，可以自己改。",
+     "col": 3
+    },
+    {
+     "path": "podcast.speakers.3.audio.file",
+     "label": "講話者 4 的麥克風錄音檔",
+     "short": "講話者4收音",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "這位講話者自己那支麥克風的錄音（wav、mp3、flac）。用來判斷現在誰在說話、該切哪個機位。"
+    },
+    {
+     "path": "podcast.speakers.3.camera",
+     "label": "講話者 4 的特寫攝影機檔",
+     "short": "講話者4 機位",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "專門拍這位講話者的攝影機檔案（可填素材資料夾裡的檔名或完整路徑）。沒有特寫就留空，他說話時會用全景。",
+     "adv": true
+    },
+    {
+     "path": "podcast.wide.camera",
+     "label": "全景攝影機檔",
+     "short": "全景機位",
+     "type": "text",
+     "pick": "file",
+     "default": "",
+     "hint": "拍整個現場的攝影機檔。開新專案時會自動找檔名含 wide、全景、廣角的影片（整個英文字才算）；檔名看不出來就取最長的一支，確認素材對應視窗會標黃請你確認。",
+     "adv": true
+    }
+   ],
+   "help": "開新專案時會自動掃素材資料夾（最多三層）：wav／mp3／flac／m4a 都算音檔；檔名含 mix／stereo／master／混音 的當主混音，其餘每支當一位講話者的收音。沒抓到或抓錯，在這裡用「選擇…」指定。"
+  }
+ ],
+ "nav": {
+  "_說明": "依剪輯目標分兩套工作項目：talk＝訪談、reel＝影片剪輯。頂列切換，左欄自動換。",
+  "talk": [
+   {
+    "id": "project",
+    "name": "專案內容",
+    "modules": [
+     "project.spec",
+     "deliver.export"
+    ],
+    "common": [
+     "output.width",
+     "output.fps_num",
+     "export.codec",
+     "export.bitrate",
+     "export.audio",
+     "output.target_seconds"
+    ],
+    "help": "這個專案要剪成什麼、要匯出給誰：畫面規格（解析度、幀率）、預覽影片（壓縮格式、壓縮率、聲音）、AI 剪輯目標長度；匯出到剪輯軟體（Premiere／DaVinci Resolve 用 FCP7 XML、Final Cut 用 FCPXML）、輸出 MP4 在頂列「輸出」按鈕（⌘E／Ctrl+E）。 本機版改了就寫進專案；網頁版要對 Claude 說「套用邏輯」。",
+    "exclude": [],
+    "groups": [
+     {
+      "title": "畫面規格",
+      "common": [
+       "output.width",
+       "output.fps_num"
+      ]
+     },
+     {
+      "title": "預覽影片",
+      "common": [
+       "export.codec",
+       "export.bitrate",
+       "export.audio"
+      ]
+     },
+     {
+      "title": "AI 剪輯",
+      "common": [
+       "output.target_seconds"
+      ]
+     }
+    ],
+    "steps": [
+     "proxies"
+    ],
+    "steps_title": "預覽代理"
+   },
+   {
+    "id": "media",
+    "name": "素材設定",
+    "modules": [
+     "media.audio",
+     "deliver.project_file",
+     "import.proxy",
+     "qc.inventory"
+    ],
+    "common": [
+     "media.dir",
+     "deliver.project.project_dir",
+     "podcast.main_audio.file",
+     "podcast.speakers.0.audio.file",
+     "podcast.speakers.1.audio.file",
+     "podcast.speakers.2.audio.file",
+     "podcast.speakers.3.audio.file",
+     "podcast.speakers.0.name",
+     "podcast.speakers.1.name",
+     "podcast.speakers.2.name",
+     "podcast.speakers.3.name"
+    ],
+    "exclude": [
+     "deliver.project.output_type",
+     "deliver.project.out_mode",
+     "deliver.project.out_dir",
+     "deliver.project.work_on_copy",
+     "deliver.project.save_after_edit"
+    ],
+    "check": true,
+    "help": "素材在哪、聲音檔是哪幾支、講話者叫什麼。開新專案會自動掃描；沒抓到的在這裡指定（音檔沒抓到＝不會有逐字稿與切機位）。",
+    "steps": [
+     "rescan",
+     "setup"
+    ],
+    "groups": [
+     {
+      "title": "素材位置",
+      "common": [
+       "media.dir",
+       "deliver.project.project_dir"
+      ]
+     },
+     {
+      "title": "聲音檔",
+      "common": [
+       "podcast.main_audio.file",
+       "podcast.speakers.0.audio.file",
+       "podcast.speakers.1.audio.file",
+       "podcast.speakers.2.audio.file",
+       "podcast.speakers.3.audio.file"
+      ]
+     },
+     {
+      "title": "講話者名稱",
+      "common": [
+       "podcast.speakers.0.name",
+       "podcast.speakers.1.name",
+       "podcast.speakers.2.name",
+       "podcast.speakers.3.name"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "logic",
+    "name": "剪輯邏輯",
+    "steps": "*",
+    "planned": true,
+    "help": "訪談的流水線：影音對齊 → 逐字稿（MIX 一次）→ 贅字移除 → 修剪停頓 → 機位切換 → 套用剪輯。每步直接調常用參數，▾ 展開進階；▶ 一路跑到套用剪輯；匯出到剪輯軟體／MP4 在頂列「輸出」。"
+   },
+   {
+    "id": "memory",
+    "name": "專案記憶",
+    "memory": true,
+    "help": "這些檔在專案資料夾 knowledge/ 裡，Claude Code／Gemini／Codex 開工都會先讀。網頁只顯示建頁時的內容；要改就在這裡記一筆，或直接對 Claude 說。"
+   }
+  ],
+  "reel": [
+   {
+    "id": "project",
+    "name": "專案內容",
+    "modules": [
+     "project.spec",
+     "deliver.export"
+    ],
+    "common": [
+     "output.width",
+     "output.fps_num",
+     "export.codec",
+     "export.bitrate",
+     "export.audio",
+     "output.target_seconds"
+    ],
+    "help": "這個專案要剪成什麼、要匯出給誰：畫面規格（解析度、幀率）、預覽影片（壓縮格式、壓縮率、聲音）、AI 剪輯目標長度；匯出到剪輯軟體（Premiere／DaVinci Resolve 用 FCP7 XML、Final Cut 用 FCPXML）、輸出 MP4 在頂列「輸出」按鈕（⌘E／Ctrl+E）。短片另有縮圖步驟。 本機版改了就寫進專案；網頁版要對 Claude 說「套用邏輯」。",
+    "exclude": [],
+    "groups": [
+     {
+      "title": "畫面規格",
+      "common": [
+       "output.width",
+       "output.fps_num"
+      ]
+     },
+     {
+      "title": "預覽影片",
+      "common": [
+       "export.codec",
+       "export.bitrate",
+       "export.audio"
+      ]
+     },
+     {
+      "title": "AI 剪輯",
+      "common": [
+       "output.target_seconds"
+      ]
+     }
+    ],
+    "steps": [
+     "thumbnail"
+    ],
+    "steps_title": "縮圖"
+   },
+   {
+    "id": "media",
+    "name": "素材設定",
+    "modules": [
+     "media.audio",
+     "deliver.project_file",
+     "import.proxy",
+     "qc.inventory"
+    ],
+    "common": [
+     "media.dir",
+     "deliver.project.project_dir",
+     "podcast.main_audio.file",
+     "podcast.speakers.0.audio.file",
+     "podcast.speakers.1.audio.file",
+     "podcast.speakers.2.audio.file",
+     "podcast.speakers.3.audio.file",
+     "podcast.speakers.0.name",
+     "podcast.speakers.1.name",
+     "podcast.speakers.2.name",
+     "podcast.speakers.3.name"
+    ],
+    "exclude": [
+     "deliver.project.output_type",
+     "deliver.project.out_mode",
+     "deliver.project.out_dir",
+     "deliver.project.work_on_copy",
+     "deliver.project.save_after_edit"
+    ],
+    "check": true,
+    "help": "素材在哪、聲音檔是哪幾支、講話者叫什麼。開新專案會自動掃描；沒抓到的在這裡指定（音檔沒抓到＝不會有逐字稿與切機位）。",
+    "groups": [
+     {
+      "title": "素材位置",
+      "common": [
+       "media.dir",
+       "deliver.project.project_dir"
+      ]
+     },
+     {
+      "title": "聲音檔",
+      "common": [
+       "podcast.main_audio.file",
+       "podcast.speakers.0.audio.file",
+       "podcast.speakers.1.audio.file",
+       "podcast.speakers.2.audio.file",
+       "podcast.speakers.3.audio.file"
+      ]
+     },
+     {
+      "title": "講話者名稱",
+      "common": [
+       "podcast.speakers.0.name",
+       "podcast.speakers.1.name",
+       "podcast.speakers.2.name",
+       "podcast.speakers.3.name"
+      ]
+     }
+    ],
+    "steps": [
+     "rescan"
+    ]
+   },
+   {
+    "id": "pick",
+    "name": "挑選畫面",
+    "steps": [
+     "windows",
+     "select",
+     "speech",
+     "decide",
+     "search"
+    ],
+    "help": "Reels 的第一半：候選片段 → AI 媒體分析初篩 → 說話偵測 → 亮點評分決定採用哪些段。門檻與加分都在這裡調。"
+   },
+   {
+    "id": "pace",
+    "name": "節奏與構圖",
+    "steps": [
+     "pacing",
+     "framing"
+    ],
+    "planned": true,
+    "help": "Reels 的第二半：每段多長、總共幾段、直式 9:16 的重構圖。下方「規劃中」是對照 Firecut／Filmora 補上、還沒做的功能。"
+   },
+   {
+    "id": "captions",
+    "name": "字幕產生",
+    "steps": [
+     "captions"
+    ],
+    "help": "直式短片的字幕：每行字數、行數、位置、是否燒進影片。"
+   },
+   {
+    "id": "memory",
+    "name": "專案記憶",
+    "memory": true,
+    "help": "這些檔在專案資料夾 knowledge/ 裡，Claude Code／Gemini／Codex 開工都會先讀。網頁只顯示建頁時的內容；要改就在這裡記一筆，或直接對 Claude 說。"
+   }
+  ]
+ },
+ "screens": {
+  "project": {
+   "name": "專案",
+   "modules": [
+    "project.spec",
+    "deliver.project_file",
+    "import.proxy",
+    "qc.inventory",
+    "deliver.export"
+   ],
+   "common": [
+    "media.dir",
+    "deliver.project.project_dir",
+    "output.width",
+    "output.fps_num",
+    "output.target_seconds",
+    "deliver.project.output_type"
+   ]
+  },
+  "memory": {
+   "name": "記憶",
+   "files": [
+    "rules.md",
+    "gotchas.md",
+    "decisions.log",
+    "privacy.md"
+   ]
+  }
+ },
+ "simple": {
+  "_說明": "簡易模式（2026-11-07 simple-console 分支）：新手畫面只剩「剪除強度」拉桿（2026-11-21：只影響〔剪掉贅字與空白〕按鈕）與「換鏡頭頻率」三選一。strength 每級一張 {path: value}，3＝params 的 default；pace 用倍率乘 default，照 step 取整、夾在 min～max。stale＝改了之後從哪一步重跑（實際由 logic_apply 依模組算 stale_from）。",
+  "strength": {
+   "label": "剪除強度（只影響「剪掉贅字與空白」）",
+   "default": 3,
+   "stale": "cleanup",
+   "help": "剪除強度＝按「剪掉贅字與空白」時自動刪多狠（只影響那顆按鈕，全部執行不會剪）。1 只標記：沒有「完全不刪」的開關，所以很確定的重講仍會刪、其餘（信心中等、別人插話）只留標記；5 能刪就刪。停頓一律只標記。",
+   "levels": [
+    {
+     "name": "只標記",
+     "values": {
+      "talk.cleanup.auto_remove_confidence": "high",
+      "talk.cleanup.overlap_policy": "flag",
+      "talk.cleanup.repeat_cover_ratio": 0.8,
+      "talk.cleanup.repeat_min_chars": 4,
+      "talk.cleanup.min_remove_s": 0.5,
+      "talk.cleanup.remove_opening_check": true,
+      "talk.cleanup.remove_restarts": true,
+      "talk.cleanup.remove_reset_words": true,
+      "talk.joins.cut_in_pre_s": 0.25,
+      "talk.joins.cut_out_min_quiet_s": 0.15,
+      "talk.joins.tail_extend_max_ms": 200,
+      "talk.silence_cut_s": 3.0
+     }
+    },
+    {
+     "name": "保守",
+     "values": {
+      "talk.cleanup.auto_remove_confidence": "high",
+      "talk.cleanup.overlap_policy": "flag",
+      "talk.cleanup.repeat_cover_ratio": 0.75,
+      "talk.cleanup.repeat_min_chars": 4,
+      "talk.cleanup.min_remove_s": 0.5,
+      "talk.cleanup.remove_opening_check": true,
+      "talk.cleanup.remove_restarts": true,
+      "talk.cleanup.remove_reset_words": true,
+      "talk.joins.cut_in_pre_s": 0.25,
+      "talk.joins.cut_out_min_quiet_s": 0.15,
+      "talk.joins.tail_extend_max_ms": 200,
+      "talk.silence_cut_s": 3.0
+     }
+    },
+    {
+     "name": "標準",
+     "values": {
+      "talk.cleanup.auto_remove_confidence": "high",
+      "talk.cleanup.overlap_policy": "cut_short",
+      "talk.cleanup.repeat_cover_ratio": 0.6,
+      "talk.cleanup.repeat_min_chars": 3,
+      "talk.cleanup.min_remove_s": 0.3,
+      "talk.cleanup.remove_opening_check": true,
+      "talk.cleanup.remove_restarts": true,
+      "talk.cleanup.remove_reset_words": true,
+      "talk.joins.cut_in_pre_s": 0.15,
+      "talk.joins.cut_out_min_quiet_s": 0.1,
+      "talk.joins.tail_extend_max_ms": 150,
+      "talk.silence_cut_s": 3.0
+     }
+    },
+    {
+     "name": "緊",
+     "values": {
+      "talk.cleanup.auto_remove_confidence": "medium+high",
+      "talk.cleanup.overlap_policy": "cut_short",
+      "talk.cleanup.repeat_cover_ratio": 0.5,
+      "talk.cleanup.repeat_min_chars": 3,
+      "talk.cleanup.min_remove_s": 0.2,
+      "talk.cleanup.remove_opening_check": true,
+      "talk.cleanup.remove_restarts": true,
+      "talk.cleanup.remove_reset_words": true,
+      "talk.joins.cut_in_pre_s": 0.1,
+      "talk.joins.cut_out_min_quiet_s": 0.08,
+      "talk.joins.tail_extend_max_ms": 100,
+      "talk.silence_cut_s": 2.5
+     }
+    },
+    {
+     "name": "最緊",
+     "values": {
+      "talk.cleanup.auto_remove_confidence": "medium+high",
+      "talk.cleanup.overlap_policy": "cut_all",
+      "talk.cleanup.repeat_cover_ratio": 0.45,
+      "talk.cleanup.repeat_min_chars": 3,
+      "talk.cleanup.min_remove_s": 0.15,
+      "talk.cleanup.remove_opening_check": true,
+      "talk.cleanup.remove_restarts": true,
+      "talk.cleanup.remove_reset_words": true,
+      "talk.joins.cut_in_pre_s": 0.08,
+      "talk.joins.cut_out_min_quiet_s": 0.06,
+      "talk.joins.tail_extend_max_ms": 60,
+      "talk.silence_cut_s": 2.0
+     }
+    }
+   ]
+  },
+  "pace": {
+   "label": "換鏡頭頻率",
+   "default": "mid",
+   "stale": "switch",
+   "options": [
+    {
+     "key": "slow",
+     "name": "慢",
+     "mult": 1.5
+    },
+    {
+     "key": "mid",
+     "name": "中",
+     "mult": 1
+    },
+    {
+     "key": "fast",
+     "name": "快",
+     "mult": 0.6
+    }
+   ],
+   "paths": [
+    "podcast.switch.min_shot_s",
+    "podcast.switch.close_ideal_max_s",
+    "podcast.switch.max_shot_s",
+    "podcast.switch.cutaway_s",
+    "podcast.switch.bridge_wide_s",
+    "podcast.switch.wide_max_s",
+    "podcast.switch.ignore_backchannel_s",
+    "podcast.switch.overlap_min_s",
+    "jl.merge_sliver_s",
+    "talk.apply.sliver_merge_s",
+    "talk.apply.jump_cut.hold_s"
+   ]
+  }
+ },
+ "flows": {
+  "talk": {
+   "name": "訪談",
+   "simple": true,
+   "_groups_說明": "2026-11-11 作者（#25）：編輯器「AI自動分析」分頁平常只顯示這幾顆群組鈕＋全部執行；逐步 ▶ 收在「進階」。群組只是步驟清單（照 steps 的順序跑，id 不變）；run_pipeline --group <id>。人物對應「套用」後自動跑 video。2026-11-21 作者：訪談流程頁＝AI分析（setup sync cam_check transcript captions）／自動切換機位／移除贅字／修剪停頓（各自做完自動 apply_cuts，剪除後 after 重產字幕）／全自動執行（含剪除，使用者主動按）；video＝「對齊＋切機位」快速路線（quick:true，畫在最上面、不編號；2026-12-22 -77；人物對應套用後也跑它）。訪談自動流程＝對軌道（sync→cam_check）→逐字稿→字幕→切機位（switch→apply_cuts）；剪除（cleanup、cuts＝trim 群組）標 auto:false＝全部執行／--from／--continue／新專案／重新掃描都不跑，只有按〔剪掉贅字與空白〕（--group trim）才跑。",
+   "groups": [
+    {
+     "id": "analyze",
+     "name": "AI分析",
+     "steps": [
+      "setup",
+      "sync",
+      "cam_check",
+      "transcript",
+      "captions"
+     ],
+     "help": "排列、對齊、判斷機位、逐字稿、字幕。不會刪任何內容（要幾分鐘）"
+    },
+    {
+     "id": "camswitch",
+     "name": "自動切換機位",
+     "steps": [
+      "switch",
+      "apply_cuts"
+     ],
+     "help": "誰講話就切到誰，做完自動套用。不會刪內容"
+    },
+    {
+     "id": "trim_words",
+     "name": "移除贅字",
+     "steps": [
+      "cleanup",
+      "cuts",
+      "apply_cuts"
+     ],
+     "after": [
+      "captions"
+     ],
+     "help": "剪掉重講和贅字（剪點會順便對到沒聲音處），做完自動套用並更新字幕。會刪內容，逐字稿按 R 可恢復"
+    },
+    {
+     "id": "trim_gaps",
+     "name": "修剪停頓",
+     "steps": [
+      "cuts",
+      "apply_cuts"
+     ],
+     "after": [
+      "captions"
+     ],
+     "help": "照目前的停頓設定重新把剪點對到沒聲音處，做完自動套用並更新字幕（要先移除贅字；可按 R 恢復）"
+    },
+    {
+     "id": "full",
+     "name": "全自動執行",
+     "skip_done": true,
+     "steps": [
+      "sync",
+      "cam_check",
+      "transcript",
+      "captions",
+      "switch",
+      "cleanup",
+      "cuts",
+      "apply_cuts"
+     ],
+     "help": "依序做：分析對齊 → 切換機位 → 移除贅字 → 修剪停頓（會刪內容，可在逐字稿按 R 恢復）"
+    },
+    {
+     "id": "video",
+     "name": "對齊＋切機位",
+     "quick": true,
+     "steps": [
+      "setup",
+      "sync",
+      "cam_check",
+      "switch",
+      "apply_cuts"
+     ],
+     "help": "不做逐字稿，幾分鐘就能開始剪；字幕與移除贅字之後再做。人物對應按「套用」後也是跑這一組"
+    },
+    {
+     "id": "sub",
+     "name": "產生字幕",
+     "hidden": true,
+     "skip_done": true,
+     "steps": [
+      "transcript",
+      "switch",
+      "apply_cuts"
+     ],
+     "after": [
+      "captions"
+     ],
+     "help": "subui1（字幕／翻譯版面 N2）：單支成片＝聽寫 → 一整段的剪輯清單 → 字幕。拖進成片建完專案自動跑；不對齊、不判斷機位、不剪內容。中斷後再跑同一組＝跳過已完成的步驟"
+    }
+   ],
+   "queue_alias": {
+    "analyze": [
+     "align",
+     "transcript"
+    ]
+   },
+   "_queue_說明": "2026-12-04 作者：〔全自動執行〕旁的〔排隊執行選取的項目〕與新專案確認視窗的「建好後自動做」。每一項＝一個群組（group）、幾個步驟（steps）或一個輸出項目（export）；run_pipeline --queue <項目,項目…> 把勾選的項目併成一份步驟清單，照流程順序跑一次（重複的步驟只跑一次）、輸出排最後。已完成且之後沒有步驟重跑的略過（規則同 full 群組的 skip_done）；輸出＝上次輸出比剪輯清單新才略過。失敗／要使用者決定就停，run_state.queue 記停在哪一步與還沒做的步驟。",
+   "queue": [
+    {
+     "id": "align",
+     "row": "analyze",
+     "steps": [
+      "setup",
+      "sync",
+      "cam_check"
+     ]
+    },
+    {
+     "id": "transcript",
+     "row": "analyze",
+     "steps": [
+      "transcript",
+      "captions"
+     ]
+    },
+    {
+     "id": "camswitch",
+     "group": "camswitch"
+    },
+    {
+     "id": "trim_words",
+     "group": "trim_words"
+    },
+    {
+     "id": "trim_gaps",
+     "group": "trim_gaps"
+    },
+    {
+     "id": "apply",
+     "steps": [
+      "apply_cuts"
+     ]
+    },
+    {
+     "id": "captions",
+     "steps": [
+      "captions"
+     ]
+    },
+    {
+     "id": "project",
+     "export": "project"
+    },
+    {
+     "id": "mp4",
+     "export": "mp4"
+    }
+   ],
+   "steps": [
+    {
+     "id": "rescan",
+     "name": "重新掃描素材",
+     "kind": "button",
+     "modules": [
+      "media.audio"
+     ],
+     "common": [],
+     "button": "重新掃描素材",
+     "run": [
+      "{py}",
+      "-X",
+      "utf8",
+      "core/new_project.py",
+      "--project",
+      "{project}",
+      "--rescan"
+     ],
+     "after": "掃描結果已存進專案，畫面會自動更新。",
+     "help": "重新檢查素材資料夾，自動找出三種檔案：機位（各台攝影機的原始影片，會略過已輸出的成品和太短的檔案）、講話者（每個人的麥克風分軌，沒錄到聲音的軌會自動略過）、主混音（檔名含 mix、stereo 或 master 的總音軌）。只會更新這三項，其他設定不會被改動。"
+    },
+    {
+     "id": "setup",
+     "name": "多機排列",
+     "modules": [
+      "import.multicam_stack"
+     ],
+     "kind": "setting",
+     "common": [
+      "deliver.project.intro_enabled",
+      "deliver.project.intro_file",
+      "deliver.project.intro_with_audio",
+      "deliver.project.track_order",
+      "deliver.project.camera_audio"
+     ],
+     "help": "依序設定片頭、軌道的上下順序，以及各台攝影機的收音。每台機位各放一軌，各自套用自己的時間差。這一步只是設定，真正的檔案要到「輸出剪輯專案」時才會產生。",
+     "one_col": true,
+     "applies_at": "project"
+    },
+    {
+     "id": "sync",
+     "name": "影音對齊",
+     "modules": [
+      "qc.av_sync"
+     ],
+     "common": [
+      "podcast.sync.engine"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/av_sync.py",
+      "--project",
+      "{project}",
+      "--write"
+     ],
+     "outputs": [
+      "talk/av_sync.json"
+     ],
+     "help": "比對每台攝影機自己錄到的聲音和錄音機的總音軌，自動算出時間差並對齊，結果存進專案。整個過程自動完成，不需要手動操作。"
+    },
+    {
+     "id": "cam_check",
+     "name": "機位判斷",
+     "modules": [
+      "qc.av_sync"
+     ],
+     "common": [],
+     "run": [
+      "{py}",
+      "-I",
+      "core/cam_assign.py",
+      "--project",
+      "{project}",
+      "--write"
+     ],
+     "outputs": [
+      "talk/cam_assign.json"
+     ],
+     "help": "自動判斷每台特寫攝影機拍的是誰。原理是：特寫機離被拍的人最近，機身錄到的聲音起伏會跟那個人的麥克風最像。講話的人比特寫機多時，可能兩人共用一台（例如講話者2和講話者3都在 A 機），也可以在剪輯頁的「人物對應」手動勾選。只有最佳配法明顯勝過第二名時才會自動修改（只改特寫機的對應，全景不動，原設定會先備份）；差距太小時只提醒、不修改。"
+    },
+    {
+     "id": "transcript",
+     "name": "逐字稿",
+     "modules": [
+      "analyze.talk_transcript"
+     ],
+     "common": [
+      "talk.transcript.model",
+      "talk.transcript.initial_prompt",
+      "talk.transcript.zh_variant"
+     ],
+     "run": [
+      "{whisper}",
+      "core/talk_transcribe_mix.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "talk/transcript_mix.json",
+      "talk/transcript_*.json",
+      "talk/opening_mix.json"
+     ],
+     "help": "用語音辨識把錄音機的總音軌轉成文字（只跑一次，預設用 Qwen3-ASR，錯字比 Whisper 少），再依各人麥克風的音量，判斷每個字是誰講的（各人的分軌只拿來比音量，不另外轉文字）。這是最花時間的一步，16 分鐘的節目約 2～3 分鐘；第一次用 Qwen 要先下載模型（約 6 GB）。想換回 Whisper：▾ 進階「辨識引擎」。"
+    },
+    {
+     "id": "captions",
+     "name": "字幕",
+     "modules": [
+      "text.captions"
+     ],
+     "common": [],
+     "run": [
+      "{py}",
+      "-I",
+      "core/caption_build.py",
+      "--project",
+      "{project}",
+      "--srt",
+      "--timeline"
+     ],
+     "outputs": [
+      "captions/captions.srt"
+     ],
+     "help": "逐字稿完成後自動產生字幕（captions/captions.srt），疊在監視器上。之後改字、剪掉東西，字幕會跟著重產。樣式與位置在逐字稿頁的字幕鈕。"
+    },
+    {
+     "id": "switch",
+     "name": "機位切換",
+     "modules": [
+      "edit.speaker_switch",
+      "analyze.vad_tracks",
+      "edit.jl_cut"
+     ],
+     "common": [
+      "podcast.switch.min_shot_s",
+      "podcast.switch.max_shot_s",
+      "podcast.switch.ignore_backchannel_s"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/speaker_switch.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "speaker_switch/cutlist.json"
+     ],
+     "help": "自動決定每個時間點要用哪個鏡頭：只有一個人講話就切到他的特寫；只是附和（嗯、對）不切；兩人搶話或都沒說話時切全景；兩個特寫之間不直接互切。判斷誰在講話，以及聲音和畫面錯開切換的細部設定，在「⋯」裡。"
+    },
+    {
+     "id": "cleanup",
+     "name": "贅字移除",
+     "auto": false,
+     "modules": [
+      "edit.dialogue_cleanup"
+     ],
+     "common": [
+      "talk.cleanup.auto_remove_confidence",
+      "talk.cleanup.remove_opening_check",
+      "talk.cleanup.remove_restarts"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/talk_cleanup.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "talk/cleanup_plan.json"
+     ],
+     "checkpoint": {
+      "title": "要刪掉的贅字，請確認",
+      "files": [
+       "talk/cleanup_plan.md",
+       "talk/review_table.html"
+      ],
+      "text": "逐字稿劃線的刪除、標黃的只做記號。想留下的按恢復（或按 R），也可以請 AI 幫你調；看完按〔繼續〕。"
+     }
+    },
+    {
+     "id": "cuts",
+     "name": "修剪停頓",
+     "auto": false,
+     "modules": [
+      "edit.join_smooth"
+     ],
+     "common": [
+      "talk.joins.cut_quiet_db",
+      "talk.joins.cut_out_min_quiet_s",
+      "talk.joins.cut_in_pre_s"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/cut_refine.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "talk/cut_plan.json"
+     ],
+     "help": "把前一步決定要刪的段落，切點調整到沒聲音的地方，避免切到字頭字尾、聽起來突兀。只看聲音大小，不依賴逐字稿上的文字時間。接點的檢查和試聽檔，可以在「⋯」選單裡另外執行。"
+    },
+    {
+     "id": "apply_cuts",
+     "name": "套用剪輯",
+     "modules": [
+      "edit.apply_cuts"
+     ],
+     "kind": "run",
+     "help": "把剪掉的內容和切換的機位合成最後的剪輯結果（輸出用它）。每顆按鈕做完會自動套用，不用另外按；這裡只在你手動調整後想重算時才用。",
+     "common": [
+      "talk.apply.jump_cut.enabled",
+      "talk.apply.jump_cut.hold_s",
+      "talk.apply.sliver_merge_s"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/apply_cuts.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "speaker_switch/cutlist_final.json"
+     ]
+    },
+    {
+     "id": "proxies",
+     "name": "預覽代理",
+     "hidden": true,
+     "kind": "button",
+     "modules": [
+      "deliver.export"
+     ],
+     "common": [],
+     "run": [
+      "{py}",
+      "-I",
+      "core/make_proxies.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "proxy/proxies.json",
+      "proxy/grid.mp4"
+     ],
+     "button": "做代理檔",
+     "after": "預覽檔已做好。在剪輯頁按「重載」，就會改用預覽檔播放。",
+     "help": "把每台機位的影片轉成較小的預覽檔（960×540，約 Premiere 的 1/4 畫質），另外做一個四格同時顯示的檔案，讓剪輯頁播放更順，也能用四格畫面看所有機位。素材一進專案就自動在背景低優先度製作（角落會顯示進度，換專案會暫停、下次開啟續做），做好自動改用：Windows 一律做；Mac 只有訪談做（單機可硬體解碼原檔，要的話按這顆鈕）。影片剪輯：Mac 預設直接播原檔，只有硬解不了的那支自動做（系統設定可改成「也做代理」）。「全部執行」不會包含它。"
+    }
+   ],
+   "exports": [
+    {
+     "id": "project",
+     "name": "匯出到剪輯軟體",
+     "modules": [
+      "deliver.project_file"
+     ],
+     "common": [
+      "deliver.project.targets",
+      "deliver.project.out_mode"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/export_handoff.py",
+      "--project",
+      "{project}",
+      "--cutlist",
+      "{project}/speaker_switch/cutlist_final.json"
+     ],
+     "outputs": [
+      "exports/premiere_stack.xml",
+      "exports/<序列名>.fcpxml",
+      "exports/<序列名>_multicam.fcpxml"
+     ],
+     "after": "Premiere：選單 File > Import，匯入 exports 資料夾裡的 premiere_stack.xml。DaVinci Resolve：File > Import > Timeline，匯入同一個 premiere_stack.xml。Final Cut Pro：File > Import > XML，匯入 exports 資料夾裡的 .fcpxml 檔（檔名結尾有 _multicam 的是多機位版，可在角度檢視器換機位）。",
+     "help": "把剪好的結果轉成剪輯軟體能開的檔案，依你勾選的軟體產生：Premiere 和 DaVinci Resolve 共用同一份，Final Cut Pro 另外一份。檔案裡每台機位各一軌，只有被選用的片段是開啟的；想換機位，就把另一軌同一段開啟。Final Cut 還可以另外勾選「多機位版」，在 Final Cut 裡直接切換機位。Final Cut 版本還沒在 Final Cut 實際測試過；剪映版本規劃中。"
+    },
+    {
+     "id": "mp4",
+     "name": "輸出影片（MP4）",
+     "kind": "button",
+     "modules": [
+      "deliver.export"
+     ],
+     "common": [],
+     "run": [
+      "{py}",
+      "-I",
+      "core/export_mp4.py",
+      "--project",
+      "{project}",
+      "--cutlist",
+      "{project}/speaker_switch/cutlist_final.json"
+     ],
+     "outputs": [
+      "exports/<專案名>.mp4"
+     ],
+     "button": "輸出 MP4",
+     "after": "影片存在 exports 資料夾，檔名是專案名稱（選 ProRes 時副檔名是 .mov）。",
+     "help": "把剪好的結果直接輸出成一支影片。要按「輸出 MP4」才會做，「全部執行」不會自動輸出。會從原始 4K 素材逐段取出、用電腦的硬體加速壓縮後接起來，聲音用主混音，片頭放在最前面。畫質設定在「專案內容」的壓縮格式、壓縮率和聲音。96 分鐘的 4K 約需 30～40 分鐘；中途中斷後再按，會接著已完成的部分繼續做。"
+    }
+   ],
+   "_exports_說明": "匯出／驗證／MP4 已從流程拿出來，集中到頂列「輸出」視窗（desktop/export.html）；「全部執行」不跑。run_pipeline --only <id> 仍可跑（找 steps＋exports）。"
+  },
+  "reel": {
+   "name": "影片剪輯",
+   "groups": [
+    {
+     "id": "analyze",
+     "name": "AI分析",
+     "steps": [
+      "windows",
+      "select",
+      "speech"
+     ],
+     "help": "找候選片段、VLM 挑亮點、偵測說話（重活，要幾分鐘）"
+    },
+    {
+     "id": "arrange",
+     "name": "自動排片",
+     "steps": [
+      "decide",
+      "pacing",
+      "thumbnail"
+     ],
+     "help": "亮點評分＋節奏段數＋縮圖；按這列的執行鈕＝自動排片（從「候選片段」重跑到最後）"
+    }
+   ],
+   "steps": [
+    {
+     "id": "rescan",
+     "name": "重新掃描素材",
+     "kind": "button",
+     "modules": [
+      "media.audio"
+     ],
+     "common": [],
+     "button": "重新掃描素材",
+     "run": [
+      "{py}",
+      "-X",
+      "utf8",
+      "core/new_project.py",
+      "--project",
+      "{project}",
+      "--rescan"
+     ],
+     "after": "掃描結果已存進專案，畫面會自動更新。",
+     "help": "重新檢查素材資料夾，更新三樣東西：機位（攝影機原始檔，會排除 1080p、4k、final 這類已輸出的檔案和太短的檔）、講話者（有人說話的麥克風分軌，沒聲音的會自動排除）、主混音（檔名含 mix、stereo、master 的檔）。其他設定都不會動。"
+    },
+    {
+     "id": "windows",
+     "name": "候選片段",
+     "modules": [
+      "qc.windows",
+      "qc.signals"
+     ],
+     "common": [
+      "selection.window_s",
+      "selection.stride_s"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/gen_windows.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "windows.json"
+     ],
+     "help": "把素材每隔固定秒數切成一段，當作候選片段，之後會逐段評分。另有選用功能可依 GoPro／Garmin 記錄的運動資料挑片段（只限 Windows）。"
+    },
+    {
+     "id": "select",
+     "name": "亮點挑選",
+     "modules": [
+      "analyze.pass1",
+      "analyze.pass2"
+     ],
+     "common": [
+      "selection.pass1_keep.v2_min",
+      "selection.weights.face_clear",
+      "selection.weights.landmark"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/select_pipeline.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "pipeline_out/state.json",
+      "pipeline_out/keep_meta.json"
+     ],
+     "needs_vlm": true,
+     "fallback_args": [
+      "--simple"
+     ],
+     "help": "用電腦本機的 AI 看畫面，分兩輪挑亮點：先看縮圖淘汰不能用的畫面，再找人臉、自拍、笑容、地標。使用前要先啟動本機的 AI 看圖服務。"
+    },
+    {
+     "id": "speech",
+     "name": "說話偵測",
+     "modules": [
+      "analyze.speech"
+     ],
+     "common": [
+      "selection.weights.speech"
+     ],
+     "run": [
+      "{whisper}",
+      "core/speech_check.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "pipeline_out/speech.csv"
+     ]
+    },
+    {
+     "id": "decide",
+     "name": "亮點評分",
+     "modules": [
+      "analyze.decide"
+     ],
+     "common": [
+      "selection.decision.include_min"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/decide.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "pipeline_out/table.csv"
+     ]
+    },
+    {
+     "id": "search",
+     "name": "素材搜尋",
+     "modules": [
+      "analyze.search"
+     ],
+     "kind": "run",
+     "common": [
+      "search.query",
+      "search.scope"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/media_search.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "search/*.md"
+     ],
+     "help": "用關鍵字在畫面標籤（AI 給的挑選理由和標記）裡找片段。要使用的話，先填關鍵字，再打開「這次要用」。"
+    },
+    {
+     "id": "pacing",
+     "name": "節奏段數",
+     "modules": [
+      "edit.pacing"
+     ],
+     "common": [
+      "pacing.avg_clip_s_target",
+      "pacing.max_clip_s_soft"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/draft_cutlist.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "cutlist_draft.json"
+     ],
+     "checkpoint": {
+      "title": "自動排片完成，請確認",
+      "files": [
+       "cutlist_draft.json",
+       "pipeline_out/table.csv"
+      ],
+      "text": "在時間軸上看排好的版本；滿意就按〔繼續〕採用，不滿意可以直接改或請右邊的 AI 調整。"
+     }
+    },
+    {
+     "id": "framing",
+     "name": "重構圖",
+     "modules": [
+      "edit.framing"
+     ],
+     "kind": "setting",
+     "common": [
+      "media.scale_percent"
+     ]
+    },
+    {
+     "id": "captions",
+     "name": "自動字幕",
+     "modules": [
+      "text.captions"
+     ],
+     "common": [
+      "captions.max_chars",
+      "captions.burn_in"
+     ],
+     "kind": "manual",
+     "help": "替短片產生字幕。需要指定成品影片或主音訊，由 Claude 代為執行。"
+    },
+    {
+     "id": "thumbnail",
+     "name": "縮圖挑選",
+     "modules": [
+      "text.thumbnail"
+     ],
+     "kind": "run",
+     "common": [
+      "thumb.count",
+      "thumb.use_vlm"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/thumb_pick.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "thumbs/pick_1.png"
+     ],
+     "help": "從分數最高的候選片段取中間那一格畫面，當作候選縮圖。"
+    }
+   ],
+   "exports": [
+    {
+     "id": "project",
+     "name": "匯出到剪輯軟體",
+     "modules": [
+      "deliver.project_file"
+     ],
+     "common": [
+      "deliver.project.targets",
+      "deliver.project.out_mode"
+     ],
+     "run": [
+      "{py}",
+      "-I",
+      "core/reel_xml.py",
+      "--project",
+      "{project}"
+     ],
+     "outputs": [
+      "exports/<名>_reel_premiere.xml",
+      "exports/<名>_reel.fcpxml",
+      "exports/<名>_reel_captions/"
+     ],
+     "after": "Premiere：File > Import 匯入 exports 資料夾裡的 <名>_reel_premiere.xml；DaVinci Resolve：File > Import > Timeline 匯入同一份；Final Cut Pro：File > Import > XML 匯入 <名>_reel.fcpxml。調色、有人說話時自動壓低音樂、整體音量調到平台標準，這三項要在剪輯軟體裡重做。",
+     "help": "依影片剪輯的結果，產生直式 1080×1920 的剪輯專案檔，匯出到剪輯軟體繼續修。檔案會帶入每段的裁切構圖、推近／移動效果、速度、溶接與淡入淡出、字幕（放在最上面一軌）、片段原音與音量、音樂。Premiere 和 DaVinci Resolve 共用一份檔，Final Cut Pro 用另一份，依「匯出給」的勾選產生。構圖位置匯入剪輯軟體後還沒實際測過，匯入後請檢查一下。"
+    }
+   ],
+   "_exports_說明": "匯出／驗證／MP4 已從流程拿出來，集中到頂列「輸出」視窗（desktop/export.html）；「全部執行」不跑。run_pipeline --only <id> 仍可跑（找 steps＋exports）。"
+  }
+ },
+ "planned": [
+  "edit.transitions",
+  "text.script",
+  "audio.music",
+  "audio.voice",
+  "audio.clean",
+  "audio.mix",
+  "text.publish",
+  "edit.shorts_from_talk",
+  "edit.profanity",
+  "text.translate",
+  "edit.face_blur",
+  "edit.stabilize"
+ ],
+ "retired": {
+  "analyze.vad_tracks": {
+   "into": "edit.speaker_switch",
+   "why": "同一支腳本 speaker_switch.py 的前半段，拆成兩個模組只是多一層"
+  },
+  "import.media": {
+   "into": "deliver.project_file",
+   "why": "XML 匯入時素材與序列一起建立，不需獨立設定"
+  },
+  "import.sequence": {
+   "into": "deliver.project_file",
+   "why": "同上；取樣率跟著輸出規格"
+  },
+  "edit.assemble": {
+   "into": "deliver.project_file",
+   "why": "組裝即輸出專案"
+  },
+  "edit.jl_cut": {
+   "into": "edit.speaker_switch",
+   "why": "手動套用、參數影響同一份 cutlist，收進切機位的「⋯」"
+  },
+  "adapter.premiere": {
+   "into": "deliver.project.output_type",
+   "why": "目標軟體是一個下拉，不是四個模組"
+  },
+  "adapter.fcp": {
+   "into": "deliver.project.output_type",
+   "why": "同上（Mac 預留）"
+  },
+  "adapter.resolve": {
+   "into": "deliver.project.output_type",
+   "why": "同上（預留）"
+  },
+  "adapter.portable": {
+   "into": "deliver.project.output_type",
+   "why": "同上（EDL）"
+  },
+  "memory.log": {
+   "into": "screens.memory",
+   "why": "記憶是一個畫面，不是模組"
+  },
+  "memory.guard": {
+   "into": "screens.memory",
+   "why": "同上，內容搬到 knowledge/privacy.md 與 gotchas.md"
+  },
+  "project.tools": {
+   "into": "tools.json",
+   "why": "工具路徑是安裝設定，不在剪輯邏輯裡"
+  },
+  "qc.inventory": {
+   "into": "screens.project",
+   "why": "待做；將來是專案畫面的自動偵測，不是獨立步驟"
+  }
+ },
+ "_rename_說明": "2026-11-01 對照 Firecut（Cut silences／Remove fillers／Remove repetition／Auto podcast edit／Add zooms／Add chapters／Auto B-roll／Auto shorts）與 Filmora（Silence Detection／Multi-Camera／Smart Short Clips／Auto Reframe／Auto Caption／Smart Search／AI Face Mosaic）改名與補規劃中模組。模組 id 與腳本都沒動，只改顯示名稱。",
+ "shelved_steps": {
+  "_說明": "2026-11-01 作者拍板簡化版不用的步驟（腳本保留在 core/，流程不跑、介面不顯示；要用再放回 flows.talk.steps）",
+  "talk": [
+   {
+    "id": "zoom",
+    "name": "自動變焦",
+    "modules": [
+     "edit.zoom"
+    ],
+    "kind": "run",
+    "common": [
+     "talk.zoom.trigger",
+     "talk.zoom.scale_pct",
+     "talk.zoom.long_s"
+    ],
+    "run": [
+     "{py}",
+     "-I",
+     "core/auto_zoom.py",
+     "--project",
+     "{project}"
+    ],
+    "outputs": [
+     "talk/zoom_plan.json"
+    ],
+    "help": "特寫停太久或講到關鍵字時切到放大版（變焦切）。預設關閉，要用就把「這次要用」打開。"
+   },
+   {
+    "id": "chapters",
+    "name": "章節標記",
+    "modules": [
+     "text.chapters"
+    ],
+    "kind": "run",
+    "common": [
+     "talk.chapters.min_s",
+     "talk.chapters.title_source"
+    ],
+    "run": [
+     "{whisper}",
+     "core/chapters.py",
+     "--project",
+     "{project}"
+    ],
+    "outputs": [
+     "talk/chapters.txt"
+    ],
+    "help": "依話題切換產生章節與時間軸標記；chapters.txt 可貼 YouTube。"
+   },
+   {
+    "id": "broll",
+    "name": "B-roll 插入",
+    "modules": [
+     "edit.broll"
+    ],
+    "kind": "run",
+    "common": [
+     "talk.broll.dir",
+     "talk.broll.per_s",
+     "talk.broll.min_gap_s"
+    ],
+    "run": [
+     "{py}",
+     "-I",
+     "core/broll_plan.py",
+     "--project",
+     "{project}"
+    ],
+    "outputs": [
+     "talk/broll_plan.json"
+    ],
+    "help": "用你自己的素材庫依關鍵字蓋 B-roll。先選資料夾並打開「這次要用」。"
+   },
+   {
+    "id": "search",
+    "name": "素材搜尋",
+    "modules": [
+     "analyze.search"
+    ],
+    "kind": "run",
+    "common": [
+     "search.query",
+     "search.speaker"
+    ],
+    "run": [
+     "{py}",
+     "-I",
+     "core/media_search.py",
+     "--project",
+     "{project}"
+    ],
+    "outputs": [
+     "search/*.md"
+    ],
+    "help": "關鍵字找段落，結果寫成標記。要用先填關鍵字並打開「這次要用」。"
+   },
+   {
+    "id": "captions",
+    "name": "自動字幕",
+    "modules": [
+     "text.captions"
+    ],
+    "common": [
+     "captions.max_chars",
+     "captions.burn_in"
+    ],
+    "run": [
+     "{whisper}",
+     "core/caption_build.py",
+     "--project",
+     "{project}",
+     "--cuts",
+     "{project}/talk/cut_plan.json"
+    ],
+    "outputs": [
+     "captions/*_draft.txt"
+    ],
+    "checkpoint": {
+     "title": "校正字幕草稿",
+     "files": [
+      "captions/*_draft.txt"
+     ],
+     "text": "草稿產好。Claude 逐條校正同音字／專有名詞後只看「？」；確認後帶 --fix 輸出 SRT。"
+    }
+   },
+   {
+    "id": "thumbnail",
+    "name": "縮圖挑選",
+    "modules": [
+     "text.thumbnail"
+    ],
+    "kind": "run",
+    "common": [
+     "thumb.count",
+     "thumb.use_vlm"
+    ],
+    "run": [
+     "{py}",
+     "-I",
+     "core/thumb_pick.py",
+     "--project",
+     "{project}"
+    ],
+    "outputs": [
+     "thumbs/pick_1.png"
+    ],
+    "help": "抓特寫段的畫面評分，挑幾張候選縮圖。"
+   }
+  ]
+ },
+ "shelved": {
+  "edit.zoom": "2026-11-01 作者：簡化版不用（腳本保留）",
+  "text.chapters": "2026-11-01 作者：簡化版不用（腳本保留）",
+  "edit.broll": "2026-11-01 作者：簡化版不用（腳本保留）",
+  "analyze.search": "2026-11-01 作者：簡化版不用（腳本保留）",
+  "text.captions": "2026-11-01 作者：簡化版不用（腳本保留）",
+  "text.thumbnail": "2026-11-01 作者：簡化版不用（腳本保留）"
+ }
+}

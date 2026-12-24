@@ -1,0 +1,4 @@
+LINE Seed TW — Copyright (c) 2025, LY Corporation, with Reserved Font Name "LINE Seed TW"
+來源：https://seed.line.me/index_tw.html（官方下載 LINE_Seed_TW.zip，內含 LINE Seed TW_ver02，字型版本 1.400）
+授權：SIL Open Font License 1.1（見 license.txt）。字檔原封不動（未改名、未子集化），因為授權有 Reserved Font Name。
+僅放 ExtraBold 一個字重（LINESeedTW_OTF_Eb.otf）。

@@ -1,0 +1,24 @@
+# Windows 全包版（winfull，2026-11-28）：朋友的新 Windows 電腦不用裝 ffmpeg／Python／套件／模型就能用。沿用 electron-builder.yml（含 mpv、語音元件、llama-server Vulkan＋CPU、字體、模型、授權檔），只多帶 Resources/bundle（ffmpeg、ffprobe、Python 3.12＋套件、授權）。
+# 打包：先跑 desktop/scripts/build_bundle_win.ps1 組 runtime/（不進 git），再 npm run apply-brand 後：
+#   node node_modules/electron-builder/cli.js --win --config electron-builder.allinone.win.yml
+# 或一鍵：pwsh desktop/scripts/package_allinone_win.ps1
+extends: electron-builder.yml
+win:
+  target: [nsis]
+  artifactName: Atro-${version}-allinone-win-x64.${ext}
+  extraResources:
+    - { from: ../runtime/alg, to: alg, filter: ["atro-alg.exe", "LICENSE-atro-alg"] }     # winpack：Windows 版 atro-alg（打包前跑 desktop/scripts/stage_alg.ps1）→ Resources/alg/atro-alg.exe，main.js 設 EDITDESK_ALG_BIN
+    - { from: ../runtime/bundle/bin, to: bundle/bin, filter: ["ffmpeg.exe", "ffprobe.exe"] }
+    - { from: ../runtime/bin_win, to: workspace/runtime/bin, filter: ["deep-filter.exe"] }     # dfn2 AI 降噪：DeepFilterNet deep-filter（Rust 單一執行檔，內嵌模型，約 27 MB；MIT／Apache-2.0，授權在 licenses/deepfilternet）→ Resources/workspace/runtime/bin，core/common.py dn_bin() 找它。runtime/bin_win 不進 git，各台自己放（Mac 交叉編的 gnu 版，**Windows 未驗**）；沒放＝降噪選單照出、狀態字寫「這個安裝沒有降噪元件」，不報錯。Mac 由 mac 區塊的 runtime/bin 整夾帶
+    - { from: ../runtime/bundle/python, to: bundle/python, filter: ["**/*", "!**/__pycache__/**", "!**/*.pyc", "!Scripts/**", "!Lib/site-packages/bin/**", "!**/cudnn*.dll", "!**/cublas*.dll"] }      # winnv：pip 產生的 exe 內含打包機路徑，不出貨；cudnn／cublas 是 NVIDIA 專有元件，不附（閘門 k2_check_win.py [5] 也擋）
+    - { from: ../runtime/bundle/licenses, to: bundle/licenses }      # FFmpeg 授權＋建置說明（GPL v3）；其餘授權全文在 Resources/licenses（base）
+nsis:
+  guid: 02ec5c0d-b8fc-5092-8f8f-dd878b6245e3      # rename14：同 electron-builder.yml（舊 appId 的安裝識別，維持升級覆蓋）
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  shortcutName: Atro
+  license: build/licenses/WINDOWS_PROPRIETARY_TERMS.txt      # winlic：安裝程式第一頁顯示專有元件條款，按「我同意」才繼續（更新與 /S 靜默安裝不顯示）。檔名不要用 license_／eula_ 開頭放在 build/：會被自動抓，Mac 的 dmg 也會跳
+  installerLanguages: [zh_TW]
+  language: 1028
+  differentialPackage: false      # 不產 blockmap（全包版 ~1 GB，沒有差異更新用途）

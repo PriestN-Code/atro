@@ -1,0 +1,19 @@
+{
+  "controls": [
+    {
+      "type": "button",
+      "label": "套用動作",
+      "icon": "bolt",
+      "action": {
+        "cmd": "@self:apply"
+      }
+    },
+    {
+      "type": "button",
+      "label": "壞動作",
+      "action": {
+        "cmd": "@self:bad"
+      }
+    }
+  ]
+}

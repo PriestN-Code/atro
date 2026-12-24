@@ -1,0 +1,155 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title>安裝精靈</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+/* 安裝精靈（W9 2026-11-17）：檢查清單 → 缺什麼列什麼 → 一鍵安裝（進度＋記錄，失敗可重試）→ 裝完重測。顏色 token 在 theme.css */
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+.wrap { max-width: 880px; margin: 0 auto; padding: 22px 26px 32px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0 0 2px; }
+.sub { color: var(--text2); font-size: 13.5px; margin-bottom: 16px; }
+h2 { font-size: 14px; font-weight: 600; color: var(--text2); margin: 18px 0 6px; display: flex; gap: 8px; align-items: baseline; }
+h2 small { font-weight: 400; font-size: 13.5px; }
+.list { border-top: 1px solid var(--line); }   /* 細線分組，不套卡片 */
+.row { display: grid; grid-template-columns: 22px 150px 1fr auto; gap: 10px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); justify-self: center; }
+.row.ok .dot { background: var(--mute); } .row.opt:not(.ok) .dot { background: var(--text2); }   /* 正常不上綠；只有缺的必要項目是紅點 */ .row.later .dot { background: var(--text2); }   /* C4-5：第一次用到才下載＝中性（不是紅、不是黃） */
+.row.run .dot { background: var(--accent); animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .row.run .dot { animation: none; } }
+.nm { font-weight: 600; font-size: 14.5px; }
+.acts { display: flex; gap: 4px; align-items: center; justify-content: flex-end; } .q { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; vertical-align: middle; color: var(--mute); cursor: help; position: relative; } .q::after { content: ""; position: absolute; inset: -7px; } .q:hover { color: var(--ink); }
+.nt { font-size: 13.5px; } .hint { color: var(--text2); font-size: 13.5px; margin-top: 2px; } .d { color: var(--text2); font-size: 13.5px; font-family: Menlo, Consolas, monospace; word-break: break-all; }
+button { background: var(--accent-fill); color: var(--on-accent); border: 0; border-radius: 6px; padding: 6px 14px; min-height: 34px; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+button.ib { background: transparent; color: var(--text2); padding: 6px 8px; } button.ib:hover { color: var(--text); }
+button.sec { background: transparent; color: var(--accent); border: 1px solid transparent; } button.sec:hover, button.sec:focus-visible { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+.foot { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+.foot .grow { flex: 1; color: var(--text2); font-size: 13px; }
+#prog { margin-top: 18px; border-top: 1px solid var(--line); padding: 12px 0 0; display: none; }
+#prog.on { display: block; }
+.ph { display: flex; gap: 10px; align-items: center; }
+.ph .t { flex: 1; font-weight: 600; font-size: 14px; }
+.bar { height: 6px; background: var(--panel2); border-radius: 3px; margin: 8px 0; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent-fill); transition: width .2s; }
+.bar.bad i { background: var(--bad); } .bar.ok i { background: var(--ok); }
+pre { margin: 0; max-height: 220px; overflow: auto; font: 13px/1.5 Menlo, Consolas, monospace; color: var(--text2); white-space: pre-wrap; word-break: break-all; }
+.man { margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--warn); border-radius: 6px; font-size: 13px; display: none; gap: 10px; align-items: center; }
+.man.on { display: flex; } .man span { flex: 1; }
+#noai { display: none; margin-top: 14px; padding: 0 0 0 12px; border-left: 2px solid var(--line2); font-size: 13.5px; color: var(--text2); }
+#noai.on { display: block; }
+#noai p { margin: 0 0 4px; }
+.osold { display: none; gap: 10px; align-items: center; margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--bad); background: var(--panel2); font-size: 14px; }   /* macfloor：這台 macOS 低於地板 */
+.osold.on { display: flex; } .osold > svg { flex: none; color: var(--bad); } .osold span { flex: 1; }
+.msg { font-size: 13.5px; margin-top: 6px; } .msg.bad { color: var(--bad); } .msg.ok { color: var(--text2); }
+.sw { display: flex; width: max-content; max-width: 100%; align-items: center; gap: 8px; margin-top: 4px; font-size: 13.5px; cursor: pointer; } .sw input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); } .sw .q { margin-left: 0; } .swmsg { color: var(--bad); font-size: 13.5px; }
+</style></head>
+<body><div class="wrap">
+<h1>安裝精靈</h1>
+<div class="osold" id="osold" role="alert"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 14.6 13.6H1.4z"/><path d="M8 6.3v3.4M8 11.6v.1"/></svg><span id="osoldt"></span><button class="sec" id="osupd" data-btn="軟體更新"></button></div>
+<h2>必要 <small>剪輯要用</small></h2><div class="list" id="req"><div class="row"><span></span><span class="d">檢查中…</span></div></div>
+<h2>選配 <small>沒有也能剪</small></h2><div class="list" id="opt"></div>
+<div class="foot"><button class="ib" id="blk" aria-label="第一次打開被擋？" title="第一次打開被擋？"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5 13.5 3.5v4c0 3.2-2.3 5.6-5.5 7-3.2-1.4-5.5-3.8-5.5-7v-4z"/><path d="M8 7.2v3M8 5.2v.1"/></svg></button><button class="ib" id="noaiBtn" aria-label="不接 AI 也能做什麼？" title="不接 AI 也能做什麼？" aria-expanded="false" aria-controls="noai"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.4 6.2a1.7 1.7 0 1 1 2.2 1.6c-.4.2-.6.5-.6.9v.4"/><path d="M8 11.3v.1"/></svg></button><span class="grow" id="sum"></span><button class="sec" id="again" data-btn="重新檢查">重新檢查</button><button id="all" data-btn="全部安裝">全部安裝</button></div>
+<div id="noai" role="region"></div>
+<div class="foot" id="goRow" hidden><span class="d" id="goT" style="flex:1"></span><button class="sec" id="goEdit"></button></div>
+<div id="prog">
+  <div class="ph"><span class="t" id="pt">準備中…</span><button class="sec" id="stop" data-btn="停止">停止</button><button id="retry" data-btn="重試" hidden>重試</button><button class="sec" id="fix" hidden></button></div>
+  <div class="bar" id="bar"><i></i></div>
+  <div class="man" id="man"><span id="mant"></span><button class="sec" id="copy" data-btn="複製">複製</button></div>
+  <div class="msg" id="msg"></div>
+  <pre id="log"></pre>
+</div>
+</div>
+<template id="rowtpl"><div class="row"><span class="dot"></span><span class="nm"></span><div><div class="nt"></div><div class="d"></div></div><button class="sec" data-btn="安裝">安裝</button></div></template>
+<script>
+window.APP.call('theme_get').then(d => { document.documentElement.dataset.theme = typeof d === 'string' && /^(dark|black|bluegray)$/.test(d) ? d : d === true ? 'black' : 'dark'; }).catch(() => {});
+const $ = id => document.getElementById(id);
+/* 字串表（N2 親友版起新增的文字；rules 19） */
+const LC = (window.APP && window.APP.locale) || { t: k => k, has: () => false, supports: () => false, group: () => ({}) };   /* 語言檔（N3b）：文字在 locales/zh-TW.json，格式見 knowledge/設計_語言檔.md */
+const TX = { again: LC.t('envpage.again'), now: LC.t('setup.vlm.now'), imp: LC.t('model.ask.import'), bundled: LC.t('setup.bundled'), bundledTail: LC.t('setup.bundledTail'), sideStarted: LC.t('setup.sideStarted'), sideBusy: LC.t('setup.sideBusy') };
+let R = null, busy = false, manText = '';
+const QSVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.4 6.2a1.7 1.7 0 1 1 2.2 1.6c-.4.2-.6.5-.6.9v.4"/><path d="M8 11.3v.1"/></svg>';
+/* mcpauto：AI 列的開關「讓 Claude Code／Codex 也能操作 Atro」（預設開；說明收進「?」） */
+let MCP = null;
+function mcpSwitch(box) {
+  if (!MCP || !MCP.show) return;
+  const l = document.createElement('label'); l.className = 'sw'; const c = document.createElement('input'); c.type = 'checkbox'; c.id = 'mcpsw'; c.checked = !!MCP.on;
+  const q = document.createElement('span'); q.className = 'q'; q.title = LC.t('mcpreg.tip'); q.setAttribute('role', 'img'); q.setAttribute('aria-label', q.title); q.innerHTML = QSVG;
+  l.append(c, LC.t('mcpreg.switch'), q); box.append(l);
+  const w = document.createElement('div'); w.className = 'swmsg'; w.textContent = MCP.warn || ''; box.append(w);
+  c.onchange = async () => { c.disabled = true; try { MCP = await window.APP.call('mcp_reg_set', { on: c.checked }); } catch (e) { w.textContent = String(e); } render(); };
+}
+function rowEl(i) {
+  const e = $('rowtpl').content.firstElementChild.cloneNode(true);
+  e.dataset.key = i.key; e.classList.toggle('ok', i.state === 'ok'); e.classList.toggle('later', i.state === 'later'); e.classList.toggle('opt', i.need === 'optional');
+  e.querySelector('.nm').textContent = i.name;
+  e.querySelector('.nt').textContent = (i.state === 'later' ? '' : i.state === 'ok' ? (i.bundled ? TX.bundled : LC.t('setupp.s.rowEl.01')) : i.need === 'optional' ? LC.t('setupp.s.rowEl.02') : LC.t('setupp.s.rowEl.03')) + (i.note || '') + (i.state === 'ok' && i.bundled ? TX.bundledTail : '');   // N2：全包版內附
+  if (i.hint) { const hn = document.createElement('span'); hn.className = 'q'; hn.title = i.hint; hn.setAttribute('role', 'img'); hn.setAttribute('aria-label', i.hint); hn.innerHTML = QSVG; e.querySelector('.nt').append(hn); }   /* 說明收進「?」（滑過看） */
+  if (i.key === 'ai') mcpSwitch(e.querySelector('.nt').parentNode);
+  { const d = e.querySelector('.d'); d.remove(); if (i.detail) e.title = i.detail; }   /* polish88 A17：完整路徑收進滑過說明，不再每項下面一行 */
+  const b = e.querySelector('button'); if (i.state === 'ok' || i.why === 'os') b.remove(); else { b.disabled = busy; b.onclick = () => install([i.key]); if (i.why === 'slow') { b.textContent = TX.again; b.title = TX.again; b.onclick = () => check(); } if (i.state === 'later') { b.textContent = TX.now; b.title = TX.now; const ib = document.createElement('button'); ib.className = 'sec'; ib.textContent = TX.imp; ib.title = TX.imp; ib.dataset.btn = 'import'; ib.disabled = busy; ib.onclick = async () => { ib.disabled = true; try { await window.APP.call('model_import', {}); } catch (e) {} check(); }; const w = document.createElement('div'); w.className = 'acts'; b.replaceWith(w); w.append(b, ib); } }   /* C4-5：〔現在下載〕；不按＝用到再說（預設，什麼都不做） */   /* macfloor：系統太舊（why＝os）＝重裝也沒用，不給〔安裝〕 */
+  return e;
+}
+async function check() {
+  $('sum').textContent = LC.t('setupp.s.check.01'); $('again').disabled = true;
+  try { R = await window.APP.call('setup_check'); } catch (e) { $('sum').textContent = LC.t('setupp.c.check.01', { e: e + '' }); $('again').disabled = false; return; }
+  MCP = await window.APP.call('mcp_reg_get').catch(() => null);
+  render(); goShow(); $('again').disabled = busy;
+}
+function render() {
+  if (!R || !R.items) return;
+  const os = R.os, old = !!(os && !os.ok);   /* macfloor：這台 macOS 低於 Atro 的地板 → 最上面一行白話＋〔軟體更新〕，原因收進「?」 */
+  $('osold').classList.toggle('on', old);
+  if (old) { const fl = String(os.floor).replace(/\.0$/, ''); $('osoldt').textContent = LC.t('setup.os.old', { ver: os.ver, floor: fl }); const q = document.createElement('span'); q.className = 'q'; q.title = LC.t('setup.os.tip', { floor: fl }); q.setAttribute('role', 'img'); q.setAttribute('aria-label', q.title); q.innerHTML = QSVG; $('osoldt').append(q); $('osupd').textContent = LC.t('setup.os.update'); }
+  $('req').replaceChildren(...R.items.filter(i => i.need === 'required').map(rowEl));
+  $('opt').replaceChildren(...R.items.filter(i => i.need === 'optional').map(rowEl));
+  const miss = R.items.filter(i => i.need === 'required' && i.state !== 'ok');
+  $('sum').textContent = miss.length ? LC.t('setupp.c.render.01', { length: miss.length + '' }) : LC.t('setupp.s.render.01');
+  $('all').disabled = busy || !miss.filter(i => i.why !== 'os').length;   /* macfloor：只剩「系統太舊」的缺項＝裝了也沒用 */
+}
+function setBusy(b) { busy = b; $('stop').hidden = !b; for (const x of document.querySelectorAll('.row button')) x.disabled = b; $('all').disabled = b || !(R && R.items.some(i => i.need === 'required' && i.state !== 'ok')); $('again').disabled = b; }
+async function install(keys, retry) {
+  if (busy) return;
+  const P = $('prog'); P.classList.add('on'); $('retry').hidden = true; $('msg').textContent = ''; $('msg').className = 'msg'; $('man').classList.remove('on'); $('bar').className = 'bar';
+  if (!retry) $('log').textContent = '';
+  setBusy(true); $('pt').textContent = LC.t('setupp.s.install.01');
+  for (const k of keys || []) { const e = document.querySelector('.row[data-key="' + k + '"]'); if (e) e.classList.add('run'); }
+  let r; try { r = await window.APP.call('setup_run', { keys: keys || [], retry: !!retry }); } catch (e) { r = { ok: false, error: String(e) }; }
+  setBusy(false);
+  if (r.check) { R = r.check; render(); goShow(); }
+  if (r.error) { $('msg').textContent = r.error; $('msg').className = 'msg bad'; return; }
+  if (r.side) { $('bar').className = 'bar ok'; $('bar').firstElementChild.style.width = '100%'; $('pt').textContent = ''; $('msg').textContent = r.sideState && r.sideState.busy ? TX.sideBusy : TX.sideStarted; $('msg').className = 'msg ok'; return; }   // N2b：AI 改在右欄裝＋登入
+  if (r.ok) {
+    $('bar').className = 'bar ok'; $('bar').firstElementChild.style.width = '100%';
+    const still = (R.items || []).filter(i => (keys && keys.length ? keys.includes(i.key) : i.need === 'required') && i.state !== 'ok');
+    $('pt').textContent = still.length ? LC.t('setupp.s.install.02') : LC.t('setupp.s.install.03');
+    $('msg').textContent = still.length ? (r.manual && r.manual.length ? LC.t('setupp.s.install.04') : LC.t('setupp.c.install.01', { join: still.map(i => i.name + (i.why ? LC.t('setup.why.paren', { note: i.note || '' }) : '')).join('、') + '' })) : LC.t('setupp.c.install.02', { v: ((keys || []).includes('ai') ? LC.t('setupp.s.install.05') : '') + '' });
+    $('msg').className = 'msg ' + (still.length ? 'bad' : 'ok');
+  } else {
+    $('bar').className = 'bar bad'; $('retry').hidden = false; $('fix').hidden = false;   // aifirst：失敗＝〔AI 幫我修〕
+    $('msg').textContent = LC.t('setupp.c.install.03', { code: r.code + '' }); $('msg').className = 'msg bad';
+  }
+}
+window.APP.on('setup:step', e => {
+  $('pt').textContent = LC.t('setupp.c.top.01', { v: (e.i + 1) + '', n: e.n + '', label: e.label + '' });
+  $('bar').firstElementChild.style.width = Math.round(((e.i + (e.state === 'run' ? 0.15 : 1)) / e.n) * 100) + '%';
+  if (e.state === 'manual') { manText = e.cmd || ''; $('mant').textContent = LC.t('setupp.c.top.02', { cmd: e.cmd + '' }); $('man').classList.add('on'); }
+});
+window.APP.on('setup:log', l => { const L = $('log'); const end = L.scrollTop + L.clientHeight >= L.scrollHeight - 4; L.textContent += l + '\n'; if (L.textContent.length > 200000) L.textContent = L.textContent.slice(-150000); if (end) L.scrollTop = L.scrollHeight; });
+$('blk').title = LC.t('blocked.tip'); $('blk').setAttribute('aria-label', LC.t('blocked.tip')); $('blk').onclick = () => window.APP.call('blocked_help');
+/* 8（公開前必補）：不接 AI 也能做什麼——說明卡；文字全在語言檔 setup.noai.*（兩行），只在按小問號時才建 */
+(() => {
+  const b = $('noaiBtn'), c = $('noai'); b.title = LC.t('setup.noai.tip'); b.setAttribute('aria-label', LC.t('setup.noai.tip'));
+  b.onclick = () => { const on = !c.classList.contains('on'); if (on && !c.firstChild) { for (const k of ['can', 'need']) { const p = document.createElement('p'); p.textContent = LC.t('setup.noai.' + k); c.append(p); } } c.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); };
+})();
+$('again').onclick = check;
+$('all').onclick = () => install([]);
+$('retry').onclick = () => install(null, true);
+$('osupd').onclick = () => window.APP.call('os_update_open');   /* macfloor：系統設定 › 一般 › 軟體更新 */
+$('stop').onclick = () => window.APP.call('setup_stop');
+$('copy').onclick = () => window.APP.call('setup_copy', { text: manText });
+/* aifirst F2＋修復入口：必要項還缺＝〔先進去剪輯〕（剪輯、切機位、輸出不需要語音辨識；之後在環境檢查或錯誤旁修）；某一步失敗＝〔AI 幫我修〕（先看診斷資料、問要不要傳回） */
+function goShow() { const miss = R && R.items ? R.items.filter(i => i.need === 'required' && i.state !== 'ok') : []; $('goRow').hidden = !miss.length; }
+$('fix').textContent = LC.t('repair.fix'); $('fix').title = LC.t('repair.fixTip'); $('fix').onclick = () => window.APP.call('repair_open', { from: 'setup' });
+$('goEdit').textContent = LC.t('setup.goEdit'); $('goEdit').title = LC.t('setup.goEditTip'); $('goT').textContent = LC.t('setup.goEditNote'); $('goEdit').onclick = () => window.close();
+check();
+</script></body></html>

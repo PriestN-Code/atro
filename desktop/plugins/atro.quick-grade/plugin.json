@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "atro.quick-grade",
+  "version": "0.1.0",
+  "app": ">=0.5",
+  "name": {
+    "zh-TW": "快速調色＋音量",
+    "en": "Quick grade & volume",
+    "ja": "クイック補正＋音量"
+  },
+  "description": {
+    "zh-TW": "片段的亮度／對比／飽和／音量，和整支影片的音樂閃避、響度。全部綁現有參數，拖動即時預覽。",
+    "en": "Clip brightness/contrast/saturation/volume plus project-wide ducking and loudness. All bound to existing parameters.",
+    "ja": "クリップの明るさ・コントラスト・彩度・音量と、全体のダッキング・ラウドネス。"
+  },
+  "level": 0,
+  "slot": "reel.features",
+  "icon": "palette",
+  "panel": "panel.json",
+  "permissions": [],
+  "author": "atro",
+  "license": "MIT"
+}

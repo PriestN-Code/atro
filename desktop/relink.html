@@ -1,0 +1,108 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title></title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="theme.css">
+<style>
+/* N4：素材重新連結確認視窗（main.js rlAsk）。每列＝一支離線素材：角色 icon、原本的檔名 → 找到的新檔、聲音指紋結果、〔選檔…〕；聲音對不上的要勾「仍用這支」才套用 */
+:root { --fs: 14px; --fs-s: 13px; --r: 6px; --sans: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: var(--fs)/1.5 var(--sans); }
+body { display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; overflow: hidden; }
+.nm, .dir { -webkit-user-select: text; user-select: text; }
+svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); min-height: 56px; }
+.bar h1 { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; }
+.bar .dir { color: var(--mute); font-size: var(--fs-s); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; flex: 0 1 auto; }
+.sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; flex: none; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: var(--r); padding: 0 12px; min-height: 36px; font: inherit; cursor: pointer; }
+.btn:hover, .btn:focus-visible { border-color: var(--accent); background: var(--panel); outline: none; }
+.btn.ib { padding: 0; width: 36px; }
+.btn.q { position: relative; width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--mute); } .btn.q::after { content: ""; position: absolute; inset: -6px; } .btn.q:hover, .btn.q:focus-visible, .btn.q[aria-expanded="true"] { color: var(--ink); background: transparent; border: 0; outline: 2px solid transparent; } .btn.q:focus-visible { outline-color: var(--focus); outline-offset: 2px; }
+.btn.pri { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.btn.pri:hover, .btn.pri:focus-visible { border-color: var(--on-accent); }
+.btn:disabled { opacity: .45; cursor: default; }
+.help { margin: 0; padding: 10px 18px; border-bottom: 1px solid var(--line); color: var(--text2); font-size: 13.5px; line-height: 1.6; background: var(--panel); }
+.list { flex: 1; overflow-y: auto; padding: 4px 18px 12px; }
+.row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 16px minmax(0, 1.3fr) auto 36px; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.row .ro { color: var(--text2); display: flex; }
+.row .a, .row .b { min-width: 0; display: flex; flex-direction: column; }
+.row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row small { color: var(--mute); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .ar { color: var(--mute); display: flex; }
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-s); white-space: nowrap; }
+.st.ok { color: var(--mute); }   /* 吻合＝只放灰色勾；語意色只標例外（對不上／沒找到） */ .st.diff { color: var(--warn); } .st.none { color: var(--bad); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.keep { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; color: var(--warn); font-size: var(--fs-s); padding-left: 0; }
+.keep input { width: 16px; height: 16px; margin: 0; accent-color: var(--warn); }
+.keep label { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; cursor: pointer; color: var(--ink); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 18px; border-top: 1px solid var(--line); min-height: 56px; }
+.sum { color: var(--text2); font-size: var(--fs-s); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.err { color: var(--bad); font-size: var(--fs-s); min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sum { flex: 1 1 200px; }
+.sum, .err { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }   /* 窄視窗／長文字（英日、Windows 字寬）換行不截斷 */
+.err { flex: 1 1 200px; }
+.foot .sp { display: none; }
+.foot .btn { order: 3; } .foot .btn:first-of-type { margin-left: auto; }
+</style></head>
+<body>
+<div class="bar"><h1 id="tt"></h1><span class="dir" id="dir"></span><span class="sp"></span><button class="btn q" id="bHelp" type="button" aria-expanded="false" aria-controls="help"></button></div>
+<p class="help" id="help" hidden></p>
+<div class="list" id="list" role="list"></div>
+<div class="foot"><span class="sum" id="sum" aria-live="polite"></span><span class="sp"></span><span class="err" id="err" role="alert"></span><button class="btn" id="bCancel" type="button"></button><button class="btn pri" id="bOk" type="button"></button></div>
+<script>
+const LC = (window.APP && window.APP.locale) || { t: k => k };
+const $ = id => document.getElementById(id), T = (k, p) => LC.t('rlpage.' + k, p);
+const IC = {
+  cam: '<path d="M2 4.5h8.5v7H2z"/><path d="m10.5 7 3.5-2v6l-3.5-2"/>', track: '<path d="M8 2.5a2 2 0 0 0-2 2v3a2 2 0 0 0 4 0v-3a2 2 0 0 0-2-2z"/><path d="M4.5 7.5a3.5 3.5 0 0 0 7 0M8 11v2.5"/>',
+  main: '<path d="M2.5 9.5v-3M5 12V4M7.5 10V6M10 13V3M12.5 10.5v-5"/>', extra: '<path d="M3 2.5h6.5L13 6v7.5H3z"/><path d="M9.5 2.5V6H13"/>',
+  arrow: '<path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5"/>', ok: '<path d="m3.5 8.5 3 3 6-7"/>', warn: '<path d="M8 2.2 14.3 13.3H1.7Z"/><path d="M8 6.6v3"/><path d="M8 11.6v.1"/>', none: '<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>',
+  pick: '<path d="M2 4.5V12.5h12V6H8L6.5 4.5z"/>', link: '<path d="M6.8 9.2a3 3 0 0 0 4.2 0l2.4-2.4a3 3 0 0 0-4.2-4.2l-.8.8"/><path d="M9.2 6.8a3 3 0 0 0-4.2 0L2.6 9.2a3 3 0 0 0 4.2 4.2l.8-.8"/>', help: '<circle cx="8" cy="8" r="6"/><path d="M6.4 6.2a1.7 1.7 0 1 1 2.2 1.6c-.4.2-.6.5-.6.9v.4"/><path d="M8 11.3v.1"/>'
+};
+const ic = n => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + IC[n] + '</svg>';
+const base = p => String(p || '').split(/[\\/]/).pop(), dirn = p => String(p || '').replace(/[\\/][^\\/]*$/, '');
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+let D = { rows: [] }; const KEEP = new Set();
+function use(r, i) { return !!(r.new && (r.state === 'ok' || KEEP.has(i))); }
+function draw() {
+  const L = $('list'); L.replaceChildren();
+  D.rows.forEach((r, i) => {
+    const row = el('div', 'row'); row.setAttribute('role', 'listitem'); row.dataset.i = i; row.dataset.state = r.state;
+    const ro = el('span', 'ro', ic(IC[r.role] ? r.role : 'extra')); ro.title = T('role.' + (IC[r.role] ? r.role : 'extra')); ro.setAttribute('aria-label', ro.title);
+    const a = el('div', 'a'); const an = el('span', 'nm'); an.textContent = r.name; an.title = r.old; const al = el('small'); al.textContent = r.label && r.label !== 'mix' ? (r.label === 'wide' ? T('wide') : r.label) + ' · ' + ro.title : ro.title; a.append(an, al);
+    const ar = el('span', 'ar', ic('arrow'));
+    const b = el('div', 'b'); const bn = el('span', 'nm'); const bl = el('small');
+    if (r.new) { bn.textContent = base(r.new); bn.title = r.new; bl.textContent = dirn(r.new) + (r.how ? ' · ' + T('how.' + r.how) : ''); } else { bn.textContent = T('st.none'); bl.textContent = ''; }
+    b.append(bn, bl);
+    const sk = r.state === 'ok' ? 'ok' : r.state === 'diff' ? 'diff' : 'none';
+    const st = el('span', 'st ' + sk, ic(sk === 'ok' ? 'ok' : sk === 'diff' ? 'warn' : 'none')); const stt = el('span'); stt.textContent = sk === 'ok' ? T(r.fp === 'env' ? 'st.ok' : 'st.okSize') : sk === 'diff' && r.score == null ? T('st.diffNone') : T('st.' + sk);   /* 沒有指紋分數＝沒聲音可比（只比大小／副檔名），不說「聲音對不上」 */
+    if (sk === 'ok') { stt.className = 'sr'; st.title = stt.textContent; st.setAttribute('aria-label', stt.textContent); } st.append(stt);
+    if (r.score != null) st.title = T('score', { s: Math.round(r.score * 100) });
+    const pk = el('button', 'btn ib', ic('pick')); pk.type = 'button'; pk.title = T('pickTip', { f: r.name }); pk.setAttribute('aria-label', pk.title); pk.dataset.pick = i;
+    pk.onclick = async () => { pk.disabled = true; $('err').textContent = ''; $('sum').textContent = T('checking'); let j = null; try { j = await APP.call('rl_pick', { i }); } catch (e) { j = { error: String(e) }; } pk.disabled = false; if (j && j.row) { D.rows[i] = j.row; KEEP.delete(i); if (j.row.state === 'diff') $('err').textContent = $('err').title = T(j.row.score == null ? 'diffWarnNone' : 'diffWarn', { f: base(j.row.new) }); } else if (j && j.error) $('err').textContent = j.error; draw(); };
+    row.append(ro, a, ar, b, st, pk);
+    if (r.new && r.state !== 'ok') {
+      const kp = el('div', 'keep'); const lb = el('label'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = KEEP.has(i); cb.dataset.keep = i;
+      cb.onchange = () => { if (cb.checked) KEEP.add(i); else KEEP.delete(i); sum(); };
+      const sp = el('span'); sp.textContent = T('keep'); lb.title = T('keepTip'); lb.append(cb, sp); kp.append(lb); row.append(kp);
+    }
+    L.append(row);
+  });
+  sum();
+}
+function sum() { const n = D.rows.filter(use).length; $('sum').textContent = T('sum', { a: n, b: D.rows.length }) + (n < D.rows.length ? ' · ' + T('stillOff') : ''); $('bOk').disabled = !n; }
+function setTheme(d) { document.documentElement.dataset.theme = typeof d === 'string' && /^(dark|black|bluegray)$/.test(d) ? d : d === true ? 'black' : 'dark'; }
+if (window.APP && APP.on) APP.on('theme', d => setTheme(d));
+async function boot() {
+  document.title = T('title'); $('tt').textContent = T('title');
+  $('bHelp').innerHTML = ic('help'); $('bHelp').title = T('helpAria'); $('bHelp').setAttribute('aria-label', T('helpAria')); $('help').textContent = T('help');
+  $('bHelp').onclick = () => { const h = $('help'); h.hidden = !h.hidden; $('bHelp').setAttribute('aria-expanded', String(!h.hidden)); };
+  $('bCancel').textContent = T('cancel'); $('bOk').innerHTML = ic('link') + '<span></span>'; $('bOk').lastChild.textContent = T('ok'); $('bOk').title = T('okTip');
+  $('bCancel').onclick = () => APP.call('rl_cancel', {});
+  $('bOk').onclick = () => { $('bOk').disabled = true; APP.call('rl_done', { rows: D.rows.map((r, i) => use(r, i) ? { old: r.old, new: r.new, same: r.state === 'ok' } : null).filter(Boolean) }); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') APP.call('rl_cancel', {}); });
+  let j = null; try { j = await APP.call('rl_get', {}); } catch (e) {}
+  if (!j || j.error) { $('err').textContent = (j && j.error) || 'error'; return; }
+  D = j; $('dir').textContent = T('folder', { d: j.folder || '' }); $('dir').title = j.folder || ''; draw();
+}
+boot();
+</script>
+</body></html>

@@ -1,0 +1,146 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>影片剪輯</title>
+<!--
+  Reels 剪輯頁（版面 reel）。外框＝R3：reel.html、reel/reel.css、reel/shell.js。模組：reel/bin.js（R4）、monitor.js（R5）、timeline.js（R6）、inspector.js（R7）。
+
+  ■ 怎麼在瀏覽器測模組（mock 模式：沒有 window.APP 時自動啟用）
+    0) 不佔 Electron 名額（優先用這個）：headless Chrome＋CDP
+         node <CDP 小工具>/cdp.js --port <你的CDP埠> --q "dark=0" --size 900x760 --shot out.png [--eval "JS 運算式"]
+       （file:// 開＋--allow-file-access-from-files，所以 sample_data.json 與絕對路徑縮圖都讀得到；預設暗色，帶 dark=1＝接近黑）
+    1) Electron 直接開（要先 eslot.sh acquire 拿名額）：
+         desktop/node_modules/.bin/electron <scratch>/r03/harness.js            （R3 的小 harness，見檔頭；不帶 preload＝mock）
+       或自己寫：new BrowserWindow(...).loadFile('<ZONE>/desktop/reel.html', { query: { dark: '1' } })
+    2) 一般瀏覽器：cd desktop && python3 -m http.server 8765 → http://127.0.0.1:8765/reel.html
+       （絕對路徑縮圖在 http 下看不到，只會顯示色塊；其餘都能測）
+    網址參數：?dark=1 深色、?state=loading|error|empty 看三種畫面、?data=<相對路徑.json> 換假資料、?nosave=1 不模擬存檔延遲、?strips=N 前 N 次 reel_data 假裝縮圖條還在背景產生（配 ?stripms=毫秒 縮短重讀間隔）。
+    mock 資料：先讀 reel/sample_data.json（R8 產），讀不到用 shell.js 裡的 MOCK_DATA（dbg_reel 的 4 段）。
+    mock 的 APP.call：reel_data／reel_edit（照合約驗證後回 {ok,story,total_s}）／flow_info／run_state／run_step 回假資料；
+      mpv 指令印 console（[mock mpv]）並模擬 time-pos／pause／duration 事件；monitor_rect 印 console。
+    主控台可用：REEL.store（就是傳給模組的 store）、REEL.mock（mock 狀態）。
+
+  ■ 區塊（版面格線，R3 定案）
+    #rBar  頂列（R3）           #rRail 左側功能直欄（kacha-43）  #rBin 滑出面板：素材（R4 掛在 #rBinMount）／音樂／字幕／旁白／轉場／分析流程（同時只開一個）
+    #rMon  監視器（R5 掛在 #rMonMount；構圖墊 kacha-43 起搬到右欄「構圖」卡片）
+    #rInsp 屬性（R7 掛在 #rInspMount；不分頁，跟著選取換卡片：沒選＝整支影片）       #rTl  故事時間軸（R6 掛在 #rTlMount，永遠深色）   #rHint 快捷鍵提示列（R3）
+    滑出面板點直欄同一顆或 Esc 收起（寬 < 1180 預設收；手動開關記在 reel.drawer，舊的 reel.panel.bin 會轉過來）；右欄可收合成 34px 把手（< 1000 預設收）。版面改變時 store.emit('layout')。
+    每個 mount 元素是 position:relative 的 flex 容器，模組自己決定內部；不要用 position:fixed 蓋到監視器（gotchas：mpv 永遠在網頁之上）。
+
+  ■ 模組介面：window.ReelBin / ReelMonitor / ReelTimeline / ReelInspector = { mount(el, store) }（一般 <script>，不要 import）
+    store 的完整說明在 reel/shell.js 檔頭。
+
+  ■ 快捷鍵（2026-11-07 作者：跟訪談共用 desktop/keymap.js 同一份鍵位表，專案設定「系統設定」切 Premiere／Final Cut 兩頁一起換）
+    鍵只寫在 keymap.js（KEYMAPS；短片特有動作＝INFO 區域 r）；reel/shell.js 的 REEL_FN 把動作名稱對到模組用 store.act(名稱, fn) 註冊的動作；模組裡不寫死鍵（Esc 關選單除外）。
+    對應：play→play.toggle、jklRev／jklFwd→play.rev／play.fwd、frameBack／frameFwd→frame.prev／frame.next（Shift＝1 秒）、prevEdit／nextEdit→mon.prev／mon.next、
+    home／end→seek.start／seek.end、markIn／markOut→mark.in／mark.out、split→story.split、del→story.delete、selPlayhead→story.selPlayhead、nudgeL／nudgeR→story.nudgeLeft／Right、
+    prevClip／nextClip 上一段／下一段、append→bin.append、cropCenter／cropFace→crop.center／crop.face、platform→mon.sim、duplicate→story.duplicate、
+    copy／paste／pasteAttrs→story.copy／paste／pasteAttrs、zoomIn／zoomOut／zoomFit→tl.zoomIn／tl.zoomOut／tl.fit、toolSel／toolRazor→tl.tool.select／blade、trimMode→tl.trimMode（Tab）、
+    find→bin.search、reload→重新整理、exportReel→輸出、undo／redo、deselect（Esc）＝取消選取＋回選取工具。實際按鍵看提示列 title 或專案設定「系統設定」對照表。
+    R5（音樂／節拍／目標秒數）：
+      頂列長度計的目標秒數（「/ 20 s」）是按鈕：點或 Tab 到它按 Enter／空白 → 變輸入框；Enter 套用（reel_edit op 'target'，3～180 秒）、Esc 取消。輸入框內按鍵不會觸發快捷鍵。
+      左欄「音樂」的「加入音樂檔…」：選音訊檔（或有音軌的影片）→ reel_edit music_add → 重讀資料並選中新音樂。
+      屬性面板（選中音樂列時）：起點／從第幾秒欄 ↑↓＝±0.1 秒、Shift＝±1 秒、Enter 套用、Esc 還原；音量滑桿 ←→、雙擊回 0 dB；剪輯格「每 N 拍」←→ 切換；
+        「分析節拍」「用這條音樂當節拍格」「依節拍重排故事」（ReelTimeline.fitToBeats，可 ⌘Z）「移除音樂」（按兩次確認，不能復原）。
+      時間軸（B-TL）：拖片段邊緣／剃刀吸附節拍點，按住 Alt 暫時不吸附。沒有新增全域單鍵。
+    在輸入框裡打字時，除了 Esc 以外的快捷鍵都不攔。
+    模組自己處理掉的鍵（preventDefault）外框不再處理：素材庫（R4）有焦點時 ← → ↑ ↓ 移動素材選取、Enter 加到故事尾端，不會逐幀（R3 確認接受）。
+    版面：監視器欄至少 520px；放不下時先收滑出面板（使用者剛打開面板就改收右欄），還不夠再收右欄。
+-->
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="reel/reel.css">
+<style>.ico { flex: none; vertical-align: -3px; } .ico + span { margin-left: 5px; } .fno .ico { width: 12px; height: 12px; vertical-align: -1px; }   /* U3 2026-11-04：字元圖示改 SVG（window.ReelIcon），只加不改 */</style>
+</head>
+<body>
+<div class="r-wrap" id="rWrap">
+  <header class="r-bar" id="rBar">
+    <span class="ttl" id="rTitle">Reels 剪輯<small id="rSub"></small></span>
+    <span class="meter empty" id="rMeter" data-i18n-title="reel.h.rMeter.title"><span class="num" id="rMeterNum">— / —</span><span class="trk"><span class="fill" id="rMeterFill"></span><span class="tick" id="rMeterTick"></span></span><span class="st" id="rMeterSt"></span></span>
+    <span class="savest" id="rSave"></span>
+    <span class="bgbar" id="rBgBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden><i></i></span>   <!-- ui88：背景更新整支預覽的進度條（取代監視器下方的狀態字；不擋畫面、不跳彈窗） -->
+    <span class="sp"></span>
+    <button class="btn ic" id="bUndo" data-tut="undo" data-i18n-title="reel.h.bUndo.title" data-i18n-aria-label="reel.h.bUndo.aria" disabled><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3 2 6l3 3"/><path d="M2 6h7.5a4 4 0 0 1 0 8H7"/></svg></button>
+    <button class="btn ic" id="bRedo" data-i18n-title="reel.h.bRedo.title" data-i18n-aria-label="reel.h.bRedo.aria" disabled><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m11 3 3 3-3 3"/><path d="M14 6H6.5a4 4 0 0 0 0 8H9"/></svg></button>
+    <!-- 0.5.85（2026-11-18 作者）：拿掉「簡單」（W11a #11 簡易模式開關退役，localStorage 資料不刪） -->
+    <!-- 監視器「片段／成片」切換在 R5 的播控列（store.setView），頂列不重複放；鍵盤 1／2 由外框處理 -->
+    <button class="btn" id="bAuto" hidden data-i18n-title="reel.h.bAuto.title"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M3.4 3.4l2 2M10.6 10.6l2 2M3.4 12.6l2-2M10.6 5.4l2-2"/></svg><span class="lbl-long" data-i18n="reel.h.span01.text"></span></button>   <!-- 0.5.85 #23：頂列不顯示（功能保留，引導卡與之後的 AI 叫用仍點這顆） -->
+    <button class="btn ic" id="bReload" data-i18n-title="reel.h.bReload.title" data-i18n-aria-label="reel.h.bReload.aria"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2v3.5H10"/></svg></button>
+    <button class="btn" id="bExport" data-tut="export" data-i18n-title="reel.h.bExport.title" data-i18n-aria-label="reel.h.bExport.aria"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2M5 5l3-3 3 3"/><path d="M3 9v4.5h10V9"/></svg><span class="lbl-long" data-i18n="reel.h.span02.text"></span></button>
+  </header>
+
+  <nav class="r-rail" id="rRail" data-i18n-aria-label="reel.h.rRail.aria">   <!-- kacha-43 第②批：左側功能直欄；點一下滑出面板、再點或 Esc 收起、同時只開一個（shell.js setDrawer） -->
+    <button type="button" class="r-ri" data-dr="bin" data-cat="bin" aria-pressed="false" aria-controls="rBin" data-i18n-title="reel.h.button03.title"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1.5"/><path d="m1.8 10.5 3.4-2.8 2.8 2.1 2-1.4 4.2 3.5"/><circle cx="5.6" cy="5.9" r=".9"/></svg><span data-i18n="reel.h.span12.text"></span></button>
+    <button type="button" class="r-ri vcat" data-cat="pic" aria-pressed="false" aria-controls="rBin rInsp" data-i18n-title="reel.cat.tip.pic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14"/></svg><span data-i18n="reel.cat.pic"></span></button>   <!-- tb12：直式版面的新分類（畫面｜聲音｜格式）；標準版面藏起來（第 3 期才換） -->
+    <button type="button" class="r-ri" data-dr="card" data-cat="card" aria-pressed="false" aria-controls="rBin" data-i18n-title="reel.h.button05.title"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3.5h10M8 3.5v9.5M6 13h4"/></svg><span data-i18n="reel.h.span14.text"></span></button>
+    <button type="button" class="r-ri" data-dr="cap" data-cat="cap" aria-pressed="false" aria-controls="rBin" data-i18n-title="reel.h.button06.title"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M4.5 7.3h3M9.5 7.3h2M4.5 10h5"/></svg><span data-i18n="reel.h.span15.text"></span></button>
+    <button type="button" class="r-ri" data-dr="voice" aria-pressed="false" aria-controls="rBin" data-i18n-title="reel.h.button07.title"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="1.8" width="4" height="7.6" rx="2"/><path d="M3.4 7.6a4.6 4.6 0 0 0 9.2 0M8 12.2v2"/></svg><span data-i18n="reel.h.span16.text"></span></button>
+    <button type="button" class="r-ri" data-dr="trans" aria-pressed="false" aria-controls="rBin" data-i18n-title="reel.h.button08.title"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="1.8" y="4" width="5.4" height="8" rx="1"/><rect x="8.8" y="4" width="5.4" height="8" rx="1"/></svg><span data-i18n="reel.h.span17.text"></span></button>
+    <button type="button" class="r-ri" data-dr="color" data-cat="color" aria-pressed="false" aria-controls="rBin" data-i18n-title="reel.h.rail.colorTip"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="5.6"/><path d="M8 2.4v11.2"/><path d="M8 5a3 3 0 010 6" fill="currentColor" stroke="none"/></svg><span data-i18n="reel.h.rail.color"></span></button>
+    <button type="button" class="r-ri vcat" data-cat="snd" aria-pressed="false" aria-controls="rBin rInsp" data-i18n-title="reel.cat.tip.snd"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 010 6M19 7a7 7 0 010 10"/></svg><span data-i18n="reel.cat.snd"></span></button>
+    <button type="button" class="r-ri vcat" data-cat="fmt" aria-pressed="false" aria-controls="rInsp" data-i18n-title="reel.cat.tip.fmt"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="6" width="10" height="14" rx="1.5"/><rect x="15" y="3" width="6" height="8" rx="1.5"/></svg><span data-i18n="reel.cat.fmt"></span></button>
+    <button type="button" class="r-ri" data-dr="overlay" aria-pressed="false" aria-controls="rBin" data-i18n-title="reel.h.rail.overlayTip"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="1.8" y="2.8" width="8.6" height="6.8" rx="1"/><rect x="5.6" y="6.4" width="8.6" height="6.8" rx="1"/></svg><span data-i18n="reel.h.rail.overlay"></span></button>
+    <button type="button" class="r-ri" data-dr="plugin" data-cat="plugin" hidden aria-pressed="false" aria-controls="rBin" data-i18n-title="plugin.railTip"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 8h2M7.5 8h6M2.5 11.5h8M13 11.5h.5"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="8" r="1.5"/><circle cx="11.7" cy="11.5" r="1.5"/></svg><span data-i18n="plugin.rail"></span></button>   <!-- H2 外掛（reel.features 格子）：面板在 plugin_panel.js -->
+    <span class="grow"></span><hr>
+    <button type="button" class="r-ri" data-dr="flow" data-cat="flow" aria-pressed="false" aria-controls="rBin" data-i18n-title="reel.h.button09.title"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="4" cy="12" r="1.5"/><path d="M5.5 4h2.8A2.7 2.7 0 0 1 11 6.7M5.5 12h2.8A2.7 2.7 0 0 0 11 9.3"/></svg><span data-i18n="reel.h.span18.text"></span></button>
+  </nav>
+
+  <aside class="r-pane r-bin" id="rBin" data-i18n-aria-label="reel.h.rBin.aria">
+    <div class="r-hd"><b id="rDrTitle" data-i18n="reel.h.rDrTitle.text"></b><span id="rBinInfo"></span><span class="sp"></span><button class="fold" data-fold="bin" data-i18n-title="reel.h.button10.title" data-i18n-aria-label="reel.h.button11.aria"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button></div>
+    <div class="r-body r-mount" id="rBinMount" data-pane="bin"></div>
+    <div class="r-body r-dr" id="rDrMusic" data-pane="music" hidden></div>
+    <div class="r-body r-dr" id="rDrCard" data-pane="card" hidden></div>
+    <div class="r-body" id="rDrCap" data-pane="cap" hidden></div>
+    <div class="r-body r-dr" id="rDrVoice" data-pane="voice" hidden></div>
+    <div class="r-body r-dr" id="rDrTrans" data-pane="trans" hidden></div>
+    <div class="r-body r-dr" id="rDrColor" data-pane="color" hidden></div>
+    <div class="r-body r-dr" id="rDrOverlay" data-pane="overlay" hidden></div>
+    <div class="r-body r-dr" id="rDrPlugin" data-pane="plugin" hidden></div>
+    <div class="r-body" id="rFlowPane" data-pane="flow" hidden><div class="flow" id="rFlow"></div></div>
+  </aside>
+
+  <main class="r-mon" id="rMon"><div class="r-mount" id="rMonMount"></div></main>
+
+  <aside class="r-pane r-insp" id="rInsp" data-i18n-aria-label="reel.h.rInsp.aria">   <!-- kacha-43：右欄不分頁，內容跟著選取換卡片（沒選＝整支影片；片段／音樂／旁白／素材），卡片標題可點收合 -->
+    <button class="fold r-ifold" data-fold="insp" data-i18n-title="reel.h.button19.title" data-i18n-aria-label="reel.h.button20.aria"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+    <div class="r-body r-mount" id="rInspMount"></div>
+    <button class="rail" data-fold="insp" data-i18n-title="reel.h.button21.title" data-i18n-aria-label="reel.h.button22.aria"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M10 3v10"/></svg></button>
+  </aside>
+
+  <section class="r-tl" id="rTl"><div class="r-mount" id="rTlMount"></div></section>
+  <footer class="r-hint" id="rHint" hidden><span class="mock" id="rMock" hidden data-i18n="reel.h.rMock.text"></span></footer>   <!-- 快捷鍵提示改成播控列的「Shortcut」鈕＋總覽面板（2026-11-07，同訪談）；這列只在 MOCK 模式出現 -->
+
+  <div class="r-msg" id="rMsg"><div class="box"><div class="spin"></div><h2 data-i18n="reel.h.h223.text"></h2></div></div>
+  <div class="pop" id="rPop" hidden></div>
+  <div class="toast" id="rToast"></div>
+</div>
+<script src="tlshared.js"></script>   <!-- 要最先載：內含 LC（語言檔）與 data-i18n 套用（N3b） -->
+<script src="keymap.js"></script>   <!-- 快捷鍵鍵位表（跟訪談 preview.html 共用，2026-11-07） -->
+<script src="tasks.js"></script>   <!-- ux90：背景任務狀態（跟訪談共用） -->   <!-- 兩個剪輯面板共用（時間碼、吐司、滾輪、閃示、右鍵選單，2026-11-07） -->
+<script src="ai_replay.js"></script>   <!-- A8：storyDiff／applyOps／whyText（純函式；主程序也 require 同一份） -->
+<script src="reel/card_render.js"></script>   <!-- card87：字卡 v2 渲染器（監視器 overlay＋輸出 PNG 同一支） -->
+<script src="reel/vopy.js"></script>
+<script src="reel/vofollow.js"></script>   <!-- B2：旁白提詞「跟著我講」（拼音模糊比對；vopy.js＝字→拼音表） -->
+<script src="reel/overlay_gl.js"></script>   <!-- A5：V2 疊加軌的時間／幾何（跟 core/reel_layers.py 同公式；N2 的監視器合成器也放這支） -->
+<script src="onboard_empty.js"></script>   <!-- onb2：空白專案頁（最近的影片；訪談 preview.html 共用） -->
+<script src="plugin_panel.js"></script>   <!-- H2 外掛面板（訪談 preview.html 共用） -->
+<script src="reel/shell.js"></script>
+<script>   /* ux90：頂列任務區＋依賴功能等待中（tasks.js；資料來自 main.js TASKS）。字幕辨識／人臉／節拍沒好時，對應按鈕顯示等待中 */
+try { TASKS_UI.init({ host: document.getElementById('rBar'), before: document.getElementById('bUndo'), toast: function (m, o) { window.TLSHARED.toast(m, o); }, cover: function (on) { if (window.__reelCover) window.__reelCover(on); }, goNext: function () { var b = document.getElementById('bAuto'); if (b && !b.hidden && !b.disabled) { b.focus(); b.click(); } } });
+  TASKS_UI.gate({ sel: '[data-k="asr"],[data-k="asr-all"]', needs: ['asr'], what: LC.t('reel.x.shell.001'), noFail: true });
+  TASKS_UI.gate({ sel: '[data-r="facebtn"],[data-r="cmface"]', needs: ['faces'], what: LC.t('reel.mon.mon.face') });
+  TASKS_UI.gate({ sel: '[data-r="gbtn"],[data-r="fbtn"]', needs: ['beats'], what: LC.t('reel.x.shell.002') }); } catch (e) { console.warn('tasks.js', e); }
+</script>
+
+<!-- 模組：檔案不存在時 onerror 不會中斷；shell 在 load 之後掛載，沒定義 window.ReelX 的區塊顯示佔位 -->
+<script src="reel/bin.js"></script>
+<script src="reel/monitor.js"></script>
+<script src="reel/timeline.js"></script>
+<script src="reel/eq.js"></script>   <!-- aud2：弧線 EQ 抽屜（右欄「進階」開大圖；要在 inspector.js 前面） -->
+<script src="reel/inspector.js"></script>
+<script>REEL.start();</script>
+<script>/* N4：素材離線＝頂列警示膠囊＋〔重新連結…〕（tlshared.js mediaOff，跟訪談共用） */ try { window.TLSHARED.mediaOff(document.getElementById('rBar'), document.getElementById('bUndo')); } catch (e) { console.warn('mediaOff', e); }</script>
+<button class="r-sidebtn" id="sideOpenBtn" type="button" hidden title="展開 AI 欄（Ctrl+`）" aria-label="展開 AI 欄" data-i18n-title="prev.h.sideOpenBtn.title" data-i18n-aria-label="prev.h.sideOpenBtn.aria"><svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg></button>
+<script>/* 作者 2026-11-22：AI 欄收起時，展開鈕（«）在右側面板標題列最右（＝AI 欄開著時 » 的同一點）；右側面板原本的收合箭頭往左讓一個鈕寬（body.side-closed）；開著時隱藏 */
+(() => { const b = document.getElementById('sideOpenBtn');
+  const set = o => { b.hidden = !!o; document.body.classList.toggle('side-closed', !o); };
+  b.onclick = () => { try { window.APP.call('toggle_side').catch(() => {}); } catch (e) {} };
+  window.setSideOpen = set;
+  try { Promise.resolve(window.APP.call('side_get')).then(j => { if (j && typeof j.open === 'boolean') set(j.open); }).catch(() => {}); } catch (e) {} })();</script>
+</body></html>

@@ -1,0 +1,629 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title>輸出</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+:root {   /* 顏色 token 在 theme.css（暗色／接近黑） */
+  --fs: 15px; --fs-s: 14px; --r: 6px; --sans: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; --mono: "IBM Plex Mono", Consolas, monospace; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: var(--fs)/1.6 var(--sans); }
+body { -webkit-user-select: none; user-select: none; }   /* 介面文字不可選（2026-11-04 作者：全選把整個系統的字都選到）；下一行是可選、可複製的例外 */
+input, textarea, select, [contenteditable], pre, code, .err, .errbar .tx, .log, .files .f .n, .det, .tail { -webkit-user-select: text; user-select: text; }   /* 檔名／路徑、步驟說明與失敗原因、log 尾巴、驗證結果 */
+* { box-sizing: border-box; }
+.bar { position: sticky; top: 0; z-index:var(--z-panel); display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.bar h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .04em; white-space: nowrap; }
+.pname { color: var(--mute); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.sp { flex: 1; }
+.btn { white-space: nowrap; flex: none; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: var(--r); padding: 0 12px; min-height: 36px; font: var(--fs-s)/1 var(--sans); cursor: pointer; letter-spacing: .04em; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover, .btn:focus-visible { border-color: var(--accent); background: var(--panel); }   /* 按鈕框只在滑過／使用中出現 */
+.btn:active { background: var(--act-bg); color: var(--act-fg); }
+.btn:disabled { opacity: .45; cursor: default; } .btn:disabled:hover { border-color: transparent; background: transparent; }
+.btn.pri { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.btn.link { border: 0; background: transparent; color: var(--accent); padding: 0 4px; min-height: 24px; font-size: 13.5px; position: relative; } .btn.link::after { content: ''; position: absolute; inset: -6px 0; }   /* 檔案列裡的文字連結：視覺 24px，命中區 36px（2026-11-04） */
+.btn.link:hover { text-decoration: underline; border-color: transparent; background: transparent; }
+.btn svg { width: 15px; height: 15px; }
+select.btn { background: var(--field); border-color: var(--line2); padding: 0 8px; min-height: 36px; max-width: 100%; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 4px 24px 40px; }
+/* 2026-11-05 作者：介面太有 AI 感 → 拿掉卡片、圖示方塊、彩色膠囊、說明段落；每個輸出項目＝一段：名稱＋狀態文字＋一個按鈕，下面列檔案 */
+.sec { padding: 18px 0 16px; border-top: 1px solid var(--line); }
+.sec:first-child { border-top: 0; }
+.sec .hd { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.sec .hd b { font-size: 15.5px; font-weight: 600; white-space: nowrap; }
+.sec .st { color: var(--mute); font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec .st.stale { color: var(--warn); } .sec .st.failed { color: var(--bad); } .sec .st.running { color: var(--accent); }
+.sec .hd .btn { margin-left: auto; align-self: center; } .sec .hd .btn ~ .btn { margin-left: 0; } .sec .hd .q { align-self: center; }
+.sec .st:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
+.sec .more { display: grid; gap: 10px; margin-top: 10px; min-width: 0; }
+.det { font-size: 13.5px; color: var(--text2); word-break: break-word; }
+.det.failed { color: var(--bad); }
+.raw { display: block; color: var(--text2); font-size: 13.5px; margin-top: 2px; max-height: 6em; overflow: auto; word-break: break-word; }
+.dnw { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--warn); padding: 8px 10px; border-radius: var(--r); background: var(--panel); } .dnw .tx { flex: 1; min-width: 0; word-break: break-word; } .dnw .ico { align-self: flex-start; margin-top: 2px; }   /* N3：降噪還在處理的檢查列 */
+.hck { display: grid; gap: 4px; font-size: 13.5px; color: var(--text2); padding: 8px 10px; border-radius: var(--r); background: var(--panel); }   /* 交棒檢查（2026-11-13 handoff_check.py） */
+.hck .hd2 { font-weight: 600; color: var(--ink); } .hck .hd2.ok { color: var(--text2); } .hck .hd2.bad { color: var(--bad); } .hck .hd2.wn { color: var(--warn); }
+.hck .ic { display: flex; align-items: flex-start; gap: 6px; } .hck .ic .ico { margin-top: 3px; }
+.hck ul { margin: 0; padding-left: 18px; } .hck li { margin: 2px 0; word-break: break-word; } .hck li.e { color: var(--ink); } .hck .fx { color: var(--text2); } .hck .wn { color: var(--warn); }
+.files { display: grid; }
+.files .f { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 3px 0; font-size: 13.5px; background: none; border: 0; color: var(--text2); text-align: left; font-family: inherit; cursor: pointer; border-radius: 4px; }
+.files .f:hover .n { color: var(--ink); text-decoration: underline; }
+.files .f .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files .f .z { color: var(--mute); font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prog { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+.prog i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+.prog.ind i { width: 30%; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
+.tail { font-family: var(--mono); font-size: 13.5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 12px; }
+.sets label, .sets .fld { display: grid; gap: 3px; font-size: 13.5px; color: var(--text2); min-width: 0; }
+.sets select.btn { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.sets .sub { grid-column: 1 / -1; font-size: 13.5px; color: var(--mute); }
+.dest { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; font-size: 13.5px; color: var(--text2); }   /* ui87：輸出檔名＋位置 */
+.dest input { min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--field); color: var(--ink); font: inherit; font-size: 13.5px; }
+.dest .suf { color: var(--mute); white-space: nowrap; }
+.dest .dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--ink); font-size: 13px; }
+.dest .acts { display: flex; gap: 4px; }
+.err { background: var(--bad-soft); color: var(--bad); border-radius: var(--r); padding: 10px 14px; font-size: 14px; }
+.err .btn { margin-top: 6px; }
+.toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: var(--r); padding: 8px 14px; font-size: 13.5px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+.toast.on { opacity: .94; }
+/* 錯誤列：不自動消失、可關可選字；role=alert 的區塊常駐，只換內容 */
+.errbar { position: fixed; left: 16px; right: 16px; bottom: 12px; z-index:var(--z-panel); max-width: 712px; margin: 0 auto; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+.errbar.on { pointer-events: auto; background: var(--pop); border: 1px solid var(--bad); border-radius: var(--r); box-shadow: var(--shadow); padding: 6px 6px 6px 14px; }
+.errbar .tx { flex: 1; min-width: 0; font-size: 13.5px; color: var(--bad); align-self: center; word-break: break-word; }
+.errbar [hidden] { display: none; }
+/* 剪輯習慣（2026-11-12 作者）：輸出完成、證據夠才跳；勾選才寫入個人習慣檔 */
+.hb { position: fixed; inset: 0; z-index:var(--z-modal); background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.hb[hidden] { display: none; }
+.hbx { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--pop); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 16px 18px 12px; }
+.hbx h2 { font-size: 16px; font-weight: 600; margin: 0 0 2px; letter-spacing: .04em; }
+.hbx .sub { color: var(--mute); font-size: 13.5px; margin-bottom: 8px; }
+.hbr { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.hbr input { width: 18px; height: 18px; margin: 9px; accent-color: var(--accent); cursor: pointer; }
+.hbr .v { font-size: 14.5px; min-height: 36px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; cursor: pointer; }
+.hbr .v b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.hbr .ev { grid-column: 2; font-size: 13.5px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.hbr .exs { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 2px; margin-left: -4px; }
+.hbf { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.hbf [hidden] { display: none; }
+@media (max-width: 620px) { .wrap { padding: 4px 16px 32px; } .sec .hd { flex-wrap: wrap; } .pname { display: none; } }
+.tgs { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; margin: 8px 0 2px; }
+.tgs .tgl { color: var(--sub, inherit); opacity: .75; }
+.tgs .tgi { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.tgs .tgw { color: var(--warn, #d9822b); }
+/* exp12：兩條路徑分頁、平台 icon 複選、一行摘要、檢查清單、檔案列動作（不用卡片／彩色膠囊；琥珀＝提醒、紅＝會失敗） */
+.tabs { display: flex; gap: 2px; padding: 10px 0 0; border-bottom: 1px solid var(--line); }
+.tab { border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mute); min-height: 36px; padding: 0 14px; font: var(--fs-s)/1 var(--sans); letter-spacing: .04em; cursor: pointer; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab:hover, .tab:focus-visible { color: var(--ink); outline: none; } .tab:focus-visible { box-shadow: 0 0 0 2px var(--accent) inset; }
+.pub { display: grid; gap: 6px; }
+.prow { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 13.5px; color: var(--text2); flex-wrap: wrap; }
+.prow .pl { width: 4.5em; flex: none; color: var(--mute); font-size: 13.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line2); border-radius: var(--r); background: transparent; color: var(--text2); font: 13.5px/1 var(--sans); cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); background: var(--panel); }
+.chip:hover, .chip:focus-visible { border-color: var(--accent); outline: none; }
+.ico { display: inline-flex; width: 16px; height: 16px; flex: none; } .ico svg { width: 16px; height: 16px; }
+.q { display: inline-flex; color: var(--mute); cursor: help; border-radius: 50%; } .q:focus-visible { outline: 2px solid var(--accent); }
+.btn.ib { padding: 0; width: 36px; justify-content: center; } .btn.sm { padding: 0 10px; font-size: 13.5px; }
+.chkh { gap: 6px; font-size: 13.5px; } .chkh .mute { color: var(--mute); margin-left: 6px; }
+.chk { list-style: none; margin: 0 0 0 calc(4.5em + 10px); padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.chk li { display: flex; gap: 8px; align-items: flex-start; color: var(--text2); } .chk li.ok .ico { color: var(--mute); } .chk li.warn { color: var(--warn); } .chk li.info .ico { color: var(--mute); }
+.sub.vf { margin-left: calc(4.5em + 10px); font-size: 13.5px; color: var(--mute); }
+.files .f.fp { grid-template-columns: minmax(0, 1fr) auto auto; cursor: grab; }
+.files .f.fp .acts { display: flex; gap: 2px; }
+details.adv summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-size: 13.5px; color: var(--mute); }
+details.adv summary:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .prog i { transition: none; } .prog.ind i { animation: none; } }
+</style></head>
+<body>
+<div class="bar"><h1 id="h1">輸出</h1><span class="pname" id="pname"></span><span class="sp"></span>
+  <button class="btn" id="openDir"></button></div>
+<div class="wrap" id="main"><div class="note" id="loading"></div></div>
+<div class="hb" id="hb" hidden><div class="hbx" role="dialog" aria-modal="true" aria-labelledby="hbT"><h2 id="hbT"></h2><div class="sub" id="hbSub"></div><div id="hbList"></div>
+  <div class="hbf"><button class="btn link" id="hbRevert" hidden></button><span class="sp"></span><button class="btn" id="hbSkip"></button><button class="btn pri" id="hbOk"></button></div></div></div>
+<div class="errbar" id="errbar"><div class="tx" id="errtx" role="alert"></div><button type="button" class="btn ib" id="errX" hidden></button></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+/* 輸出視窗：交棒剪輯軟體、輸出 MP4（Reels：直式 MP4、交棒）。交付前驗證 2026-11-05 移除。資料 core/export_info.py；執行 run_pipeline --only（export_run）。 */
+const $ = id => document.getElementById(id);
+const h = (t, a, ...k) => { const e = document.createElement(t); for (const [x, y] of Object.entries(a || {})) { if (x.startsWith('on')) e[x] = y; else if (x === 'class') e.className = y; else if (x === 'html') e.innerHTML = y; else if (y != null && y !== false) e.setAttribute(x, y); } for (const c of k.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : String(c)); return e; };
+var APP = window.APP;   /* contextBridge 已經放了全域 APP：用 var 不會撞名，沒有 APP（直接開檔）也不會出錯 */
+/* ---------- 三語 ---------- */
+const LC = (APP && APP.locale) || { t: k => k, has: () => false, supports: () => false, group: () => ({}) };   /* 語言檔（locales/*.json，N3）：文字在 export.* 鍵，格式見 knowledge/設計_語言檔.md */
+let LANG = 'zh'; try { LANG = localStorage.getItem('kiri-lang') || 'zh'; } catch (e) {}
+const t = (k, ...a) => LC.has('export.' + k) ? LC.t('export.' + k, a, LANG) : k;   /* 沒這個鍵就回傳原字串（setsBox 用 t(p.key) !== p.key 判斷有沒有翻譯） */
+const MAC = /Mac/.test(navigator.platform);
+/* ---------- 主題 ---------- */
+function setTheme(d) { document.documentElement.dataset.theme = typeof d === 'string' && /^(dark|black|bluegray)$/.test(d) ? d : d === true ? 'black' : 'dark'; }   /* 橋接 dark=true＝接近黑（black）、false＝暗色（dark） */
+if (APP) { APP.on('reel:progress', x => { if (!x || x.preview) return; if (x.state === 'start') REELP = { pct: null, line: '', t0: Date.now() }; else if (x.state === 'progress') { REELP = REELP || { pct: null, line: '', t0: Date.now() }; if (x.pct != null) REELP.pct = Number(x.pct); if (x.line) REELP.line = x.line; } else { const was = REELP; REELP = null; if (was && BUSY !== 'reel_mp4') load(); } if (INFO) render(); });   /* Reels 頁按的正式輸出這裡也看得到 */
+  APP.on('theme', d => setTheme(d)); APP.on('skin', v => { document.documentElement.dataset.skin = v ? 'winamp' : ''; }); APP.call('skin_get').then(v => { document.documentElement.dataset.skin = v ? 'winamp' : ''; }).catch(() => {}); APP.on('lang', v => { if (LC.supports(v)) { LANG = v; render(); } }); APP.call('theme_get').then(d => setTheme(d === true)).catch(() => {}); }
+/* ---------- 狀態 ---------- */
+let RSET = null, COVER = null, DEST = { dir: '', def: '' }; const FNAME = {}, PLACED = {};   /* ui87：DEST＝輸出位置（export_dir）；FNAME[key]＝使用者打的主檔名；PLACED[key]＝最近一次放好的檔 */   /* RSET：Reels 專案設定（reel_data.settings）；COVER：最近一次輸出的封面 {file}|{busy} */
+let INFO = null, RS = null, LAYOUT = null, BUSY = null, ALL = false, POLL = null, REELP = null;   /* REELP：直式成片（reel_render，外殼直接跑、run_state 沒紀錄）的進度 {pct, line, t0} */
+function toast(s, ms) { const e = $('toast'); e.textContent = s; e.classList.add('on'); clearTimeout(toast._t); clearTimeout(toast._c); toast._t = setTimeout(() => { e.classList.remove('on'); toast._c = setTimeout(() => { e.textContent = ''; }, 300); }, ms || 3200); }   /* 一般訊息：role=status，自動收掉 */
+const er = (k, o) => LC.t('export.err.' + k, o || null, LANG);   /* 錯誤＝發生什麼＋下一步（整句）；原始訊息另起一行 */
+const rawLine = raw => raw ? h('span', { class: 'raw' }, er('raw', { e: String(raw).slice(0, 400) })) : null;
+let ERRFOR = '';
+function showErr(msg, raw, key) {   /* 錯誤列：role=alert、不自動消失 */
+  ERRFOR = key || ''; $('toast').classList.remove('on'); $('toast').textContent = '';
+  $('errtx').replaceChildren(h('span', {}, msg), ...[rawLine(raw)].filter(Boolean)); $('errbar').classList.add('on'); $('errX').hidden = false;
+  const pad = $('errbar').offsetHeight + 24; document.body.style.paddingBottom = pad + 'px'; document.documentElement.style.scrollPaddingBottom = pad + 'px'; $('toast').style.bottom = pad + 'px';   /* 不蓋住焦點與內容 */
+}
+function hideErr() {
+  const had = document.activeElement === $('errX'); ERRFOR = ''; $('errbar').classList.remove('on'); $('errtx').replaceChildren(); $('errX').hidden = true; document.body.style.paddingBottom = document.documentElement.style.scrollPaddingBottom = $('toast').style.bottom = '';
+  if (had) focusHome();
+}
+const FAILS = {};   /* key → {k, raw}：這個視窗裡最近一次失敗的原因，到同一項下次輸出才清掉（直式影片不寫 run_state，只能記在這裡） */
+const clearFail = key => { delete FAILS[key]; if (ERRFOR === key) hideErr(); };
+const call = async (cmd, a) => { try { return await APP.call(cmd, a || {}); } catch (e) { return { error: String(e && e.message || e) }; } };
+const reveal = async path => { const r = await call('reveal', { path }); if (r && r.error) showErr(er('reveal'), r.error); };
+async function load() {
+  if (!APP) { $('main').replaceChildren(h('div', { class: 'err' }, t('noApp', (window.APP && window.APP.name) || 'Atro'))); return; }
+  if (LAYOUT == null) { const l = await call('layout_get'); LAYOUT = l && typeof l === 'object' ? (l.mode || l.layout || '') : (typeof l === 'string' ? l : ''); }
+  const j = await call('export_info', LAYOUT ? { layout: LAYOUT } : {});
+  if (!j || j.error) { const had = $('main').contains(document.activeElement), retry = h('button', { type: 'button', class: 'btn ol', 'data-k': 'retry', onclick: () => load() }, er('retry'));
+    $('main').replaceChildren(h('div', { class: 'err' }, h('div', { role: 'alert' }, er('load'), rawLine(j && j.error)), retry)); if (had) retry.focus(); return; }
+  INFO = j; if (j.layout === 'talk' && !HINFO) HINFO = await call('export_hand_info'); mkRemember(); if (!DEST.def) { const d = await call('export_dir', { op: 'get' }); if (d && d.dir) { DEST.dir = d.dir; DEST.def = d.def; } } render();
+  if (j.layout === 'reel' || LAYOUT === 'reel') { const d = await call('reel_data'); RSET = d && !d.error && d.settings ? d.settings : (RSET || {}); if (d && typeof d.total_s === 'number') RTOT = d.total_s; RLEAD = (d && Array.isArray(d.story) && d.story[0] && +d.story[0].gap_s) || 0; render(); }   /* 平台預設與封面時間存在 reel/settings.json（reel_data 回 settings） */
+}
+const running = () => { if (REELP) return { step: 'reel_mp4', tail: REELP.line || (REELP.pct != null ? t('progress', Math.round(REELP.pct)) : ''), elapsed_s: Math.round((Date.now() - REELP.t0) / 1000) }; const st = (RS && RS.steps) || {}; const k = Object.keys(st).find(k => st[k] && st[k].state === 'running'); return k ? Object.assign({ step: k }, st[k]) : null; };
+function pct(tail) { const m = String(tail || '').match(/進度\s*(\d{1,3})\s*%|(\d{1,3}(?:\.\d)?)\s*%/g); if (!m) return null; const v = parseFloat(m[m.length - 1].replace(/[^\d.]/g, '')); return isFinite(v) && v <= 100 ? v : null; }
+function stateLabel(it) { if (it.state === 'none') return t('st_none'); if (it.state === 'done') return t('st_done') + (it.at ? sx('sepGap') + String(it.at).slice(5, 16) : ''); return t('st_' + it.state); }
+function fileRow(f) {
+  return h('button', { type: 'button', class: 'f', 'data-k': 'f', 'data-p': f.path, title: LC.t('shared.x.pair', { a: t(MAC ? 'reveal' : 'revealWin'), b: f.path }, LANG), onclick: () => reveal(f.path) }, h('span', { class: 'n' }, f.name), h('span', { class: 'z' }, f.size_mb >= 1024 ? (f.size_mb / 1024).toFixed(2) + ' GB' : f.size_mb >= 1 ? f.size_mb.toFixed(1) + ' MB' : Math.max(1, Math.round(f.size_mb * 1024)) + ' KB'));   /* 點檔名＝在 Finder／檔案總管顯示 */
+}
+/* 介面字串表（W11a 起新增／修改的文字；鍵＝用途：[中, 英, 日]；註解＝語境／字數上限；組字用 {佔位符}；1.0 前抽成語言檔） */
+
+const rx0 = k => LC.t('export.' + k, null, LANG);
+const sx = k => LC.t('shared.x.' + k, null, LANG);   /* 共用分隔符（頓號／間隔） */
+const rx = (k, o) => LC.t('export.rx.' + k, o, LANG);
+const optTxt = o => String(o).replace(/（[^（）]*）$/, '') || String(o), optTip = o => { const m = /（([^（）]*)）$/.exec(String(o)); return m ? m[1] : null; };   /* W11a #18：選項括號說明改滑過說明（值不變，舊專案照讀） */
+const OPTK = { '自動（依畫質）': 'brAuto', '100 Mbps（母帶級）': 'br100', '50 Mbps（高）': 'br50', '35 Mbps（4K 上傳建議）': 'br35', '16 Mbps（1080p 上傳建議）': 'br16', '8 Mbps（小檔）': 'br8', '高品質': 'qHigh', '標準': 'qStd', '小檔案': 'qSmall', 'H.265／HEVC（MP4）': 'hevc', 'PCM（無壓縮）': 'pcm' };   /* 左邊＝專案裡存的值（不改）；右邊＝顯示字的鍵 export.opt.*／optTip.* */
+const optShow = o => OPTK[o] ? LC.t('export.opt.' + OPTK[o], null, LANG) : optTxt(o);
+const optHint = o => OPTK[o] ? (LC.has('export.optTip.' + OPTK[o]) ? LC.t('export.optTip.' + OPTK[o], null, LANG) : null) : optTip(o);
+function setsBox() {
+  const S = INFO.settings || {}; const P = (S.params || []);
+  const box = h('div', { class: 'sets' });
+  for (const p of P) {
+    if (p.key === 'platform') continue;   /* exp12：平台用上面的 icon 鈕選 */
+    const name = t(p.key) !== p.key ? t(p.key) : p.short || p.label;
+    const sel = h('select', { class: 'btn', 'data-k': p.key, title: LC.has('export.hint.' + p.key) ? LC.t('export.hint.' + p.key, null, LANG) : name, onchange: async () => {
+      const had = document.activeElement === sel; sel.disabled = true; const params = {}; params['p' + p.idx] = sel.value;
+      const doc = Object.assign({ params, updated: new Date().toISOString() }, S.doc || {}); doc.params = params; if (!doc.status) delete doc.status;
+      const r = await call('save_edit', { project: INFO.proj, module: S.module || 'deliver.export', doc }); sel.disabled = false;
+      if (r && r.ok) { toast(t('saved') + name + ' → ' + optShow(sel.value)); p.value = sel.value; S[p.key] = sel.value; } else { sel.value = p.value; showErr(er('save', { name }), r && (r.error + ' ' + (r.detail || ''))); }
+      if (had && document.activeElement === document.body) sel.focus();
+    } }, ...(p.options || []).map(o => h('option', { value: o, selected: o === p.value ? '' : null, title: optHint(o) }, optShow(o))));
+    if (p.options && !p.options.includes(p.value)) sel.prepend(h('option', { value: p.value, selected: '' }, optShow(p.value)));
+    box.append(h('label', {}, name, sel));
+  }
+  box.append(h('div', { class: 'sub', title: S.out_dir || '' }, t('setsNote', String(S.out_dir || 'exports').split(/[\\/]/).filter(Boolean).pop(), S.size || '')));   /* 只顯示資料夾名，完整路徑放提示 */
+  return box;
+}
+function reelBox() {   /* Reels：比例／封面時間在「短片編輯」的「功能 › 整支影片」改（W11a #8：只在一處編輯）；這裡唯讀＋「去改」，封面 JPG 照樣在這裡輸出。平台 exp12 起在這個視窗選（reelPub） */
+  const S = RSET || {}, ex = S.export || {}, box = h('div', { class: 'sets', 'data-k': 'reelbox' });
+  const goEdit = (tile, lab) => h('button', { type: 'button', class: 'btn link', 'data-k': 'goto-' + tile, title: rx('goEditTip'), 'aria-label': rx('goEditOf', { name: lab }), onclick: async () => { const r = await call('reel_goto', { tile }); if (!r || r.error) showErr(er('goto'), r && r.error); } }, rx('goEdit'));
+  const ro = (k, lab, val, tile, tip) => box.append(h('div', { class: 'fld' }, h('span', {}, lab), h('div', { class: 'ro', 'data-k': k, title: tip || null, style: 'display:flex;gap:10px;align-items:center;min-height:36px' }, h('span', {}, val), goEdit(tile, lab))));
+  const asp = reelLand() ? [landAsp(reelGeo())] : (ex.aspects && ex.aspects.length ? ex.aspects : ['9:16']);
+  ro('aspects', rx('asp'), asp.join(sx('sepList')), 'asp', rx('aspTip'));
+  const ct = ex.cover_t;
+  ro('cover_t', rx('cover'), rx('coverAt', { s: ct == null ? '0' : Math.round(ct * 100) / 100 }), 'cov');
+  const cb = h('button', { type: 'button', class: 'btn', title: rx('coverRunTip'), 'data-k': 'cover', disabled: BUSY || running() || (COVER && COVER.busy) ? '' : null, onclick: async () => {
+    clearFail('cover'); COVER = { busy: true }; render(); const r = await call('reel_render', { cover: true });
+    if (r && r.ok && r.file) { COVER = { file: r.file }; toast(rx0('coverSaved') + String(r.file).split(/[\\/]/).pop()); }
+    else { COVER = null; if (r && r.running) toast(t('busy')); else if (r && r.cancelled) toast(er('cancelled')); else { FAILS.cover = { k: 'cover', raw: (r && r.error) || '' }; showErr(er('cover'), r && r.error, 'cover'); } }
+    render();
+  } }, COVER && COVER.busy ? t('running') : rx('coverRun'));
+  box.append(h('div', { class: 'fld' }, h('span', {}, rx('coverImg')), cb));
+  if (FAILS.cover) box.append(h('div', { class: 'det failed', 'data-k': 'coverfail', style: 'grid-column:1/-1' }, er('cover'), rawLine(FAILS.cover.raw)));
+  if (COVER && COVER.file) box.append(h('div', { class: 'f', style: 'grid-column:1/-1;display:flex;gap:10px;align-items:center' }, h('span', { class: 'n', title: COVER.file }, String(COVER.file).split(/[\\/]/).pop()), h('button', { type: 'button', class: 'btn link', 'data-k': 'cover-reveal', onclick: () => reveal(COVER.file) }, t(MAC ? 'reveal' : 'revealWin'))));
+  try {   /* 響度摘要：短片編輯「整支影片→音訊→響度」量過才有（localStorage reel.loud.last，同一專案才顯示） */
+    const Lq = JSON.parse(localStorage.getItem('reel.loud.last') || 'null'), rs = Lq && Lq.res;
+    if (rs && typeof rs.integrated === 'number' && INFO && String(Lq.proj || '') === String(INFO.proj || '').replace(/\\/g, '/')) {
+      const f = v => typeof v === 'number' ? v.toFixed(1) : '—', hm = new Date(Lq.t), tm = ('0' + hm.getHours()).slice(-2) + ':' + ('0' + hm.getMinutes()).slice(-2), good = rs.pass && !Lq.stale;
+      box.append(h('div', { class: 'sub', 'data-k': 'loud', style: 'color:var(' + (Lq.stale ? '--warn' : good ? '--ok' : '--warn') + ')' }, LC.t('export.loud', { tm, i: f(rs.integrated), p: f(rs.true_peak), tail: rx0(Lq.stale ? 'loudStale' : rs.pass ? 'loudPass' : 'loudAuto') }, LANG)));
+    }
+  } catch (e) {}
+  return box;
+}
+function destBox(it) {   /* ui87：檔名（預設＝現在的主檔名）＋位置（預設 exports；選擇位置…／回預設） */
+  const base = INFO.base || '';
+  const inp = h('input', { type: 'text', 'data-k': 'fname-' + it.key, value: FNAME[it.key] != null ? FNAME[it.key] : base, spellcheck: 'false', title: rx('fnameTip'), 'aria-label': rx('fname'), oninput: e => { FNAME[it.key] = e.target.value; } });
+  const isDef = !DEST.dir || DEST.dir === DEST.def;
+  const dirT = h('span', { class: 'dir', title: DEST.dir || '' }, '\u200e' + (DEST.dir || ''));
+  const pick = h('button', { class: 'btn', type: 'button', 'data-k': 'pickdir', title: rx('pickTip'), onclick: async () => { const j = await call('export_dir', { op: 'pick' }); if (j && j.picked) { DEST.dir = j.dir; DEST.def = j.def; render(); } else if (j && j.error) showErr(er('dir'), j.error); } }, rx('pick'));
+  const rst = isDef ? null : h('button', { class: 'btn', type: 'button', 'data-k': 'defdir', title: rx('defDirTip'), onclick: async () => { const j = await call('export_dir', { op: 'reset' }); if (j && j.dir) { DEST.dir = j.dir; DEST.def = j.def; render(); } else if (j && j.error) showErr(er('dir'), j.error); } }, rx('defDir'));
+  return h('div', { class: 'dest' }, h('span', {}, rx('fname')), inp, h('span', { class: 'suf' }, rx('suffix')), h('span', {}, rx('where')), dirT, h('span', { class: 'acts' }, pick, rst));
+}
+async function placeAfter(it, t0) {   /* 跑完：這次新產生的檔（時間 ≥ 開始前 2 秒）照使用者的檔名／位置放好 */
+  const base = INFO.base || '', name = String(FNAME[it.key] != null ? FNAME[it.key] : base).trim() || base, dir = DEST.dir || DEST.def;
+  const cur = (INFO.items || []).find(x => x.key === it.key); const fl = ((cur && cur.files) || []).filter(f => { const at = Date.parse(String(f.at || '').replace(' ', 'T')); return isFinite(at) && at >= t0 - 2000; }).map(f => f.path);
+  if (!fl.length) return null;
+  const j = await call('export_place', Object.assign({ key: it.key, files: fl, base, name, dir }, window.__placeConflict ? { conflict: window.__placeConflict } : {}));   /* __placeConflict＝測試用（不開對話框） */
+  if (j && j.ok) { PLACED[it.key] = j.placed.map(x => x.to); toast(rx('placed', { f: j.placed.map(x => x.to.split(/[\\/]/).pop()).join(sx('sepList')) }), 6000); await load(); }
+  else if (j && j.canceled) toast(rx('placeCancel'), 5000); else { FAILS[it.key] = { k: 'place', raw: (j && j.error) || '' }; showErr(er('place', { btn: runLabel(it.key) }), j && j.error, it.key); render(); }
+  return j;
+}
+const TG_ALL = [['fcp', 'tgFcp'], ['fcp_mc', 'tgFcpMc'], ['premiere', 'tgPr']], TGKEY = 'kacha.export.targets';
+function tgNow() {   /* 目前勾的格式：專案設定值；取不到就用上次記住的 */
+  const tg = INFO && INFO.settings && INFO.settings.targets; let v = tg && Array.isArray(tg.value) ? tg.value : null;
+  if (!v) { try { v = JSON.parse(localStorage.getItem(TGKEY) || 'null'); } catch (e) {} }
+  return Array.isArray(v) ? v : ['premiere', 'fcp', 'fcp_mc'];
+}
+const TG = () => (INFO && INFO.layout === 'reel' ? TG_ALL.filter(([k]) => k !== 'fcp_mc') : TG_ALL);   /* 短片時間軸是單軌，沒有 Final Cut 多機位版 */
+const tgOk = () => TG().some(([k]) => tgNow().includes(k));
+function targetsBox() {
+  const tg = INFO.settings.targets, cur = tgNow(), box = h('div', { class: 'tgs', 'data-k': 'targets' });
+  box.append(h('span', { class: 'tgl' }, rx('tgPick')));
+  for (const [k, lab] of TG()) {
+    const cb = h('input', { type: 'checkbox', 'data-k': 'tg-' + k, checked: cur.includes(k), onchange: async () => {
+      const on = TG().map(([x]) => x).filter(x => document.querySelector('input[data-k="tg-' + x + '"]').checked), keep = tgNow().filter(x => !TG().some(([y]) => y === x));   /* resolve／otio 等沒列在這裡的值原樣保留 */
+      const val = on.concat(keep); tg.value = val; try { localStorage.setItem(TGKEY, JSON.stringify(val)); } catch (e) {}
+      render(); const params = {}; params['p' + tg.idx] = val;
+      const r = await call('save_edit', { project: INFO.proj, module: tg.module, doc: { params, updated: new Date().toISOString() } });
+      if (!(r && r.ok)) showErr(er('save', { name: rx('tgPick') }), r && (r.error + ' ' + (r.detail || '')));
+    } });
+    box.append(h('label', { class: 'tgi' }, cb, rx(lab)));
+  }
+  box.append(helpQ(rx('tgTip')));   /* colfix：整條調色的做法（同事回報：多機被切成一段段、調色麻煩） */
+  if (!tgOk()) box.append(h('span', { class: 'tgw' }, rx('tgNone')));
+  return box;
+}
+const MKKEY = 'kacha.export.markers';
+const mkSave = async v => { const mk = INFO.settings.markers; mk.value = v; mk.explicit = true; const params = {}; params['p' + mk.idx] = v;
+  const r = await call('save_edit', { project: INFO.proj, module: mk.module, doc: { params, updated: new Date().toISOString() } });
+  if (!(r && r.ok)) showErr(er('save', { name: rx('mkOn') }), r && (r.error + ' ' + (r.detail || ''))); return r; };
+function mkRemember() {   /* colfix：記住上次的選擇——這個專案沒自己設過、跟上次選的不一樣＝照上次的存進專案（勾選框看得到結果） */
+  const mk = INFO && INFO.settings && INFO.settings.markers; if (!mk || mk.explicit) return; let v = null; try { v = localStorage.getItem(MKKEY); } catch (e) {}
+  if ((v === '1' || v === '0') && (v === '1') !== (mk.value !== false)) mkSave(v === '1');
+}
+function markersBox() {   /* colfix：〔含標記〕——deliver.project.markers（Premiere／Final Cut 兩種格式都照它） */
+  const mk = INFO.settings.markers, box = h('div', { class: 'tgs', 'data-k': 'markers' });
+  const cb = h('input', { type: 'checkbox', 'data-k': 'mk-on', checked: mk.value !== false, onchange: () => { try { localStorage.setItem(MKKEY, cb.checked ? '1' : '0'); } catch (e) {} mkSave(cb.checked); } });
+  box.append(h('label', { class: 'tgi' }, cb, rx('mkOn')), helpQ(rx('mkTip')));
+  return box;
+}
+function driftRow() {   /* colfix：修正影音漂移會把素材切段（調色麻煩）——說明＋〔改成不切〕（同頂列漂移詢問的「不切」：drift_answer，設定改了自動重算） */
+  const d = INFO.settings.drift, row = h('div', { class: 'prow sub', 'data-k': 'drift' }, ico('info'), h('span', {}, rx('driftCut', { n: d.chunks })), helpQ(rx('driftTip')));
+  row.append(h('button', { type: 'button', class: 'btn', 'data-k': 'drift-keep', onclick: async ev => { ev.currentTarget.disabled = true;
+    const r = await call('drift_answer', { fix: false }); if (r && r.ok) { d.on = false; toast(rx('driftKept'), 6000); render(); } else { showErr(er('save', { name: rx('driftKeep') }), r && r.error); render(); } } }, rx('driftKeep')));
+  return row;
+}
+const WARNS = {};   /* exp0 K4：最近一次輸出回報的 warnings（reel_render 最後一行 JSON）；下次開始輸出就清掉 */
+function dnBox(it) {   /* N3：AI 降噪背景處理還沒做完＝現在輸出會用原音；〔等它做完〕＝做完自動輸出（run_pipeline --wait-dn） */
+  const d = (INFO && INFO.dn) || {}, its = d.items || []; if (!its.length) return null;
+  const box = h('div', { class: 'dnw', 'data-k': 'dn-wait', role: 'status' }, ico('warn'), h('div', { class: 'tx' }, ...its.map(x => h('div', {}, LC.t('export.dnWait', { name: x.name, pct: x.pct }, LANG)))));
+  box.append(h('button', { type: 'button', class: 'btn', 'data-k': 'dn-wait-go', title: t('dnWaitTip'), disabled: running() || BUSY ? '' : null, onclick: () => runOne(it, false, true) }, t('dnWaitBtn')));
+  return box;
+}
+function warnBox(ws) { return h('div', { class: 'hck', 'data-k': 'warnings' }, h('div', { class: 'hd2 wn ic' }, ico('warn'), rx0('warnHead').replace('{0}', ws.length)), h('ul', {}, ...ws.map(w => h('li', { class: 'wn' }, String(w))))); }
+/* ---------- exp12（輸出介面第 1～2 期）：「發佈影片｜交給剪輯軟體」兩條路徑；平台在這裡複選（編輯器唯讀）；摘要、檢查、輸出後動作。規格數字一律來自 core/export_presets.json（INFO.presets） ---------- */
+const pt = (k, o) => LC.t('export.pub.' + k, o || null, LANG);
+const ICO = {   /* 16px 線條圖示（stroke 1.6、currentColor）；平台圖示是自繪簡化版，不是官方 logo */
+  ig: '<rect x="2.5" y="2.5" width="11" height="11" rx="3.2"/><circle cx="8" cy="8" r="2.6"/><circle cx="11.3" cy="4.7" r=".5"/>',
+  tiktok: '<path d="M9.3 2.5v7.6a2.4 2.4 0 1 1-2.4-2.4"/><path d="M9.3 2.5c.4 1.8 1.7 3 3.4 3.2"/>',
+  shorts: '<rect x="4" y="1.8" width="8" height="12.4" rx="2"/><path d="M7 6.3v3.4l2.8-1.7z"/>',
+  fb: '<circle cx="8" cy="8" r="5.8"/><path d="M8.9 13.8V7.4a1.6 1.6 0 0 1 1.6-1.6h.8M7 9h3.6"/>',
+  youtube: '<rect x="1.8" y="3.6" width="12.4" height="8.8" rx="2.6"/><path d="M6.8 6.2v3.6l3-1.8z"/>',
+  custom: '<path d="M3 4.5h10M3 8h10M3 11.5h10"/><circle cx="6" cy="4.5" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5" cy="11.5" r="1.3"/>',
+  share: '<path d="M8 2.5v7.5M5.3 5.2 8 2.5l2.7 2.7"/><path d="M4.5 7.5H3.8a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1h-.7"/>',
+  copy: '<rect x="5.2" y="5.2" width="8.3" height="8.3" rx="1.4"/><path d="M10.8 5.2V3.5a1 1 0 0 0-1-1H3.5a1 1 0 0 0-1 1v6.3a1 1 0 0 0 1 1h1.7"/>',
+  reveal: '<path d="M1.8 4.2a1 1 0 0 1 1-1h3.3l1.5 1.6h5.6a1 1 0 0 1 1 1v6.7a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z"/>',
+  play: '<circle cx="8" cy="8" r="6"/><path d="M6.8 5.6v4.8L10.6 8z"/>',
+  upload: '<path d="M8 10.5V3M5.2 5.8 8 3l2.8 2.8M3 10.5v1.7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1.7"/>',
+  help: '<circle cx="8" cy="8" r="6"/><path d="M6.4 6.3a1.7 1.7 0 1 1 2.3 1.6c-.5.2-.7.6-.7 1.1v.4"/><circle cx="8" cy="11.4" r=".4"/>',
+  handoff: '<path d="M2.5 8h10M8.8 4.3 12.5 8l-3.7 3.7"/>', x: '<path d="M4 4l8 8M12 4l-8 8"/>', ok: '<path d="M3.5 8.4 6.5 11.3 12.5 4.8"/>', warn: '<path d="M8 2.6 14 13H2z"/><path d="M8 6.6v3M8 11.3v.2"/>', info: '<circle cx="8" cy="8" r="6"/><path d="M8 7.3v4M8 5v.2"/>'
+};
+const ico = k => { const s = document.createElement('span'); s.className = 'ico'; s.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICO[k] || '') + '</svg>'; return s; };
+const ibtn = (k, tip, on, dk, dp) => h('button', { type: 'button', class: 'btn ib', 'data-k': dk || null, 'data-p': dp || null, title: tip, 'aria-label': tip, onclick: on }, ico(k));
+const helpQ = tip => h('span', { class: 'q', 'data-k': 'q', 'data-p': tip, tabindex: '0', role: 'img', title: tip, 'aria-label': tip }, ico('help'));
+const PRE = () => (INFO && INFO.presets) || { targets: {}, reel: [], talk: [] };
+const TGT = k => PRE().targets[k] || {};
+const pName = k => TGT(k).name || k;
+const fmtMB = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb >= 10 ? Math.round(mb) + ' MB' : mb.toFixed(1) + ' MB';
+const fmtS = s => { s = Math.round(s); return s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + ' ' + t('sec'); };
+let HINFO = null, HBUSY = false;   /* exphand：第三項〔交給影片剪輯〕的狀態（export_hand_info）與交出中旗標 */
+let TAB = null, CHK = false, RTOT = null, RLEAD = 0;   /* RLEAD＝第一段前面的空白（reelgap：時間軸上第一段的起點；整支輸出從這裡開始） */   /* TAB＝pub｜nle（每專案記住）；CHK＝檢查清單展開；RTOT＝短片總長（reel_data.total_s） */
+const tabKey = () => 'kacha.export.tab:' + ((INFO && INFO.proj) || '');
+const handOn = () => !!(INFO && INFO.layout === 'talk' && HINFO && !HINFO.na && !HINFO.error);   /* 只有訪談母專案有第三項；子專案／短片／字幕版面沒有 */
+function tabNow() { if (TAB === 'hand' && !handOn()) TAB = null; if (TAB) return TAB; let v = null; try { v = localStorage.getItem(tabKey()); } catch (e) {} TAB = v === 'pub' || v === 'nle' || (v === 'hand' && handOn()) ? v : (INFO && INFO.layout === 'reel' ? 'pub' : 'nle'); return TAB; }   /* 短片預設發佈、訪談預設交棒，之後記住 */
+function setTab(v) { TAB = v; try { localStorage.setItem(tabKey(), v); } catch (e) {} render(); const b = document.querySelector('[data-k="tab-' + v + '"]'); if (b) b.focus(); }
+const PUBK = it => it.key === 'mp4' || it.key === 'reel_mp4';
+function tabsBar() {
+  const mk = (v, lab) => h('button', { type: 'button', role: 'tab', class: 'tab', 'data-k': 'tab-' + v, 'aria-selected': String(tabNow() === v), tabindex: tabNow() === v ? '0' : '-1', onclick: () => setTab(v),
+    onkeydown: e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const ks = handOn() ? ['pub', 'nle', 'hand'] : ['pub', 'nle']; setTab(ks[(ks.indexOf(v) + (e.key === 'ArrowRight' ? 1 : ks.length - 1)) % ks.length]); } } }, lab);
+  return h('div', { class: 'tabs', role: 'tablist', 'aria-label': pt('tabsAria') }, mk('pub', pt('tabPub')), mk('nle', pt('tabNle')), handOn() ? mk('hand', pt('tabHand')) : null);
+}
+/* 平台：短片＝reel 清單複選（至少一個；存 reel/settings.json export.platforms，經 main.js export_platforms）；訪談＝YouTube｜自訂 */
+/* 輸出範圍（時間軸入點／出點，存 settings.range；全部／只輸出範圍存 settings.export.range_on）。有範圍且選「只輸出範圍」＝長度與大小估算都照範圍算 */
+const rngOf = () => { const S = RSET || {}, r = S.range, ld = RLEAD; if (!r || (r.in_s == null && r.out_s == null) || RTOT == null) return null;   /* reelgap：入點可在開頭空白裡、出點可超過最後一段（補黑）＝長度照入出點算 */
+  const a = r.in_s == null ? ld : Math.max(0, r.in_s), b = r.out_s == null ? RTOT + ld : r.out_s; return b - a > 0.01 ? { a, b, len: b - a } : null; };
+const rngOn = () => !(RSET && RSET.export && RSET.export.range_on === false) && !!rngOf();   /* reelgap：設了入出點＝預設只輸出範圍；選過「全部」才輸出整支 */
+const reelOutLen = () => rngOn() ? rngOf().len : RTOT;
+const fmtR = s => { const m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0'); };
+async function setRangeOn(on) {
+  RSET = Object.assign({}, RSET || {}, { export: Object.assign({}, (RSET && RSET.export) || {}, { range_on: !!on }) }); render();
+  const r = await call('export_platforms', { range_on: !!on, label: rx('range') });
+  if (!r || r.error || r.ok === false) { showErr(er('save', { name: rx('range') }), r && (r.error || (r.errors || []).join(', '))); load(); }
+  else if (r.settings) { RSET = r.settings; render(); }
+}
+function rangeRow() {   /* 全部／只輸出範圍：短片成片與交棒檔共用；沒設入出點時「只輸出範圍」按不了（說明怎麼設） */
+  const R = rngOf(), on = rngOn(), mk = (k, lab, pressed, click, tip, dis) => h('button', { type: 'button', class: 'chip', 'data-k': 'range-' + k, 'aria-pressed': String(!!pressed), title: tip || null, disabled: dis ? '' : null, onclick: click }, h('span', {}, lab));
+  return h('div', { class: 'prow', 'data-k': 'range' }, h('span', { class: 'pl' }, rx('range')),
+    h('div', { class: 'chips', role: 'group', 'aria-label': rx('range') }, mk('all', rx('rangeAll'), !on, () => setRangeOn(false)), mk('sel', rx('rangeSel'), on, () => setRangeOn(true), R ? null : rx('rangeNone'), !R)),
+    h('span', { class: 'sub', 'data-k': 'range-info' }, R ? rx('rangeInfo', { a: fmtR(R.a), b: fmtR(R.b), len: fmtR(R.len) }) : rx('rangeNone')), helpQ(rx('rangeTip')));
+}
+const reelPlats = () => { const ex = (RSET && RSET.export) || {}, ks = PRE().reel || []; const pl = Array.isArray(ex.platforms) ? ex.platforms : [ex.preset || ks[0]]; const o = ks.filter(k => pl.indexOf(k) >= 0); return o.length ? o : ks.slice(0, 1); };
+function limTip(k) { const L = TGT(k).limits || {}; return pName(k) + (L.rec_s ? '・' + pt('recTip', { s: fmtS(L.rec_s) }) : '') + (L.max_s ? '・' + pt('maxTip', { s: fmtS(L.max_s) }) : ''); }
+function chip(k, on, click, tip) { return h('button', { type: 'button', class: 'chip', 'data-k': 'plat-' + k, 'aria-pressed': String(!!on), title: tip || pName(k), onclick: click }, ico(TGT(k).icon || k), h('span', {}, k === 'custom' ? pt('custom') : pName(k))); }
+async function togglePlat(k) {
+  const cur = reelPlats(), nx = cur.indexOf(k) >= 0 ? cur.filter(x => x !== k) : cur.concat(k);
+  if (!nx.length) { toast(pt('needOne')); return; }
+  const ord = (PRE().reel || []).filter(x => nx.indexOf(x) >= 0);
+  RSET = Object.assign({}, RSET || {}, { export: Object.assign({}, (RSET && RSET.export) || {}, { platforms: ord, preset: ord[0] }) }); render();
+  const r = await call('export_platforms', { platforms: ord, label: rx('plat') });
+  if (!r || r.error || r.ok === false) { showErr(er('save', { name: rx('plat') }), r && (r.error || (r.errors || []).join(', '))); load(); }
+  else if (r.settings) { RSET = r.settings; render(); }
+}
+function reelGeo() { const m = /(\d+)\D+(\d+)\s+([\d.]+)/.exec(String((INFO && INFO.settings && INFO.settings.size) || '')); return m ? { w: +m[1], h: +m[2], fps: +m[3] } : { w: 1080, h: 1920, fps: 30 }; }
+/* H1：橫式影片剪輯＝沒有直式平台：只出專案尺寸、碼率照 YouTube 參數表（= reel_render／common.talk_youtube） */
+const reelLand = () => { const G = reelGeo(); return G.w > G.h; };
+const landAsp = G => Math.abs(G.w / G.h - 16 / 9) < 0.01 ? '16:9' : G.w + '×' + G.h;
+function landMbps(G) { const tb = ((TGT('youtube').video || {}).mbps_by_h) || {}, hs = Object.keys(tb).map(Number).sort((a, b) => a - b), k = hs.find(x => Math.min(G.w, G.h) <= x) || hs[hs.length - 1]; return (tb[k] || {})[G.fps > 30.5 ? '60' : '30'] || 8; }
+function reelMbps(ks, fps) { const tier = fps > 30.5 ? '60' : '30'; return Math.max(...ks.map(k => ((TGT(k).video || {}).mbps || {})[tier] || 8)); }   /* = reel_text.mbps_for */
+function lenChecks(tot, ks) { const out = []; for (const k of ks) { const L = TGT(k).limits || {}; if (L.max_s && tot > L.max_s + 1e-6) out.push([k, 'max', L.max_s]); else if (L.rec_s && tot > L.rec_s + 1e-6) out.push([k, 'rec', L.rec_s]); } return out; }   /* = reel_text.length_checks */
+function reelChecks() {
+  const ks = reelPlats(), G = reelGeo(), tot = reelOutLen() || 0, C = [], aud = (RSET && RSET.audio) || {};
+  const land = G.w > G.h, lc = land ? [] : lenChecks(tot, ks);
+  for (const [k, tier, lim] of lc) C.push({ lv: 'warn', text: pt(tier === 'max' ? 'lenMax' : 'lenRec', { t: fmtS(tot), p: pName(k), s: fmtS(lim) }) });
+  if (!lc.length && tot) C.push({ lv: 'ok', text: pt('lenOk', { t: fmtS(tot) }) });
+  if (!land && (G.w !== 1080 || G.h !== 1920)) C.push({ lv: 'warn', text: pt('sizeWarn', { w: G.w, h: G.h }) }); else C.push({ lv: 'ok', text: pt('sizeOk', { w: G.w, h: G.h, f: Math.round(G.fps * 100) / 100 }) });
+  if (!land && ks.length > 1) C.push({ lv: 'info', text: pt('common', { p: ks.map(pName).join(sx('sepList')) }) });
+  let L = null; try { const Lq = JSON.parse(localStorage.getItem('reel.loud.last') || 'null'); if (Lq && Lq.res && String(Lq.proj || '') === String(INFO.proj || '').replace(/\\/g, '/') && !Lq.stale && typeof Lq.res.integrated === 'number') L = Lq.res; } catch (e) {}
+  if (aud.loudnorm === false) C.push({ lv: 'warn', text: pt('loudOff') }); else if (L) C.push({ lv: L.pass ? 'ok' : 'info', text: pt('loudMeas', { i: L.integrated.toFixed(1) }) }); else C.push({ lv: 'info', text: pt('loudAuto', { n: aud.lufs != null ? aud.lufs : (TGT(ks[0]).audio || {}).lufs }) });
+  return C;
+}
+function talkChecks() {
+  const P = (INFO && INFO.pub) || {}, C = [], yt = P.platform === 'youtube', L = TGT('youtube').limits || {};
+  if (yt && L.max_s && P.total_s > L.max_s) C.push({ lv: 'warn', text: pt('lenMax', { t: fmtS(P.total_s), p: pName('youtube'), s: fmtS(L.max_s) }) }); else if (P.total_s) C.push({ lv: 'ok', text: pt('lenOk', { t: fmtS(P.total_s) }) });
+  C.push(P.bus_on ? { lv: 'ok', text: pt('talkLoudOn', { n: (TGT('youtube').audio || {}).lufs }) } : { lv: 'warn', text: pt('talkLoudOff') });
+  if (P.srt) C.push({ lv: yt ? 'ok' : 'info', text: pt(yt ? 'srtSide' : 'srtBurn') });
+  for (const m of P.media || []) {   /* exportsync：輸出前素材檢查（export_info → common.media_check）；幀率不同只建議：已剪過的專案（locked）不能改幀率 */
+    if (m.k === 'fpsDiff') C.push({ lv: 'warn', text: pt('fpsDiff', { c: m.cam, s: m.src, o: m.out }) + sx('sepGap') + (P.locked ? pt('fpsLocked') : pt('fpsAdvise', { s: m.src })) });
+    else if (m.k === 'camMix') C.push({ lv: 'info', text: pt('camMix', { l: m.fps.join(' / '), o: m.out }) });
+    else if (m.k === 'vfr') C.push({ lv: 'info', text: pt('vfr', { c: m.cam }) });
+    else if (m.k === 'sr') C.push({ lv: 'info', text: pt('sr', { r: m.rate }) });
+    else if (m.k === 'fpsOk') C.push({ lv: 'ok', text: pt('fpsOk', { o: m.out }) });
+  }
+  C.push({ lv: 'info', text: pt('tsAuto') });
+  return C;
+}
+function checkBlock(C) {
+  const n = { ok: 0, warn: 0, info: 0 }; C.forEach(c => { n[c.lv] = (n[c.lv] || 0) + 1; });
+  const head = h('button', { type: 'button', class: 'btn link chkh', 'data-k': 'checks', 'aria-expanded': String(CHK), onclick: () => { CHK = !CHK; render(); } }, ico('ok'), String(n.ok), n.warn ? ico('warn') : null, n.warn ? String(n.warn) : null, h('span', { class: 'mute' }, CHK ? pt('collapse') : pt('expand')));
+  const row = h('div', { class: 'prow' }, h('span', { class: 'pl' }, pt('check')), head);
+  if (!CHK) return [row];
+  const list = h('ul', { class: 'chk', 'data-k': 'checklist' }, ...C.map(c => h('li', { class: c.lv }, ico(c.lv), h('span', {}, c.text))));
+  return [row, list, h('div', { class: 'sub vf' }, pt('verified', { d: PRE().verified || '' }))];
+}
+function reelPub() {
+  const ks = reelPlats(), box = h('div', { class: 'pub', 'data-k': 'pub-reel' }), G = reelGeo();
+  const land = G.w > G.h;
+  if (!land) box.append(h('div', { class: 'prow' }, h('span', { class: 'pl' }, rx('plat')), h('div', { class: 'chips', role: 'group', 'aria-label': rx('plat') }, ...(PRE().reel || []).map(k => chip(k, ks.indexOf(k) >= 0, () => togglePlat(k), limTip(k)))), helpQ(pt('platHelp'))));
+  const asp = land ? [landAsp(G)] : (RSET && RSET.export && RSET.export.aspects && RSET.export.aspects.length ? RSET.export.aspects : ['9:16']), mb = reelOutLen() ? ((land ? landMbps(G) : reelMbps(ks, G.fps)) * 1e6 + 256e3) * reelOutLen() / 8 / 1048576 : null;
+  box.append(h('div', { class: 'prow', 'data-k': 'summary' }, h('span', { class: 'pl' }, pt('out')), h('span', {}, pt('sumReel', { n: asp.length, a: asp.join(sx('sepList')), w: G.w, h: G.h, mb: mb == null ? '—' : fmtMB(mb) }) + (!land && ks.length > 1 ? sx('sepGap') + pt('shared', { p: ks.map(pName).join(sx('sepList')) }) : ''))));
+  box.append(...checkBlock(reelChecks()));
+  return box;
+}
+async function setTalkPlat(v) {
+  const S = INFO.settings || {}, p = (S.params || []).find(x => x.key === 'platform'); if (!p) return;
+  INFO.pub.platform = v; render(); const params = {}; params['p' + p.idx] = v;
+  const r = await call('save_edit', { project: INFO.proj, module: S.module || 'deliver.export', doc: { params, updated: new Date().toISOString() } });
+  if (!(r && r.ok)) showErr(er('save', { name: rx('plat') }), r && (r.error + ' ' + (r.detail || ''))); await load();
+}
+function talkPub(sets) {
+  const P = (INFO && INFO.pub) || {}, yt = P.platform === 'youtube', box = h('div', { class: 'pub', 'data-k': 'pub-talk' });
+  box.append(h('div', { class: 'prow' }, h('span', { class: 'pl' }, rx('plat')), h('div', { class: 'chips', role: 'group', 'aria-label': rx('plat') }, chip('youtube', yt, () => setTalkPlat('youtube'), pt('ytTip')), chip('custom', !yt, () => setTalkPlat('custom'), pt('customTip'))), helpQ(pt('talkHelp'))));
+  if (yt && P.youtube) { const mbps = parseFloat(P.youtube.bitrate) || 8, mb = P.total_s ? (mbps * 1e6 + 320e3) * P.total_s / 8 / 1048576 : null;
+    box.append(h('div', { class: 'prow', 'data-k': 'summary' }, h('span', { class: 'pl' }, pt('out')), h('span', {}, pt('sumTalk', { w: P.w, h: P.h, f: P.fps, b: mbps, mb: mb == null ? '—' : fmtMB(mb) }) + (P.srt ? sx('sepGap') + pt('srtSide') : '')))); }
+  const adv = h('details', { class: 'adv', 'data-k': 'adv', open: yt ? null : '' }, h('summary', { 'data-k': 'adv-sum' }, pt('adv') + (yt ? sx('sepGap') + pt('advOff') : '')), sets);
+  box.append(...checkBlock(talkChecks()), adv);
+  return box;
+}
+/* 完成後的檔案列：可直接拖出去（拖到 LINE、瀏覽器上傳框、AirDrop 視窗）；分享（Mac 系統分享選單／Windows 複製檔案）、顯示位置、播放 */
+function fileRowPub(f) {
+  return h('div', { class: 'f fp', draggable: 'true', 'data-k': 'file', title: pt('dragTip'), ondragstart: e => { e.preventDefault(); call('export_file_drag', { path: f.path }); } },
+    h('span', { class: 'n', title: f.path }, f.name), h('span', { class: 'z' }, f.size_mb >= 1024 ? (f.size_mb / 1024).toFixed(2) + ' GB' : f.size_mb >= 1 ? f.size_mb.toFixed(1) + ' MB' : Math.max(1, Math.round(f.size_mb * 1024)) + ' KB'),
+    h('span', { class: 'acts' },
+      ibtn(MAC ? 'share' : 'copy', MAC ? pt('share') : pt('copyWin'), async () => { const r = await call('export_file_share', { path: f.path }); if (r && r.error) showErr(er('share', { btn: t(MAC ? 'reveal' : 'revealWin') }), r.error); else if (r && r.copied) toast(pt('copied')); }, 'share', f.path),
+      ibtn('reveal', t(MAC ? 'reveal' : 'revealWin'), () => reveal(f.path), 'reveal', f.path),
+      /\.(mp4|mov|m4v)$/i.test(f.name) ? ibtn('play', pt('play'), async () => { const r = await call('export_file_play', { path: f.path }); if (r && r.error) showErr(er('play', { btn: t(MAC ? 'reveal' : 'revealWin') }), r.error); }, 'play', f.path) : null));
+}
+function uploadRow(ks) { return h('div', { class: 'prow', 'data-k': 'upload' }, h('span', { class: 'pl' }, pt('upload')), h('div', { class: 'chips' }, ...ks.map(k => h('button', { type: 'button', class: 'btn ol sm', 'data-k': 'up-' + k, title: pt('uploadTip', { p: pName(k) }), onclick: async () => { const r = await call('export_upload', { key: k }); if (r && (r.error || r.ok === false)) showErr(er('upload', { p: pName(k) }), r.error); } }, ico('upload'), pName(k)))), helpQ(pt('uploadHelp'))); }
+function carryRow() { return h('div', { class: 'prow sub', 'data-k': 'carry' }, h('span', { class: 'pl' }, pt('carry')), h('span', {}, pt(INFO.layout === 'reel' ? 'carryReel' : 'carryTalk')), helpQ(pt('carryHelp'))); }
+const XMLK = it => it.key === 'project' || it.key === 'edl';   /* 匯出到剪輯軟體：訪談 key＝project、短片 key＝edl（同一步 project） */
+function card(it) {
+  const run = running(); const mine = run && run.step === it.step; const st = mine ? 'running' : it.state;
+  const wy = !mine ? waitWhy() : '';
+  const b = h('button', { class: 'btn pri', 'data-k': 'run-' + it.key, title: wy || null, disabled: run || BUSY || (XMLK(it) && INFO.settings && INFO.settings.targets && !tgOk()) ? '' : null, onclick: () => runOne(it) }, mine ? t('running') : it.state === 'none' ? t('run') : t('rerun'));
+  const nm = itName(it);
+  const stTxt = mine ? t('st_running') + (run.elapsed_s ? sx('sepGap') + run.elapsed_s + ' ' + t('sec') : '') : stateLabel(it);
+  const more = h('div', { class: 'more' });
+  if (it.key === 'mp4') more.append(talkPub(setsBox()));   /* exp12：四個技術下拉收進「進階」，平台預設 YouTube；exp0 K5：短片正式輸出固定 H.264／8 Mbps／AAC，四個下拉改了不會生效 → 短片不顯示（說明在 reelBox 的備註） */
+  if (it.key === 'reel_mp4') more.append(reelPub(), rangeRow());   /* exp12：平台／摘要／檢查在最上面（線框：選平台 → 摘要 → 檢查 → 檔名 → 輸出），完成後的檔案列在下面 */
+  if (mine) { const p = pct(run.tail); more.append(h('div', { class: 'prog' + (p == null ? ' ind' : '') }, h('i', { style: p == null ? null : 'width:' + p + '%' })), h('div', { class: 'tail', title: LANG === 'zh' ? run.tail || '' : null }, (LANG === 'zh' ? String(run.tail || '').split('｜').pop().trim() : p != null ? t('progress', Math.round(p)) : '') || t('running')), h('div', { class: 'det' }, t('stillRunning'))); }
+  else if (FAILS[it.key]) more.append(h('div', { class: 'det failed', 'data-k': 'fail' }, er(FAILS[it.key].k, { name: nm, btn: runLabel(it.key) }), rawLine(FAILS[it.key].raw)));
+  else if (it.state === 'failed') { const c = it.check, same = c && !c.ok && c.sk && String(it.detail || '').includes(c.summary);   /* 只在失敗時顯示原因；過期的說明已經在狀態文字裡 */
+    more.append(h('div', { class: 'det failed', 'data-k': 'fail' }, er('run', { name: nm, btn: runLabel(it.key) }), same ? h('span', { class: 'raw' }, hcSum(c)) : rawLine(it.detail))); }
+  if (PLACED[it.key] && PLACED[it.key].length && !(DEST.dir && DEST.dir === DEST.def)) more.append(h('div', { class: 'files', 'data-k': 'placed' }, ...PLACED[it.key].map(p => fileRow({ path: p, name: p, size_mb: 0 }))));   /* ui87：放到別的資料夾的檔（完整路徑） */
+  if (it.files && it.files.length) more.append(h('div', { class: 'files', 'data-k': 'files' }, ...it.files.map(PUBK(it) ? fileRowPub : fileRow)));
+  if (it.key === 'reel_mp4' && !mine && it.files && it.files.some(f => /_reel\.mp4$/i.test(f.name))) more.append(uploadRow(reelPlats()));   /* 開上傳頁：只開網頁，不代登入、不代發佈 */
+  if (XMLK(it) && !mine && INFO && INFO.layout === 'reel') more.append(rangeRow());
+  if (XMLK(it) && !mine && it.files && it.files.length && it.state !== 'failed') { const o = nleOpenRow(it); if (o) more.append(o); }
+  if (XMLK(it) && !mine) more.append(carryRow());
+  if (!mine) more.append(destBox(it));
+  if (it.check && !mine) more.append(checkBox(it.check));
+  if (XMLK(it) && INFO.settings && INFO.settings.targets && !mine) more.append(targetsBox());
+  if (XMLK(it) && INFO.settings && INFO.settings.markers && !mine) more.append(markersBox());
+  if (XMLK(it) && INFO.settings && INFO.settings.drift && INFO.settings.drift.on && INFO.settings.drift.cams > 0 && !mine) more.append(driftRow());
+  if (WARNS[it.key] && WARNS[it.key].length && !mine) more.append(warnBox(WARNS[it.key]));
+  if (it.key === 'reel_mp4') more.append(reelBox());
+  if ((it.key === 'mp4' || it.key === 'project') && !mine) { const dn = dnBox(it); if (dn) more.prepend(dn); }
+  const title = nm;
+  return h('section', { class: 'sec', 'data-key': it.key },
+    h('div', { class: 'hd' }, h('b', { title: LANG === 'zh' ? it.desc : t('d_' + itKey(it)) }, title), h('span', { class: 'st ' + st, 'data-k': 'st', tabindex: '-1' }, stTxt), b),
+    more.childNodes.length ? more : null);
+}
+/* ---------- 第三項：交給影片剪輯（exphand）：沿用 family.hand 的重交確認小卡（只有會清掉東西才跳）；沒有剪輯清單＝顯示但不能按。deslopfix：交出的結果寫回同一列，不另疊完成卡 ---------- */
+const hx = (k, o) => LC.t('export.hand.' + k, o || null, LANG);
+let HDONE = null;   /* 這次開著輸出視窗交出的結果 { name, project, caps, warn }；重新載入資訊後仍留著，換專案就清掉 */
+function handCard() {
+  const H = HINFO || {}, tg = H.targets || [], t0 = tg[0], ready = !!H.ready, run = running(), dis = !ready || HBUSY || run, just = HDONE && t0 && (HDONE.name === t0.name || HDONE.project === t0.path);
+  const stTxt = HBUSY ? hx('running') : !ready ? '' : t0 ? (t0.changed ? hx('stChanged', { n: H.clips }) : just ? (HDONE.caps ? hx('stJustCaps', { n: H.clips, c: HDONE.caps }) : hx('stJust', { n: H.clips })) : hx('stDone', { n: H.clips })) : hx('stNone', { n: H.clips });
+  const go = h('button', { class: 'btn pri', 'data-k': 'run-hand', title: !ready ? hx('needCamTip') : null, disabled: dis ? '' : null, onclick: runHand }, ico('handoff'), HBUSY ? hx('running') : t0 ? hx('again') : hx('go'));
+  const open = t0 && ready ? h('button', { type: 'button', class: 'btn pri', 'data-k': 'hand-open', disabled: HBUSY ? '' : null, onclick: async () => { const r = await call('export_hand_open', { path: t0.path }); if (r && r.error) showErr(hx('openFail'), r.error); } }, ico('handoff'), hx('open')) : null;
+  if (open) go.classList.remove('pri');   /* 交過了：〔進入影片編輯〕是主動作，〔重交〕降成無框次要鈕 */
+  const more = h('div', { class: 'more' });
+  if (!ready) more.append(h('div', { class: 'prow', 'data-k': 'hand-need' }, ico('warn'), h('span', { 'data-k': 'hand-need-t' }, hx('needCam')), h('button', { type: 'button', class: 'btn ol sm', 'data-k': 'hand-goto', title: hx('needCamTip'), onclick: async () => { const r = await call('export_hand_goto_cam'); if (r && r.error) showErr(hx('gotoFail'), r.error); } }, hx('gotoCam'))));
+  if (just && HDONE.warn) more.append(h('div', { class: 'prow', 'data-k': 'hand-warn' }, ico('warn'), h('span', {}, String(HDONE.warn).split('\n')[0])));
+  return h('section', { class: 'sec', 'data-key': 'hand' }, h('div', { class: 'hd' }, h('b', {}, t0 ? t0.name : hx('title')), h('span', { class: 'st' + (HBUSY ? ' running' : ''), 'data-k': 'st', tabindex: '-1' }, stTxt), helpQ(hx('help')), go, open), more.childNodes.length ? more : '');
+}
+async function runHand() {
+  if (HBUSY || running()) { toast(t('busy')); return; }
+  clearFail('hand'); HBUSY = true; render();
+  const j = await call('export_hand_run'); HBUSY = false;
+  if (!j || j.canceled) { render(); return; }
+  if (j.error) { showErr(er('run', { name: pt('tabHand'), btn: hx('go') }), j.error, 'hand'); render(); return; }
+  HDONE = { project: j.project, name: j.name || '', caps: j.caps || 0, warn: j.note || '' }; HINFO = await call('export_hand_info') || HINFO; render();
+  if (j.backedUp) toast(LC.t('family.hand.backedUp', { name: j.name || '' }, LANG));
+}
+const APPNAME = (window.APP && window.APP.name) || 'Atro';
+const hcx = (k, o) => LC.t('export.hc.' + k, Object.assign({ app: APPNAME }, o || {}), LANG);
+const hcArgs = a => Object.fromEntries(Object.entries(a || {}).map(([k, v]) => [k, Array.isArray(v) ? v.join(hcx('sep')) : v]));
+const hcHas = k => !!k && LC.has('export.hc.' + k);
+const hcSum = c => hcHas('sum.' + c.sk) ? hcx('sum.' + c.sk, hcArgs(c.sa)) : c.summary || '';
+function checkBox(c) {   /* 交棒檢查結果：每份檔案 ✓／✗；有問題條列「問題 → 怎麼辦」；多機位改用疊軌版；有沒有送進 Final Cut（送不進去有代碼 ek 就照代碼翻，例：openQuit＝FCP 開了又自己結束）。文字照 handoff_check.py 給的代碼 k＋參數 a 翻（舊結果沒有代碼＝顯示原文） */
+  const box = h('div', { class: 'hck', 'data-k': 'handoff-check' }), sum = hcSum(c);
+  box.append(h('div', { class: 'hd2 ic ' + (c.ok ? 'ok' : 'bad') }, ico(c.ok ? 'ok' : 'x'), c.checked_at ? hcx('head', { s: sum, t: String(c.checked_at).slice(5, 16) }) : sum));
+  for (const f of c.files || []) {
+    if (!f.issues || !f.issues.length) { box.append(h('div', { class: 'ic' }, ico('ok'), f.name)); continue; }
+    box.append(h('div', { class: 'ic ' + (f.ok ? 'wn' : '') }, ico(f.ok ? 'warn' : 'x'), f.name),
+      h('ul', {}, ...f.issues.map(i => { const tr = hcHas(i.k + '.m'), msg = tr ? hcx(i.k + '.m', hcArgs(i.a)) : i.msg, fix = tr ? hcx(i.k + '.f', hcArgs(i.a)) : i.fix;
+        return h('li', { class: i.level === 'error' ? 'e' : 'wn' }, i.count > 1 ? hcx('count', { m: msg, n: i.count }) : msg, h('div', { class: 'fx' }, hcx('fix', { fix }))); })));
+  }
+  (c.notes || []).forEach((n, i) => { const k = (c.notes_k || [])[i]; box.append(h('div', { class: 'wn ic' }, ico('warn'), k && hcHas('note.' + k.k) ? hcx('note.' + k.k, hcArgs(k.a)) : n)); });
+  const o = c.open;
+  if (o) { const f = String(o.file).split(/[\\/]/).pop(); box.append(h('div', { class: 'ic' + (o.done ? '' : ' wn') }, ico(o.done ? 'ok' : 'warn'), o.done ? hcx('openDone', { f }) : o.app ? (hcHas(o.ek) ? hcx(o.ek, { f }) : hcx('openFail', { e: o.error || hcx('unknown') })) : hcx('openNone', { f }))); }
+  return box;
+}
+/* 重畫整區後焦點留在原本的元素（用 data-k＋data-p 認、限同一段）；那顆暫時反灰＝先移到該段狀態文字，能按了再移回去 */
+let WANT = null;
+function focusKey(el) { if (!el || !el.dataset || !el.dataset.k || !$('main').contains(el)) return null; const sec = el.closest('section[data-key]'); return { k: el.dataset.k, p: el.dataset.p || '', s: sec ? sec.dataset.key : '', sel: el.tagName === 'INPUT' && el.type === 'text' ? [el.selectionStart, el.selectionEnd] : null }; }
+const secEl = k => k ? $('main').querySelector('section[data-key="' + k + '"]') : $('main');
+const findKey = d => { const root = secEl(d.s); return (root && [...root.querySelectorAll('[data-k]')].find(n => n.dataset.k === d.k && (n.dataset.p || '') === d.p)) || null; };
+function focusEl(n, sel) { const adv = n.tagName !== 'SUMMARY' && n.closest('details'); if (adv) adv.open = true; n.focus({ preventScroll: true }); if (sel) try { n.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+function focusHome() { const n = $('main').querySelector('.sec .hd .btn:not(:disabled)') || $('main').querySelector('[role=tab][aria-selected=true]') || $('openDir'); n.focus({ preventScroll: true }); }
+function focusBack(d) {
+  if (WANT && d.k === 'st' && d.s === WANT.s) { const w = findKey(WANT); if (w && !w.disabled) { focusEl(w, WANT.sel); WANT = null; return; } } else WANT = null;
+  const n = findKey(d); if (n && !n.disabled) return focusEl(n, d.sel);
+  const root = secEl(d.s), st = d.s && root && root.querySelector('.sec .st, .st'); if (st) { if (n) WANT = d; st.focus({ preventScroll: true }); } else focusHome();
+}
+function render() {
+  { const x = $('errX'); x.replaceChildren(ico('x')); x.title = er('close'); x.setAttribute('aria-label', er('close')); }
+  document.title = t('title'); $('h1').textContent = t('title'); { const od = $('openDir'); od.innerHTML = '<svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1.8 4.2a1 1 0 0 1 1-1h3.3l1.5 1.6h5.6a1 1 0 0 1 1 1v6.7a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z"/></svg>'; od.setAttribute('aria-label', t('openDir')); od.title = t('openDir'); }   /* icon88：只留 icon，文字進 title／aria-label */
+  if (!INFO) { const l = $('loading'); if (l) l.textContent = t('loading'); return; }
+  $('pname').textContent = INFO.name; $('pname').title = INFO.proj;
+  { const wy = waitWhy(); let n = $('waitNote'); if (!n) { n = h('div', { class: 'note', id: 'waitNote', role: 'status' }); $('main').before(n); } n.textContent = wy; n.hidden = !wy; }
+  const fk = focusKey(document.activeElement);
+  const tb = tabNow(); $('main').replaceChildren(tabsBar(), ...(tb === 'hand' ? [handCard()] : INFO.items.filter(it => (tb === 'pub') === PUBK(it)).map(card)));   /* exp12：發佈影片頁＝成片；交給剪輯軟體頁＝交棒 */
+  if (fk) focusBack(fk);
+}
+/* ---------- 執行 ---------- */
+const itKey = it => it.key === 'reel_mp4' && reelLand() ? 'reel_mp4_land' : it.key;   /* H1：橫式的成片卡片名稱 */
+const itName = it => LANG === 'zh' ? it.title : t('t_' + itKey(it));
+const runLabel = key => { const it = ((INFO && INFO.items) || []).find(x => x.key === key); return it && it.state !== 'none' ? t('rerun') : t('run'); };   /* 錯誤訊息指的按鈕＝這一段主按鈕現在的字 */
+function failItem(it, k, raw) { const o = { name: itName(it), btn: runLabel(it.key) }; if (k !== 'run' || raw) FAILS[it.key] = { k, raw: raw || '' }; showErr(er(k, o), raw, it.key); render(); }
+async function waitStep(step, prevStarted) {             /* 等這一步開始再等它結束；回最後的紀錄 */
+  let seen = false;
+  for (let i = 0; i < 100000; i++) {
+    await new Promise(r => setTimeout(r, seen ? 1500 : 700));
+    RS = await call('run_state'); const r = ((RS && RS.steps) || {})[step] || {};
+    if (r.state === 'running') { if (!seen) { seen = true; } render(); continue; }
+    if (seen || (r.started && r.started !== prevStarted)) return r;
+    if (i > 40) return { state: 'failed', note: 'not started' };   /* 30 秒內沒開始（例如 run_pipeline 找不到這一步）：當作失敗，不要報「完成」 */
+  }
+}
+const waitWhy = () => { const r = running(); if (!r || BUSY || ALL) return ''; const it = ((INFO && INFO.items) || []).find(x => x.step === r.step); const p = pct(r.tail); const eta = p != null && p > 3 && r.elapsed_s ? Math.max(1, Math.round(r.elapsed_s * (100 - p) / p)) : 0; return t('waitRun', it ? itName(it) : r.step, eta ? t('waitEta', eta) : ''); };   /* U5：別的步驟（背景重算／預覽更新）在跑時輸出鈕反灰，說明原因與約剩幾秒 */
+const redoNote = it => { if (!DEST.dir || DEST.dir === DEST.def) return ''; const cur = (INFO.items || []).find(x => x.key === it.key), n = String(FNAME[it.key] != null ? FNAME[it.key] : (INFO.base || '')).trim(); return cur && cur.files && cur.files.length && !PLACED[it.key] && (!DEST.dir || DEST.dir === DEST.def) && n === (INFO.base || '') ? t('redo') : ''; };   /* U3：同名再輸出＝覆蓋，開始時說一聲（改了檔名／位置會跳「自動加 (2)／覆蓋」） */
+/* 輸出完成＝原地換狀態（designall b4）：狀態字、檔案列、提醒都已經在輸出頁那一段，不另疊完成浮層；這裡只出一則吐司。訪談的剪輯軟體專案檔另有一顆〔送進 Final Cut Pro〕（nleOpenRow） */
+const dcx = (k, o) => LC.t('export.done.' + k, o || null, LANG);
+async function showDone(it, paths) {
+  window.__done = (window.__done || 0) + 1;   /* 實機測試用的完成訊號（畫面上沒有對應元素） */
+  const fl = (paths && paths.length ? paths : (((INFO.items || []).find(x => x.key === it.key) || {}).files || []).map(f => f.path)).filter(Boolean);
+  toast(t('doneMsg') + itName(it) + (fl.length > 1 && XMLK(it) ? dcx('sep') + dcx('nFiles', { n: fl.length }) : ''));
+}
+function nleOpenRow(it) {   /* 剪輯軟體專案檔做好後，列在檔案下面：Mac＝送進 Final Cut Pro；其他系統＝打開檔案（次要鈕，不搶〔輸出〕主鈕） */
+  const fl = (it.files || []).map(f => f.path), main = fl.find(f => /\.fcpxml$/i.test(f)) || fl[0]; if (!main) return null;
+  const o = it.check && it.check.open, noFcp = !!(o && !o.app && !o.done);   /* 同一個偵測結果：檢查列說沒有 Final Cut Pro 時，這顆改成〔打開檔案〕 */
+  return h('div', { class: 'prow', 'data-k': 'nle-open' }, h('button', { type: 'button', class: 'btn', 'data-k': 'dc-open', onclick: async () => { const r = await call('export_file_open_app', { path: main }); if (r && r.error) showErr(er('play', { btn: dcx(MAC ? 'reveal' : 'revealWin') }), r.error); } }, ico('handoff'), MAC && !noFcp ? dcx('fcp') : dcx('openFile')), ibtn('reveal', dcx(MAC ? 'reveal' : 'revealWin'), () => reveal(main), 'reveal', main));
+}
+async function runOne(it, quiet, waitDn) {
+  if (running()) { toast(t('busy')); return null; }
+  clearFail(it.key); BUSY = it.step; render();
+  const prev = (((RS && RS.steps) || {})[it.step] || {}).started;
+  if (it.step === 'reel_mp4') {                            /* 直式成片：export_run 等到做完才回 {ok, file}|{error}；進度走 reel:progress */
+    REELP = REELP || { pct: null, line: '', t0: Date.now() };
+    if (!quiet) toast(t('started') + itName(it) + redoNote(it), 6000);
+    render();
+    delete WARNS[it.key]; const t0 = Date.now(); const j = await call('export_run', { step: it.step }); REELP = null; BUSY = null; if (j && Array.isArray(j.warnings) && j.warnings.length) WARNS[it.key] = j.warnings; await load();
+    const name = itName(it);
+    if (j && j.error) { if (j.running) { toast(t('busy'), 7000); render(); } else if (j.cancelled) { toast(er('cancelled')); render(); } else failItem(it, 'run', j.error); return { state: 'failed' }; }
+    const pj = await placeAfter(it, t0);
+    if (!quiet) { await showDone(it, pj && pj.ok && pj.placed ? pj.placed.map(x => x.to) : null, WARNS[it.key]); habitsCheck(); }
+    return { state: 'done' };
+  }
+  const t0 = Date.now(); const j = await call('export_run', waitDn ? { step: it.step, wait_dn: true } : { step: it.step });
+  if (j && j.error) { BUSY = null; failItem(it, 'start', j.error); return { state: 'failed' }; }
+  if (!quiet) toast(t('started') + itName(it) + redoNote(it), 6000);
+  const r = await waitStep(it.step, prev); BUSY = null; await load();
+  if (r && r.state === 'failed') { if (r.note === 'not started') failItem(it, 'start', ''); else showErr(er('run', { name: itName(it), btn: runLabel(it.key) }), '', it.key); } else { const pj = await placeAfter(it, t0); if (!quiet) { await showDone(it, pj && pj.ok && pj.placed ? pj.placed.map(x => x.to) : null); habitsCheck(); } }
+  return r;
+}
+/* exp12：拿掉「全部輸出」（兩條路徑各自一顆主按鈕；交棒與成片不再綁在一起） */
+async function poll() {                                  /* 平常 5 秒、有步驟在跑 1.5 秒；別處（專案設定、終端機）開始的輸出這裡也看得到 */
+  clearTimeout(POLL);
+  if (APP && !BUSY) { const prev = running(); RS = await call('run_state'); const now = running();
+    if ((prev && !now) || (now && (!prev || prev.step !== now.step))) await load(); else if (now) render(); else if (INFO && INFO.dn && INFO.dn.items && INFO.dn.items.length) await load(); }   /* N3：降噪處理中＝順便更新百分比（做完提示自己消失） */
+  POLL = setTimeout(poll, running() ? 1500 : 5000);
+}
+/* ---------- 剪輯習慣（2026-11-12 作者）：輸出完成後背景學習（core/habits_learn.py）；有建議且沒被略過才跳窗，勾選的寫進個人習慣檔 ---------- */
+let HB = null;
+async function habitsCheck(force) {
+  const r = await call('habits_learn'); if (!r || !r.ok) return null;
+  if (!(r.prompt || (force && r.suggestions && r.suggestions.length))) return r;
+  HB = r; $('hbT').textContent = t('hb_title'); $('hbSub').textContent = t('hb_sub');
+  const fx = v => (v > 0 ? '+' : '') + Number(v).toFixed(2);
+  const hbx = (s, k, d) => LC.has('export.habit.' + s.id + '.' + k) ? LC.t('export.habit.' + s.id + '.' + k, null, LANG) : d;
+  $('hbList').replaceChildren(...r.suggestions.map(s => { const id = 'hb_' + s.id;
+    return h('div', { class: 'hbr' }, h('input', { type: 'checkbox', id, checked: true, 'data-id': s.id }),
+      h('label', { class: 'v', for: id }, LC.t('export.habit.row', { label: hbx(s, 'label', s.label) }, LANG), h('b', {}, String(s.cur) + ' → ' + String(s.new))),
+      h('div', { class: 'ev' }, LC.t('export.habit.line', { ev: t('hb_ev', s.n, fx(s.median)), why: hbx(s, 'why', s.why) }, LANG) + (s.project_set ? t('hb_proj') : '')),
+      h('div', { class: 'exs' }, ...(s.examples || []).map(e => h('button', { type: 'button', class: 'btn link', title: String(e.t), onclick: () => call('habits_seek', { t: e.t }) }, LC.t('export.habit.ex', { x: (typeof e.t === 'number' ? e.t.toFixed(2) : String(e.t)) + (e.text ? ' ' + e.text : ''), d: fx(e.delta) }, LANG))))); }));
+  $('hbOk').textContent = t('hb_ok'); $('hbSkip').textContent = t('hb_skip'); $('hbRevert').textContent = t('hb_revert'); $('hbRevert').hidden = !r.can_revert;
+  hbOpen(); return r;
+}
+/* 對話框開著時背景整個 inert（點不到、Tab 不到、讀不到），Tab 在框內繞；關掉焦點回原本的按鈕 */
+let HBPREV = null;
+const hbBg = () => [document.querySelector('.bar'), $('waitNote'), $('main'), $('errbar')].filter(Boolean);
+function hbOpen() { if ($('hb').hidden) { const ae = document.activeElement; HBPREV = { el: ae, d: focusKey(ae) }; } hbBg().forEach(e => { e.inert = true; }); $('hb').hidden = false; $('hbOk').focus(); }
+function hbClose() {
+  $('hb').hidden = true; hbBg().forEach(e => { e.inert = false; }); const p = HBPREV; HBPREV = null; if (!p) return;
+  if (p.el && p.el !== document.body && p.el.isConnected && !p.el.disabled) p.el.focus(); else if (p.d) focusBack(p.d); else focusHome();
+}
+$('hb').addEventListener('keydown', e => { if (e.key !== 'Tab') return; const f = [...$('hb').querySelectorAll('button, input')].filter(n => !n.disabled && !n.hidden), i = f.indexOf(document.activeElement);
+  if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } });
+$('hbOk').onclick = async () => { const ids = [...document.querySelectorAll('#hbList input:checked')].map(e => e.dataset.id); hbClose(); if (!ids.length) { await call('habits_skip'); return; } const j = await call('habits_apply', { ids }); if (j && j.ok) toast(t('hb_done'), 3500); else showErr(er('habitApply'), j && j.error); };
+$('hbSkip').onclick = async () => { hbClose(); await call('habits_skip'); };
+$('hbRevert').onclick = async () => { hbClose(); const j = await call('habits_revert'); if (j && j.ok) toast(t('hb_reverted'), 3500); else showErr(er('habitRevert'), j && j.error); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('hb').hidden) $('hbSkip').click(); });
+$('openDir').onclick = () => { if (INFO) reveal(DEST.dir || DEST.def || (INFO.settings || {}).out_dir || INFO.proj); };   /* onb34：打開的是「做好的影片」放的地方 */
+$('errX').onclick = hideErr;
+render();
+(async () => { if (APP) RS = await call('run_state'); await load(); poll(); })();
+</script></body></html>

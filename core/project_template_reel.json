@@ -1,0 +1,104 @@
+{
+ "name": "{name}",
+ "updated": "{date}",
+ "language": "zh",
+ "output": {
+  "width": 1080,
+  "height": 1920,
+  "fps_num": 30,
+  "fps_den": 1,
+  "target_seconds": 20.0,
+  "duration_tolerance_s": 0.1,
+  "file": "reel.mp4"
+ },
+ "pacing": {
+  "max_clip_s_soft": 3.0,
+  "max_clip_s_hard": 4.0,
+  "soft_over_ratio_max": 0.2,
+  "avg_clip_s_target": 2.0,
+  "avg_clip_s_tolerance": 0.5,
+  "duration_by_score": [
+   [
+    6,
+    3.0
+   ],
+   [
+    5,
+    2.5
+   ],
+   [
+    4,
+    2.0
+   ],
+   [
+    0,
+    1.5
+   ]
+  ]
+ },
+ "media": {
+  "dir": "{media_dir}",
+  "glob": "*.MP4"
+ },
+ "black_frame_min_yavg": 15,
+ "selection": {
+  "topic": "旅遊 vlog",
+  "window_s": 3.0,
+  "stride_s": 60,
+  "min_gap_s": 20,
+  "taxonomy": {
+   "primary": [
+    "person",
+    "group"
+   ],
+   "primary_label": "人物",
+   "primary_desc": "person=單一人物、group=多人同框",
+   "landmarks": [
+    "招牌",
+    "地標建築",
+    "美食"
+   ],
+   "landmark_note": "一般路邊雜物不算"
+  },
+  "pass1_keep": {
+   "v2_min": 3,
+   "v1_min": 5
+  },
+  "weights": {
+   "landmark": 2.0,
+   "face_clear": 0.5,
+   "smile": 1.0,
+   "facing_camera": 0.5,
+   "selfie": 1.5,
+   "speech": 1.0,
+   "subject_height": [
+    [
+     0.5,
+     1.0
+    ],
+    [
+     0.3,
+     0.5
+    ],
+    [
+     0.15,
+     -1.0
+    ],
+    [
+     0.0,
+     -2.0
+    ]
+   ],
+   "subject_height_exempt_landmark": true
+  },
+  "decision": {
+   "include_min": 3,
+   "maybe_min": 2
+  },
+  "speech": {
+   "pad_s": 1.0
+  }
+ },
+ "mode": "REEL 短片",
+ "_template": "IG Reels 樣板（2026-11-01 取自 demo_generic；{…} 由 core/new_project.py 填）"
+}

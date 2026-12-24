@@ -1,0 +1,214 @@
+{
+ "_說明": "flow92：素材掃描規則唯一一份。Python 由 core/common.py（scan_media）讀，JS 由 desktop/scan_rules.js 讀（main.js 啟動時載入）；改規則只改這裡。",
+ "max_depth": 3,
+ "talk": {
+  "video": [
+   ".mp4",
+   ".mov",
+   ".mxf",
+   ".mts",
+   ".m4v"
+  ],
+  "audio": [
+   ".wav",
+   ".mp3",
+   ".m4a",
+   ".flac",
+   ".aif",
+   ".aiff",
+   ".aac",
+   ".ogg"
+  ],
+  "image": []
+ },
+ "reel": {
+  "video": [
+   ".mp4",
+   ".mov",
+   ".mxf",
+   ".mts",
+   ".m4v",
+   ".3gp",
+   ".mkv",
+   ".webm",
+   ".m2ts",
+   ".avi",
+   ".mpg",
+   ".mpeg",
+   ".wmv",
+   ".flv"
+  ],
+  "audio": [
+   ".wav",
+   ".mp3",
+   ".m4a",
+   ".flac",
+   ".aif",
+   ".aiff",
+   ".aac",
+   ".ogg"
+  ],
+  "image": [
+   ".jpg",
+   ".jpeg",
+   ".png",
+   ".heic",
+   ".heif",
+   ".webp",
+   ".tif",
+   ".tiff",
+   ".bmp",
+   ".gif",
+   ".apng"
+  ]
+ },
+ "unsupported": {
+  "common": {
+   ".braw": [
+    "Blackmagic RAW",
+    "請先用 DaVinci Resolve 或 Blackmagic RAW Player 轉成 ProRes／MP4"
+   ],
+   ".r3d": [
+    "RED RAW（R3D）",
+    "請先用 REDCINE-X 轉成 ProRes／MP4"
+   ],
+   ".crm": [
+    "Canon Cinema RAW Light",
+    "請先用 Canon Cinema RAW Development 轉成 ProRes／MP4"
+   ],
+   ".ari": [
+    "ARRIRAW",
+    "請先用 ARRI Reference Tool 轉成 ProRes／MP4"
+   ],
+   ".arx": [
+    "ARRIRAW",
+    "請先用 ARRI Reference Tool 轉成 ProRes／MP4"
+   ],
+   ".insv": [
+    "Insta360 影片",
+    "請先用 Insta360 Studio 匯出成 MP4"
+   ],
+   ".vob": [
+    "DVD 影片（VOB）",
+    "請先轉成 MP4"
+   ],
+   ".rmvb": [
+    "RealMedia 影片",
+    "請先轉成 MP4"
+   ],
+   ".caf": [
+    "Apple CAF 音檔",
+    "請先轉成 WAV"
+   ],
+   ".opus": [
+    "Opus 音檔",
+    "請先轉成 WAV"
+   ],
+   ".wma": [
+    "WMA 音檔",
+    "請先轉成 WAV"
+   ],
+   ".amr": [
+    "AMR 音檔",
+    "請先轉成 WAV"
+   ],
+   ".ac3": [
+    "AC3 音檔",
+    "請先轉成 WAV"
+   ],
+   ".mka": [
+    "MKA 音檔",
+    "請先轉成 WAV"
+   ]
+  },
+  "talk_only": {
+   ".avi": [
+    "AVI 影片",
+    "請先轉成 MP4／ProRes（例如 HandBrake、ffmpeg）；影片剪輯可直接用"
+   ],
+   ".wmv": [
+    "WMV 影片",
+    "請先轉成 MP4；影片剪輯可直接用"
+   ],
+   ".flv": [
+    "FLV 影片",
+    "請先轉成 MP4；影片剪輯可直接用"
+   ],
+   ".mpg": [
+    "MPEG 影片",
+    "請先轉成 MP4；影片剪輯可直接用"
+   ],
+   ".mpeg": [
+    "MPEG 影片",
+    "請先轉成 MP4；影片剪輯可直接用"
+   ],
+   ".3gp": [
+    "3GP 影片",
+    "訪談模式不支援，請先轉成 MP4（影片剪輯可直接用）"
+   ],
+   ".mkv": [
+    "MKV 影片",
+    "訪談模式不支援，請先轉成 MP4／MOV（影片剪輯可直接用）"
+   ],
+   ".webm": [
+    "WebM 影片",
+    "訪談模式不支援，請先轉成 MP4（影片剪輯可直接用）"
+   ],
+   ".m2ts": [
+    "M2TS 影片",
+    "訪談模式不支援，請先轉成 MP4／MTS（影片剪輯可直接用）"
+   ]
+  }
+ },
+ "skip_dirs": [
+  "proxy",
+  "proxies",
+  "_proxy",
+  "preview",
+  "previews",
+  "exports",
+  "run_logs",
+  "kacha專案",
+  "__macosx",
+  "node_modules"
+ ],
+ "project_skip_dirs": [
+  "talk",
+  "reel",
+  "專案檔",
+  "錄音",
+  "生成",
+  "暫存",
+  "子專案",
+  "out",
+  "output"
+ ],
+ "skip_ext": [
+  ".lrv",
+  ".thm"
+ ],
+ "proxy_under": {
+  "m4root": [
+   "sub"
+  ]
+ },
+ "card_paths": [
+  [
+   "dcim"
+  ],
+  [
+   "private",
+   "m4root",
+   "clip"
+  ],
+  [
+   "private",
+   "avchd",
+   "bdmv",
+   "stream"
+  ]
+ ],
+ "card_dir_suffix": [
+  ".take"
+ ]
+}

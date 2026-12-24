@@ -1,0 +1,170 @@
+DeepFilterNet deep-filter 執行檔所連結的 Rust 相依授權清單
+
+來源：github.com/Rikorose/DeepFilterNet commit 7b14b895（deep_filter 0.5.7-pre），建置指令：cargo build --release -p deep_filter --bin deep-filter --features "bin,tract,wav-utils,transforms"。
+範圍：上述 features 在 aarch64-apple-darwin 與 x86_64-pc-windows-gnu 兩個目標的 normal 相依閉包（實際連結進執行檔；build.rs 專用相依不算），扣掉工作區自己的 crate（DeepFilterNet 本體，授權見 LICENSE-MIT／LICENSE-APACHE）。
+共 128 個 crate。授權欄為 crates.io 宣告的 SPDX 表示式；OR＝使用者擇一，我們選 MIT 或 Apache-2.0（有的話）。
+Cargo.lock：上游在這個 commit 附的 Cargo.lock 與 Cargo.toml 不同步，實際建置用的是重新解析後的 lock，由 tools/release/build_deepfilter.sh 固定保存為 tools/release/deepfilter.Cargo.lock（與同資料夾 Cargo.lock 同一份，sha256 ec61c7f9…；之後建置一律 --locked）。2026-12-14 依這份 lock 重新建置並重產：128 個連結進執行檔的 crate 名稱與版本與 12/05 版逐一相同，清單無增減；與舊 lock（43c70691…）只差 5 個不在連結閉包的 crate（clipboard-win、fontconfig-parser、roxmltree、tracing-attributes、tracing-core）。新建 Mac 執行檔（sha256 e0f6e195…）對同一段音檔輸出與舊執行檔位元相同、rustc 同版（20ddd01716）、以 --remap-path-prefix 去除建置機路徑。各相依的版權行見 LICENSE-TEXTS.txt 末節。
+
+== 非 MIT／Apache-2.0 為主的項目（要特別留意）==
+- ogg 0.8.0：BSD-3-Clause
+- tiny-keccak 2.0.2：CC0-1.0
+
+== 授權表示式含 MIT／Apache 以外成分（多半仍可選 MIT／Apache）==
+- adler 1.0.2：0BSD OR MIT OR Apache-2.0
+- aho-corasick 1.1.3：Unlicense OR MIT
+- byteorder 1.5.0：Unlicense OR MIT
+- memchr 2.7.2：Unlicense OR MIT
+- miniz_oxide 0.7.2：MIT OR Zlib OR Apache-2.0
+- same-file 1.0.6：Unlicense OR MIT
+- tinyvec 1.6.0：Zlib OR Apache-2.0 OR MIT
+- tinyvec_macros 0.1.1：MIT OR Apache-2.0 OR Zlib
+- unicode-ident 1.0.12：(MIT OR Apache-2.0) AND Unicode-DFS-2016
+- walkdir 2.5.0：Unlicense OR MIT
+- winapi-util 0.1.8：Unlicense OR MIT
+- zerocopy 0.7.33：BSD-2-Clause OR Apache-2.0 OR MIT
+
+== 完整清單（名稱 版本 授權 網址）==
+addr2line 0.21.0 | Apache-2.0 OR MIT | https://github.com/gimli-rs/addr2line
+adler 1.0.2 | 0BSD OR MIT OR Apache-2.0 | https://github.com/jonas-schievink/adler.git
+ahash 0.8.11 | MIT OR Apache-2.0 | https://github.com/tkaitchuck/ahash
+aho-corasick 1.1.3 | Unlicense OR MIT | https://github.com/BurntSushi/aho-corasick
+anstream 0.6.14 | MIT OR Apache-2.0 | https://github.com/rust-cli/anstyle.git
+anstyle 1.0.7 | MIT OR Apache-2.0 | https://github.com/rust-cli/anstyle.git
+anstyle-parse 0.2.4 | MIT OR Apache-2.0 | https://github.com/rust-cli/anstyle.git
+anstyle-query 1.0.3 | MIT OR Apache-2.0 | https://github.com/rust-cli/anstyle
+anstyle-wincon 3.0.3 | MIT OR Apache-2.0 | https://github.com/rust-cli/anstyle.git
+anyhow 1.0.82 | MIT OR Apache-2.0 | https://github.com/dtolnay/anyhow
+backtrace 0.3.71 | MIT OR Apache-2.0 | https://github.com/rust-lang/backtrace-rs
+bit-set 0.5.3 | MIT OR Apache-2.0 | https://github.com/contain-rs/bit-set
+bit-vec 0.6.3 | MIT OR Apache-2.0 | https://github.com/contain-rs/bit-vec
+bitflags 2.13.2 | MIT OR Apache-2.0 | https://github.com/bitflags/bitflags
+byteorder 1.5.0 | Unlicense OR MIT | https://github.com/BurntSushi/byteorder
+bytes 1.6.0 | MIT | https://github.com/tokio-rs/bytes
+cfg-if 1.0.0 | MIT OR Apache-2.0 | https://github.com/alexcrichton/cfg-if
+clap 4.5.4 | MIT OR Apache-2.0 | https://github.com/clap-rs/clap
+clap_builder 4.5.2 | MIT OR Apache-2.0 | https://github.com/clap-rs/clap
+clap_derive 4.5.4 | MIT OR Apache-2.0 | https://github.com/clap-rs/clap/tree/master/clap_derive
+clap_lex 0.7.0 | MIT OR Apache-2.0 | https://github.com/clap-rs/clap/tree/master/clap_lex
+claxon 0.4.3 | Apache-2.0 | https://github.com/ruuda/claxon
+colorchoice 1.0.1 | MIT OR Apache-2.0 | https://github.com/rust-cli/anstyle
+const-random 0.1.18 | MIT OR Apache-2.0 | https://github.com/tkaitchuck/constrandom
+const-random-macro 0.1.16 | MIT OR Apache-2.0 | https://github.com/tkaitchuck/constrandom
+crc32fast 1.4.0 | MIT OR Apache-2.0 | https://github.com/srijs/rust-crc32fast
+crossbeam-channel 0.5.12 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam
+crossbeam-utils 0.8.19 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam
+crunchy 0.2.2 | MIT | https://crates.io/crates/crunchy
+ctrlc 3.4.4 | MIT OR Apache-2.0 | https://github.com/Detegr/rust-ctrlc.git
+derive-new 0.5.9 | MIT | https://github.com/nrc/derive-new
+dlv-list 0.5.2 | MIT OR Apache-2.0 | https://github.com/sgodwincs/dlv-list-rs
+downcast-rs 1.2.1 | MIT OR Apache-2.0 | https://github.com/marcianx/downcast-rs
+dyn-clone 1.0.17 | MIT OR Apache-2.0 | https://github.com/dtolnay/dyn-clone
+either 1.11.0 | MIT OR Apache-2.0 | https://github.com/rayon-rs/either
+env_filter 0.1.0 | MIT OR Apache-2.0 | https://github.com/rust-cli/env_logger
+env_logger 0.11.3 | MIT OR Apache-2.0 | https://github.com/rust-cli/env_logger
+errno 0.3.15 | MIT OR Apache-2.0 | https://github.com/lambda-fairy/rust-errno
+filetime 0.2.23 | MIT OR Apache-2.0 | https://github.com/alexcrichton/filetime
+flate2 1.0.30 | MIT OR Apache-2.0 | https://github.com/rust-lang/flate2-rs
+getrandom 0.2.14 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom
+gimli 0.28.1 | MIT OR Apache-2.0 | https://github.com/gimli-rs/gimli
+half 2.4.1 | MIT OR Apache-2.0 | https://github.com/starkat99/half-rs
+hashbrown 0.14.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown
+heck 0.5.0 | MIT OR Apache-2.0 | https://github.com/withoutboats/heck
+hound 3.5.1 | Apache-2.0 | https://github.com/ruuda/hound
+humantime 2.1.0 | MIT OR Apache-2.0 | https://github.com/tailhook/humantime
+is_terminal_polyfill 1.70.0 | MIT OR Apache-2.0 | https://github.com/polyfill-rs/is_terminal_polyfill
+itertools 0.10.5 | MIT OR Apache-2.0 | https://github.com/rust-itertools/itertools
+itertools 0.12.1 | MIT OR Apache-2.0 | https://github.com/rust-itertools/itertools
+lazy_static 1.4.0 | MIT OR Apache-2.0 | https://github.com/rust-lang-nursery/lazy-static.rs
+lewton 0.10.2 | MIT OR Apache-2.0 | https://github.com/RustAudio/lewton
+libc 0.2.191 | MIT OR Apache-2.0 | https://github.com/rust-lang/libc
+libm 0.2.8 | MIT OR Apache-2.0 | https://github.com/rust-lang/libm
+log 0.4.21 | MIT OR Apache-2.0 | https://github.com/rust-lang/log
+maplit 1.0.2 | MIT OR Apache-2.0 | https://github.com/bluss/maplit
+matrixmultiply 0.3.8 | MIT OR Apache-2.0 | https://github.com/bluss/matrixmultiply/
+memchr 2.7.2 | Unlicense OR MIT | https://github.com/BurntSushi/memchr
+memmap2 0.9.4 | MIT OR Apache-2.0 | https://github.com/RazrFalcon/memmap2-rs
+minimal-lexical 0.2.1 | MIT OR Apache-2.0 | https://github.com/Alexhuszagh/minimal-lexical
+miniz_oxide 0.7.2 | MIT OR Zlib OR Apache-2.0 | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide
+ndarray 0.15.6 | MIT OR Apache-2.0 | https://github.com/rust-ndarray/ndarray
+ndarray-rand 0.14.0 | MIT OR Apache-2.0 | https://github.com/rust-ndarray/ndarray
+nix 0.28.0 | MIT | https://github.com/nix-rust/nix
+nom 7.1.3 | MIT | https://github.com/Geal/nom
+num-complex 0.4.5 | MIT OR Apache-2.0 | https://github.com/rust-num/num-complex
+num-integer 0.1.46 | MIT OR Apache-2.0 | https://github.com/rust-num/num-integer
+num-traits 0.2.19 | MIT OR Apache-2.0 | https://github.com/rust-num/num-traits
+object 0.32.2 | Apache-2.0 OR MIT | https://github.com/gimli-rs/object
+ogg 0.8.0 | BSD-3-Clause | https://github.com/RustAudio/ogg
+once_cell 1.19.0 | MIT OR Apache-2.0 | https://github.com/matklad/once_cell
+ordered-multimap 0.7.3 | MIT | https://github.com/sgodwincs/ordered-multimap-rs
+paste 1.0.14 | MIT OR Apache-2.0 | https://github.com/dtolnay/paste
+ppv-lite86 0.2.17 | MIT OR Apache-2.0 | https://github.com/cryptocorrosion/cryptocorrosion
+primal-check 0.3.3 | MIT OR Apache-2.0 | https://github.com/huonw/primal
+proc-macro2 1.0.107 | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2
+prost 0.11.9 | Apache-2.0 | https://github.com/tokio-rs/prost
+prost-derive 0.11.9 | Apache-2.0 | https://github.com/tokio-rs/prost
+quote 1.0.36 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote
+rand 0.8.5 | MIT OR Apache-2.0 | https://github.com/rust-random/rand
+rand_chacha 0.3.1 | MIT OR Apache-2.0 | https://github.com/rust-random/rand
+rand_core 0.6.4 | MIT OR Apache-2.0 | https://github.com/rust-random/rand
+rand_distr 0.4.3 | MIT OR Apache-2.0 | https://github.com/rust-random/rand
+rawpointer 0.2.1 | MIT OR Apache-2.0 | https://github.com/bluss/rawpointer/
+realfft 3.3.0 | MIT | https://github.com/HEnquist/realfft
+regex 1.10.4 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex
+regex-automata 0.4.6 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex/tree/master/regex-automata
+regex-syntax 0.8.3 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex/tree/master/regex-syntax
+rubato 0.14.1 | MIT | https://github.com/HEnquist/rubato
+rust-ini 0.21.0 | MIT | https://github.com/zonyitoo/rust-ini
+rustc-demangle 0.1.23 | MIT OR Apache-2.0 | https://github.com/alexcrichton/rustc-demangle
+rustfft 6.2.0 | MIT OR Apache-2.0 | https://github.com/ejmahler/RustFFT
+rustix 0.38.34 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | https://github.com/bytecodealliance/rustix
+same-file 1.0.6 | Unlicense OR MIT | https://github.com/BurntSushi/same-file
+scan_fmt 0.2.6 | MIT | https://github.com/wlentz/scan_fmt
+serde 1.0.200 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde
+smallvec 1.13.2 | MIT OR Apache-2.0 | https://github.com/servo/rust-smallvec
+strength_reduce 0.2.4 | MIT OR Apache-2.0 | http://github.com/ejmahler/strength_reduce
+string-interner 0.15.0 | MIT OR Apache-2.0 | https://github.com/robbepop/string-interner
+strsim 0.11.1 | MIT | https://github.com/rapidfuzz/strsim-rs
+syn 1.0.109 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn
+syn 2.0.60 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn
+tar 0.4.40 | MIT OR Apache-2.0 | https://github.com/alexcrichton/tar-rs
+thiserror 1.0.59 | MIT OR Apache-2.0 | https://github.com/dtolnay/thiserror
+thiserror-impl 1.0.59 | MIT OR Apache-2.0 | https://github.com/dtolnay/thiserror
+tiny-keccak 2.0.2 | CC0-1.0 | https://github.com/debris/tiny-keccak
+tinyvec 1.6.0 | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/tinyvec
+tinyvec_macros 0.1.1 | MIT OR Apache-2.0 OR Zlib | https://github.com/Soveu/tinyvec_macros
+tract-core 0.21.4 | MIT OR Apache-2.0 | https://github.com/snipsco/tract
+tract-data 0.21.4 | MIT OR Apache-2.0 | https://github.com/snipsco/tract
+tract-hir 0.21.4 | MIT OR Apache-2.0 | https://github.com/snipsco/tract
+tract-linalg 0.21.4 | MIT OR Apache-2.0 | https://github.com/snipsco/tract
+tract-nnef 0.21.4 | MIT OR Apache-2.0 | https://github.com/snipsco/tract
+tract-onnx 0.21.4 | MIT OR Apache-2.0 | https://github.com/snipsco/tract
+tract-onnx-opl 0.21.4 | MIT OR Apache-2.0 | https://github.com/snipsco/tract
+tract-pulse 0.21.4 | MIT OR Apache-2.0 | https://github.com/snipsco/tract
+tract-pulse-opl 0.21.4 | MIT OR Apache-2.0 | https://github.com/snipsco/tract
+transpose 0.2.3 | MIT OR Apache-2.0 | https://github.com/ejmahler/transpose
+trim-in-place 0.1.7 | MIT | https://github.com/magiclen/trim-in-place
+unicode-ident 1.0.12 | (MIT OR Apache-2.0) AND Unicode-DFS-2016 | https://github.com/dtolnay/unicode-ident
+utf8parse 0.2.1 | Apache-2.0 OR MIT | https://github.com/alacritty/vte
+walkdir 2.5.0 | Unlicense OR MIT | https://github.com/BurntSushi/walkdir
+winapi-util 0.1.8 | Unlicense OR MIT | https://github.com/BurntSushi/winapi-util
+windows-sys 0.52.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs
+windows-targets 0.52.5 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs
+windows_x86_64_gnu 0.52.5 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs
+xattr 1.3.1 | MIT OR Apache-2.0 | https://github.com/Stebalien/xattr
+zerocopy 0.7.33 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy
+
+== 授權種類統計 ==
+  94  MIT OR Apache-2.0
+  12  MIT
+   6  Unlicense OR MIT
+   4  Apache-2.0
+   3  Apache-2.0 OR MIT
+   1  0BSD OR MIT OR Apache-2.0
+   1  MIT OR Zlib OR Apache-2.0
+   1  BSD-3-Clause
+   1  Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+   1  CC0-1.0
+   1  Zlib OR Apache-2.0 OR MIT
+   1  MIT OR Apache-2.0 OR Zlib
+   1  (MIT OR Apache-2.0) AND Unicode-DFS-2016
+   1  BSD-2-Clause OR Apache-2.0 OR MIT

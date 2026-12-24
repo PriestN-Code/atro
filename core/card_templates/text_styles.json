@@ -1,0 +1,562 @@
+{
+ "_comment": "內建文字樣式（ts:*）。一個樣式＝主標 title＋副標 sub 各一串 fx（由下往上畫，每個效果 {t, on?, …}）。t：fill／stroke（pos outside|inside|center）／shadow（kind soft|hard|long）／glow（mode outer|inner）／inner／bevel／chroma／plate。paint：#hex、rgba()、$pN（樣板 palette）、{linear:[角度,[[位置,色]…]]}、{pattern:dots|stripes, fg, bg, size}。sub.ratio＝副標字級／主標字級；sub.track＝副標字距（em）；sub.upper＝自動大寫；gap＝主副標間距（×主標字級）。外觀（陰影、外發光的外形）＝字＋所有外描邊。畫法見 內部原型檔。",
+ "v": 1,
+ "styles": [
+  {
+   "key": "ts:outline",
+   "name_key": "ts.outline",
+   "_from": "ref100 T、字幕",
+   "title": {
+    "font": "noto-sans-tc-black",
+    "fx": [
+     {
+      "t": "stroke",
+      "w": 7,
+      "paint": "#111111"
+     },
+     {
+      "t": "fill",
+      "paint": "#FFFFFF"
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "stroke",
+      "w": 4,
+      "paint": "#111111"
+     },
+     {
+      "t": "fill",
+      "paint": "#FFFFFF"
+     }
+    ]
+   },
+   "gap": 0.16
+  },
+  {
+   "key": "ts:badge",
+   "name_key": "ts.badge",
+   "_from": "ref100 B",
+   "title": {
+    "font": "noto-sans-tc-black",
+    "fx": [
+     {
+      "t": "shadow",
+      "kind": "long",
+      "len": 12,
+      "angle": 60,
+      "paint": "#3A0A0A"
+     },
+     {
+      "t": "stroke",
+      "w": 6,
+      "paint": "#C81E1E"
+     },
+     {
+      "t": "stroke",
+      "w": 6,
+      "paint": "#1A0F08"
+     },
+     {
+      "t": "fill",
+      "paint": {
+       "linear": [
+        180,
+        [
+         [
+          0.0,
+          "#FFF27A"
+         ],
+         [
+          1.0,
+          "#FFB21A"
+         ]
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "stroke",
+      "w": 5,
+      "paint": "#1A0F08"
+     },
+     {
+      "t": "fill",
+      "paint": "#FFFFFF"
+     }
+    ]
+   },
+   "gap": 0.16
+  },
+  {
+   "key": "ts:neon",
+   "name_key": "ts.neon",
+   "_from": "ref100 N",
+   "title": {
+    "font": "gensenrounded2-tw-h",
+    "fx": [
+     {
+      "t": "glow",
+      "mode": "outer",
+      "r": 18,
+      "paint": "#FF2BD6",
+      "strength": 2
+     },
+     {
+      "t": "glow",
+      "mode": "outer",
+      "r": 6,
+      "paint": "#FF7BE6"
+     },
+     {
+      "t": "fill",
+      "paint": "#FFE9FB"
+     },
+     {
+      "t": "stroke",
+      "w": 2,
+      "pos": "center",
+      "paint": "#FF5EDB"
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "glow",
+      "mode": "outer",
+      "r": 10,
+      "paint": "#22E6FF",
+      "strength": 2
+     },
+     {
+      "t": "fill",
+      "paint": "#E6FCFF"
+     }
+    ]
+   },
+   "gap": 0.16
+  },
+  {
+   "key": "ts:variety",
+   "name_key": "ts.variety",
+   "_from": "ref100 V",
+   "title": {
+    "font": "noto-sans-tc-black",
+    "fx": [
+     {
+      "t": "shadow",
+      "kind": "hard",
+      "dx": 7,
+      "dy": 8,
+      "paint": "#2B0F4A"
+     },
+     {
+      "t": "stroke",
+      "w": 5,
+      "paint": "#FFFFFF"
+     },
+     {
+      "t": "stroke",
+      "w": 7,
+      "paint": "#6A2BD6"
+     },
+     {
+      "t": "fill",
+      "paint": {
+       "linear": [
+        180,
+        [
+         [
+          0.0,
+          "#FFE45C"
+         ],
+         [
+          0.5,
+          "#FF8A3D"
+         ],
+         [
+          1.0,
+          "#FF3D6E"
+         ]
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "stroke",
+      "w": 4,
+      "paint": "#6A2BD6"
+     },
+     {
+      "t": "fill",
+      "paint": "#FFFFFF"
+     }
+    ]
+   },
+   "gap": 0.16
+  },
+  {
+   "key": "ts:glitch",
+   "name_key": "ts.glitch",
+   "_from": "ref100 X",
+   "title": {
+    "font": "noto-sans-tc-black",
+    "fx": [
+     {
+      "t": "shadow",
+      "kind": "hard",
+      "dx": -5,
+      "dy": 0,
+      "paint": "#00E5FF",
+      "alpha": 0.85
+     },
+     {
+      "t": "shadow",
+      "kind": "hard",
+      "dx": 5,
+      "dy": 2,
+      "paint": "#FF2BD6",
+      "alpha": 0.85
+     },
+     {
+      "t": "chroma",
+      "dx": 2,
+      "a": "#00E5FF",
+      "b": "#FF2BD6"
+     },
+     {
+      "t": "fill",
+      "paint": "#F4F4F4"
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "chroma",
+      "dx": 2,
+      "a": "#00E5FF",
+      "b": "#FF2BD6"
+     },
+     {
+      "t": "fill",
+      "paint": "#FFFFFF"
+     }
+    ]
+   },
+   "gap": 0.16
+  },
+  {
+   "key": "ts:vlog",
+   "name_key": "ts.vlog",
+   "_from": "ref2 多數雙語卡",
+   "title": {
+    "font": "noto-sans-tc-black",
+    "fx": [
+     {
+      "t": "shadow",
+      "kind": "soft",
+      "dx": 0,
+      "dy": 4,
+      "blur": 10,
+      "paint": "#000000",
+      "alpha": 0.55
+     },
+     {
+      "t": "fill",
+      "paint": "#FFFFFF"
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "shadow",
+      "kind": "soft",
+      "dx": 0,
+      "dy": 2,
+      "blur": 6,
+      "paint": "#000000",
+      "alpha": 0.5
+     },
+     {
+      "t": "fill",
+      "paint": "#FFFFFF"
+     }
+    ]
+   },
+   "gap": 0.16
+  },
+  {
+   "key": "ts:gold",
+   "name_key": "ts.gold",
+   "_from": "ref2 #22",
+   "title": {
+    "font": "noto-sans-tc-black",
+    "fx": [
+     {
+      "t": "shadow",
+      "kind": "hard",
+      "dx": 0,
+      "dy": 4,
+      "paint": "#3B2606"
+     },
+     {
+      "t": "stroke",
+      "w": 3,
+      "paint": "#5A3D0C"
+     },
+     {
+      "t": "fill",
+      "paint": {
+       "linear": [
+        180,
+        [
+         [
+          0,
+          "#FFF1B8"
+         ],
+         [
+          0.48,
+          "#E2B04A"
+         ],
+         [
+          0.52,
+          "#B98327"
+         ],
+         [
+          1,
+          "#F2D27A"
+         ]
+        ]
+       ]
+      }
+     },
+     {
+      "t": "bevel",
+      "d": 2,
+      "blur": 1.5
+     },
+     {
+      "t": "inner",
+      "dx": 0,
+      "dy": -3,
+      "blur": 3,
+      "paint": "#7A4E0A",
+      "alpha": 0.5
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "fill",
+      "paint": "#F2D27A"
+     }
+    ]
+   },
+   "gap": 0.16
+  },
+  {
+   "key": "ts:plate",
+   "name_key": "ts.plate",
+   "_from": "ref100 R",
+   "title": {
+    "font": "noto-sans-tc-black",
+    "fx": [
+     {
+      "t": "plate",
+      "pad": [
+       20,
+       8
+      ],
+      "r": 4,
+      "skew": -0.18,
+      "paint": "#FFE11A"
+     },
+     {
+      "t": "fill",
+      "paint": "#111111"
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "plate",
+      "pad": [
+       14,
+       5
+      ],
+      "r": 3,
+      "skew": -0.18,
+      "paint": "#111111"
+     },
+     {
+      "t": "fill",
+      "paint": "#FFE11A"
+     }
+    ]
+   },
+   "gap": 0.16
+  },
+  {
+   "key": "ts:cyber",
+   "name_key": "ts.cyber",
+   "_from": "ref100 Y",
+   "title": {
+    "font": "noto-sans-tc-black",
+    "fx": [
+     {
+      "t": "glow",
+      "mode": "outer",
+      "r": 14,
+      "paint": "#00D9FF"
+     },
+     {
+      "t": "fill",
+      "paint": {
+       "linear": [
+        90,
+        [
+         [
+          0.0,
+          "#00F0FF"
+         ],
+         [
+          1.0,
+          "#B84DFF"
+         ]
+        ]
+       ]
+      }
+     },
+     {
+      "t": "glow",
+      "mode": "inner",
+      "r": 5,
+      "paint": "#FFFFFF",
+      "strength": 1.4
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "glow",
+      "mode": "outer",
+      "r": 8,
+      "paint": "#B84DFF"
+     },
+     {
+      "t": "fill",
+      "paint": "#E8DDFF"
+     }
+    ]
+   },
+   "gap": 0.16
+  },
+  {
+   "key": "ts:comic",
+   "name_key": "ts.comic",
+   "_from": "ref100 C",
+   "title": {
+    "font": "noto-sans-tc-black",
+    "fx": [
+     {
+      "t": "shadow",
+      "kind": "hard",
+      "dx": 6,
+      "dy": 6,
+      "paint": "#111111"
+     },
+     {
+      "t": "stroke",
+      "w": 6,
+      "paint": "#111111"
+     },
+     {
+      "t": "fill",
+      "paint": {
+       "pattern": "dots",
+       "fg": "#FF7A1A",
+       "bg": "#FFD43B",
+       "size": 9
+      }
+     },
+     {
+      "t": "stroke",
+      "w": 2,
+      "pos": "inside",
+      "paint": "#FFFFFF"
+     }
+    ]
+   },
+   "sub": {
+    "font": "poppins-bold",
+    "ratio": 0.38,
+    "track": 0.06,
+    "upper": true,
+    "fx": [
+     {
+      "t": "stroke",
+      "w": 4,
+      "paint": "#111111"
+     },
+     {
+      "t": "fill",
+      "paint": "#FFD43B"
+     }
+    ]
+   },
+   "gap": 0.16
+  }
+ ]
+}

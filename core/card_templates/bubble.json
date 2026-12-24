@@ -1,0 +1,596 @@
+{
+ "_comment": "內建字卡樣板 v2（分類：氣泡）。schema 見 README.md。名稱／欄位標籤／範例文字都是 key，中文在 strings.zh-TW.json。",
+ "v": 2,
+ "cat": "bubble",
+ "name_key": "card.cat.bubble",
+ "templates": [
+  {
+   "key": "bubble_speech",
+   "name_key": "tpl.bubble_speech.name",
+   "cat": "bubble",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.bubble_speech.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#1B1B1F"
+    ],
+    [
+     "#1B1B1F",
+     "#FFFFFF"
+    ],
+    [
+     "#CDEFA6",
+     "#1B1B1F"
+    ],
+    [
+     "#FFE14D",
+     "#1B1B1F"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "bubble",
+     "p": {
+      "body": "round",
+      "r": 22,
+      "tail": {
+       "pos": 0.18,
+       "len": 30,
+       "width": 34,
+       "bend": -20
+      }
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       48,
+       24
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 12,
+       "paint": "#000000",
+       "alpha": 0.3
+      },
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "gensenrounded2-tw-h",
+     "size": 84,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ]
+    },
+    {
+     "id": "monster",
+     "type": "sticker",
+     "src": "b:monster_horn",
+     "size": 96,
+     "anchor": {
+      "to": "base",
+      "at": [
+       1.0,
+       1.0
+      ],
+      "d": [
+       -6,
+       -14
+      ]
+     },
+     "rot": 6
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:1,10",
+    "r1:2,10",
+    "r1:3,10",
+    "r1:4,10",
+    "r1:5,10~",
+    "r2:21~"
+   ],
+   "_note": "小怪獸圖層可以刪（樣板示範貼圖壓框外）。"
+  },
+  {
+   "key": "bubble_comic",
+   "name_key": "tpl.bubble_comic.name",
+   "cat": "bubble",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.bubble_comic.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 10,
+     "sample_key": "tpl.bubble_comic.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#111111",
+     "#FFD43B"
+    ],
+    [
+     "#FFD43B",
+     "#111111",
+     "#FF5A1F"
+    ],
+    [
+     "#FF5A8A",
+     "#111111",
+     "#FFFFFF"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 4,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "burst",
+     "p": {
+      "n": 18,
+      "inner": 0.86,
+      "jitter": 0.14,
+      "seed": 4
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       70,
+       56
+      ],
+      "min": [
+       300,
+       200
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 6,
+       "dy": 6,
+       "paint": "$p1",
+       "alpha": 1
+      },
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "$p1"
+      },
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 88,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ],
+     "upper": true
+    },
+    {
+     "id": "rays_tr",
+     "type": "sticker",
+     "src": "b:rays",
+     "size": 70,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.92,
+       0.04
+      ]
+     },
+     "rot": 200,
+     "colors": {
+      "c": "$p2"
+     }
+    },
+    {
+     "id": "rays_bl",
+     "type": "sticker",
+     "src": "b:rays",
+     "size": 60,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.08,
+       0.96
+      ]
+     },
+     "rot": 10,
+     "colors": {
+      "c": "$p2"
+     }
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:6,5",
+    "r1:7,5",
+    "r1:8,5",
+    "r2:12"
+   ]
+  },
+  {
+   "key": "bubble_cloud",
+   "name_key": "tpl.bubble_cloud.name",
+   "cat": "bubble",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.bubble_cloud.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.bubble_cloud.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#F6C3CA",
+     "#E68C9B"
+    ],
+    [
+     "#CDE7F7",
+     "#7FB4D9"
+    ],
+    [
+     "#FFF4C2",
+     "#E5C86A"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "cloud",
+     "p": {
+      "bump": 84,
+      "depth": 0.42,
+      "seed": 8
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       78,
+       56
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 14,
+       "paint": "#000000",
+       "alpha": 0.25
+      },
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ],
+     "inline": {
+      "inset": 7,
+      "lw": 2.5,
+      "paint": "$p1"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chiron-goround-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#1B1B1F"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "nunito-black",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#1B1B1F"
+      }
+     ],
+     "upper": true
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:4"
+   ]
+  },
+  {
+   "key": "bubble_blob",
+   "name_key": "tpl.bubble_blob.name",
+   "cat": "bubble",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.bubble_blob.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.bubble_blob.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#C77DFF",
+     "#8E5CF0",
+     "#FFD9F6"
+    ],
+    [
+     "#9DA1A6",
+     "#7D8187",
+     "#FFFFFF"
+    ],
+    [
+     "#5ED6B4",
+     "#2E9E86",
+     "#E6FFF6"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "blob",
+     "p": {
+      "amp": 0.11,
+      "step": 0.7,
+      "seed": 21
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       70,
+       50
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 14,
+       "paint": "#000000",
+       "alpha": 0.25
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         120,
+         [
+          [
+           0.0,
+           "$p0"
+          ],
+          [
+           1.0,
+           "$p1"
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chiron-goround-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "nunito-black",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ],
+     "upper": true
+    },
+    {
+     "id": "dot1",
+     "type": "sticker",
+     "src": "b:dot",
+     "size": 26,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.42,
+       -0.04
+      ]
+     },
+     "colors": {
+      "c": "$p0"
+     }
+    },
+    {
+     "id": "dot2",
+     "type": "sticker",
+     "src": "b:dot",
+     "size": 20,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.98,
+       1.04
+      ]
+     },
+     "colors": {
+      "c": "$p0"
+     }
+    },
+    {
+     "id": "sparkle",
+     "type": "sticker",
+     "src": "b:sparkle",
+     "size": 60,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.88,
+       0.04
+      ]
+     },
+     "colors": {
+      "c": "#FFFFFF"
+     }
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:25",
+    "r2:2~"
+   ],
+   "_note": "palette 2（灰）＝ref2 #2 未來感。"
+  }
+ ]
+}

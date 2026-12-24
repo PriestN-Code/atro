@@ -1,0 +1,43 @@
+{
+ "_說明": "產品品牌與授權設定。改這裡再重新 build_logic_page.py 即可；不必動程式。",
+ "show_license": true,
+ "_show_license說明": "true＝「關於」顯示授權條款（atro-alg）／隱私聲明／第三方授權；false＝只顯示名稱與版本。2026-12-15 起公開版一律 true（0.7.0-74 起）。",
+ "name": "Atro",
+ "name_zh": "Atro",
+ "slogan_backup": "Shape your timeline",
+ "_slogan_backup說明": "作者備用標語，目前不顯示在任何介面，只存著；tagline 維持現狀。",
+ "icon_source": "brand/logo_source_1024.png",
+ "_icon_source說明": "App 圖示來源（1024×1024 PNG）；打包前 desktop/scripts/apply_brand.js 產 icns／ico／png。",
+ "tagline": "把剪輯邏輯寫成文字，一鍵跑完。",
+ "company": "神父（PriestN）",
+ "contact": "atro.aicut@gmail.com",
+ "public_repo": "https://github.com/PriestN-Code/atro",
+ "_public_repo說明": "公開倉庫網址，全 App 只讀這一個欄位：新版通知（查它的最新 Release）、問題回報（開它的 Issues 新增頁）。公開倉庫建好後只改這一行；值裡含 OWNER_TODO 或留空＝兩個功能都安靜停用（不查新版、不顯示〔在 GitHub 回報〕）。舊欄位 update_repo 已併進這裡；main.js 仍讀舊欄位當退路。",
+ "version": "1.0.0",
+ "channel": "openbeta",
+ "_channel說明": "發布通道（單一開關）。openbeta＝視窗標題、關於、頂列顯示「OPEN BETA」小標；正式版把這個值改成空字串（或整行刪掉）即全部拿掉。2026-12-07 作者：12/25 公開版標 OPEN BETA。",
+ "copyright": "© 2026 神父（PriestN）· GPLv3；保密模組另依 LICENSE-atro-alg",
+ "license_title": "atro-alg 授權條款（只管自動剪輯演算法元件）",
+ "license": [
+  "本條款只管「atro-alg」（Atro 的自動剪輯演算法元件，獨立執行檔，不開源）。Atro 介面與其他程式依 GNU GPL 第 3 版授權（含第 7 條附加許可），第三方元件依各自授權；本條款不限制、也不取代那些授權給你的任何權利。全文見 LICENSE-atro-alg。",
+  "1. 個人與非商業使用免費（「非商業」依 PolyForm Noncommercial 1.0.0 的定義）；商業使用請來信洽詢授權。",
+  "2. 可把未經修改的 atro-alg 連同本條款，與 Atro（官方版或依 GPL 修改的版本）一起散布；atro-alg 本身不得收費，也不得單獨或修改後散布、出租、出售、再授權。",
+  "3. 不得反向工程、反編譯、反組譯 atro-alg，或還原其原始碼、演算法、參數、權重、提示詞，也不得指示或利用 AI 工具（含 Atro 內建 AI 助手）這樣做；適用法律明文允許的範圍除外。這些限制不及於 Atro 的 GPL 程式與第三方元件。",
+  "4. 你用 Atro 做出的影片、字幕、剪輯清單與專案檔屬於你，可商業使用。atro-alg 不收集、不上傳你的資料。",
+  "5. 依「現狀」免費提供，不負擔保責任；在法律允許的最大範圍內，著作權人不負間接或衍生損害責任，總責任以你實際支付的金額為限。違反本條款時權利自動終止，但不影響你依 GPL 或第三方授權的權利。",
+  "6. 準據法為中華民國（臺灣）法律，第一審管轄法院為臺灣臺北地方法院。中英文不一致時以英文為準。聯絡：atro.aicut@gmail.com",
+  "English: These terms cover only atro-alg, Atro's closed-source automatic-editing component. Free for personal and noncommercial use (as defined in PolyForm Noncommercial 1.0.0); commercial use needs a separate license. Unmodified copies may be redistributed together with Atro, free of charge for atro-alg itself. Do not reverse engineer, decompile or disassemble atro-alg, or use AI tools to do so, except as applicable law expressly permits. Atro's GPL code and third-party components are not restricted by these terms. Provided as is. Full text: LICENSE-atro-alg."
+ ],
+ "privacy_title": "隱私聲明",
+ "privacy": [
+  "素材（影片、錄音）只在使用者本機讀取與處理，不上傳。",
+  "網頁版指令台只儲存參數值、中文指令與記憶筆記；不儲存素材與逐字稿內容。",
+  "含人臉或說話內容之片段，對外發布前由使用者自行確認授權。",
+  "使用第三方 AI 服務時，送出之文字受該服務之隱私政策規範。"
+ ],
+ "donate": {"paypal": "https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q", "opay": ""},
+ "_donate說明": "「支持 Atro」抖內連結（2026-11-30 作者）：paypal＝海外、opay＝台灣歐付寶（連結還沒給）。空字串＝那一顆不顯示；兩個都空＝起始畫面贊助區與工具選單入口都不出現。只收 https；按下用系統瀏覽器開，主程序只放行這裡的網址。改連結只動這裡。",
+ "card_palette": [],
+ "_card_palette說明": "字卡品牌色（card87，2026-11-18 作者同意）：填 2～4 個 #RRGGBB，右欄字卡「配色」會多一組「品牌色」可一鍵套用；空＝不出現。",
+ "_name說明": "2026-11-22 作者正式決定軟體名稱為 Atro（取代 Kacha／喀嚓）；name_zh 中文名未定，先與 name 相同（介面只顯示一次）。改名只改這裡，再跑 desktop/scripts/apply_brand.js。"
+}

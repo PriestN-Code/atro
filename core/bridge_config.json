@@ -1,0 +1,20 @@
+{
+ "_說明": "網頁與終端機／打包後 App 溝通的設定。runner＝「開始剪輯」執行的命令（{request}＝請求檔路徑，內含 project／action／step）。",
+ "port": 8791,
+ "runner": [
+  "python",
+  "-I",
+  "core/run_pipeline.py",
+  "--request",
+  "{request}"
+ ],
+ "runner_例": [
+  "python",
+  "core/run_pipeline.py",
+  "--project",
+  "{project}",
+  "--request",
+  "{request}"
+ ],
+ "request_dir": "_bridge"
+}

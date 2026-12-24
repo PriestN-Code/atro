@@ -1,0 +1,417 @@
+{
+ "_comment": "內建字卡樣板 v2（分類：玻璃框）。schema 見 README.md。名稱／欄位標籤／範例文字都是 key，中文在 strings.zh-TW.json。",
+ "v": 2,
+ "cat": "glass",
+ "name_key": "card.cat.glass",
+ "templates": [
+  {
+   "key": "glass_morandi",
+   "name_key": "tpl.glass_morandi.name",
+   "cat": "glass",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.glass_morandi.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#FFFFFF"
+    ],
+    [
+     "#C9A98E",
+     "#F3E6D8"
+    ],
+    [
+     "#E59AB0",
+     "#FFE3EC"
+    ],
+    [
+     "#8FB3C9",
+     "#E6F2FA"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 22
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       56,
+       26
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 8,
+       "blur": 18,
+       "paint": "#000000",
+       "alpha": 0.28
+      },
+      {
+       "t": "fill",
+       "paint": "$p0",
+       "alpha": 0.2
+      },
+      {
+       "t": "stroke",
+       "w": 2,
+       "paint": "$p1",
+       "pos": "center",
+       "alpha": 0.75
+      }
+     ],
+     "gloss": true
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "gensekigothic2-tw-b",
+     "size": 84,
+     "track": 2,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 2,
+       "blur": 6,
+       "paint": "#000000",
+       "alpha": 0.35
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "fade",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:1,6~",
+    "r1:1,7~",
+    "r1:1,8~",
+    "r1:2,6~",
+    "r1:2,7~",
+    "r1:2,8~",
+    "r1:3,6~",
+    "r1:3,7~",
+    "r1:3,8~",
+    "r1:4,6~",
+    "r1:4,7~",
+    "r1:4,8~",
+    "r1:5,6~",
+    "r1:5,7~",
+    "r1:5,8~",
+    "r1:2,9~",
+    "r1:5,9~",
+    "r1:5,10~"
+   ],
+   "_note": "第一期沒有背景模糊（玻璃＝半透明＋細亮邊＋光澤）；第二期由 ffmpeg／mpv 補模糊。"
+  },
+  {
+   "key": "glass_quote",
+   "name_key": "tpl.glass_quote.name",
+   "cat": "glass",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.glass_quote.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#FFFFFF"
+    ],
+    [
+     "#2B2B2B",
+     "#FFFFFF"
+    ],
+    [
+     "#F6E3B4",
+     "#3A2A10"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 16
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       52,
+       22
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 14,
+       "paint": "#000000",
+       "alpha": 0.25
+      },
+      {
+       "t": "fill",
+       "paint": "$p0",
+       "alpha": 0.22
+      },
+      {
+       "t": "stroke",
+       "w": 2,
+       "paint": "$p1",
+       "pos": "center",
+       "alpha": 0.85
+      }
+     ]
+    },
+    {
+     "id": "q_open",
+     "type": "sticker",
+     "src": "b:quote_open",
+     "size": 56,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.0,
+       0.0
+      ],
+      "d": [
+       6,
+       -8
+      ]
+     },
+     "colors": {
+      "c": "$p1"
+     }
+    },
+    {
+     "id": "q_close",
+     "type": "sticker",
+     "src": "b:quote_close",
+     "size": 56,
+     "anchor": {
+      "to": "base",
+      "at": [
+       1.0,
+       1.0
+      ],
+      "d": [
+       -6,
+       8
+      ]
+     },
+     "colors": {
+      "c": "$p1"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "jasonhandwriting3",
+     "size": 84,
+     "track": 2,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 2,
+       "blur": 5,
+       "paint": "#000000",
+       "alpha": 0.4
+      },
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "type",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:1,9",
+    "r1:3,9",
+    "r1:4,9"
+   ]
+  },
+  {
+   "key": "glass_capsule",
+   "name_key": "tpl.glass_capsule.name",
+   "cat": "glass",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.glass_capsule.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.glass_capsule.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#75777C",
+     "#4D4F54"
+    ],
+    [
+     "#B9A27E",
+     "#7C6A4E"
+    ],
+    [
+     "#3E5A7A",
+     "#22344A"
+    ],
+    [
+     "#FFE11A",
+     "#F2C400"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 4,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "capsule",
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       66,
+       22
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 14,
+       "paint": "#000000",
+       "alpha": 0.35
+      },
+      {
+       "t": "stroke",
+       "w": 2,
+       "paint": "rgba(255,255,255,0.55)"
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         180,
+         [
+          [
+           0.0,
+           "$p0"
+          ],
+          [
+           1.0,
+           "$p1"
+          ]
+         ]
+        ]
+       }
+      }
+     ],
+     "gloss": true,
+     "tex": {
+      "src": "gen:noise",
+      "blend": "overlay",
+      "alpha": 0.6
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "upper": true
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:10~",
+    "r2:1~"
+   ],
+   "_note": "palette 4（黃）＝ref2 #1 驚爆內幕；要像 #1 就把 gloss、tex 關掉、字改黑。"
+  }
+ ]
+}

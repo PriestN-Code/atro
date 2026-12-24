@@ -1,0 +1,390 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title>Atro</title><script>try{if(window.APP&&APP.name)document.title=APP.name}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="theme.css">
+<style>
+/* 啟動選擇框（boot88，2026-11-20 作者）：開專案前倒數 5 秒，選「訪談」或「影片剪輯」；預設那張高亮＋倒數條。
+   顏色全用 theme.css token；文字全在下面的字串表 TX。贊助／廣告區＝#sponsor（固定高度、可替換內容的容器，現在不接任何外部網址）。 */
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; font-size: 15px; line-height: 1.6; overflow: hidden; }
+body { -webkit-user-select: none; user-select: none; }
+.stage { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 24px 24px 20px; gap: 16px; overflow: auto; }
+.top { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; }   /* 空間不夠時標題區先縮（卡片不縮）；safe＝內容比容器高時從上緣排、不被裁掉 */   /* boot3：標題區＋卡片一起垂直置中 */
+.mid { flex: none; width: min(760px, 100%); display: grid; gap: 20px; }
+h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: .04em; text-align: center; color: var(--ink); }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }   /* subui1：三張（訪談／短片／字幕・翻譯） */
+@media (max-width: 560px) { .cards { grid-template-columns: 1fr; } .stage { padding: 14px 14px 12px; } }
+@media (max-height: 560px) { .stage { padding-top: 12px; gap: 10px; } .mid { gap: 12px; } .card { min-height: 0; padding: 14px 16px 18px; } .card .ic { width: 36px; height: 36px; } .card .ic svg { width: 36px; height: 36px; } }
+.card { position: relative; overflow: hidden; min-height: 188px; box-sizing: border-box; padding: 22px 22px 26px; display: grid; align-content: start; justify-items: start; gap: 8px; text-align: left; cursor: pointer; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; }
+.card:hover { background: var(--field); }
+.card .ic { width: 52px; height: 52px; color: var(--text2); }
+.card .ic svg { width: 52px; height: 52px; }
+.card .nm { font-size: 20px; font-weight: 600; letter-spacing: .02em; }
+.card .ds { font-size: 14px; color: var(--text2); line-height: 1.55; }
+.card[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.card[aria-checked="true"] .ic { color: var(--accent); }
+.card .tag { position: absolute; top: 12px; right: 14px; font-size: 13.5px; color: var(--accent); min-height: 20px; }
+.card .tag[hidden] { display: none; }
+/* 倒數條：只放在預設那張的下緣；寬度由 JS 每 100ms 算（減少動態時也照樣走，不靠 transition） */
+.card .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: transparent; }
+.card .bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left center; }
+.card:not([aria-checked="true"]) .bar { display: none; }
+.card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.hint { text-align: center; font-size: 14px; color: var(--text2); min-height: 22px; }
+.hint kbd { font: inherit; border: 1px solid var(--line2); border-radius: 4px; padding: 0 6px; color: var(--ink); }
+/* boot3 起始標題區（v7，2026-11-28 作者定案；原型 內部開發報告）：逐行打出四個單字＋右側真正的啟動步驟 → 其餘字母收合、四個首字母以彈簧飛到中央排成 ATRO
+   → 光暈由字向外綻放再穩定＋全名小字。沒有框、範圍＝整個視窗寬；固定高度（flex-basis 300px，可縮）不推擠卡片；全是裝飾（pointer-events: none、aria-hidden），卡片一出現就可點。
+   內容畫在 300px 高的 .hcv 上，依可用高／寬等比縮小（JS heroFit）；縮到 0.5 倍以下就整塊隱藏。系統「減少動態」＝直接畫最後一格。
+   字體：等寬＝Menlo／Consolas（開機訊息）；ATRO＝系統展示字（SF Pro／Segoe UI）。光暈紫色 #8b7cf6 是唯一寫死的色（同 bluegray 的 --alt）。 */
+#hero { position: relative; flex: 0 1 300px; min-height: 0; align-self: stretch; margin: 0 -24px; pointer-events: none; }
+#hero.off { flex-basis: 0; }   /* 縮到 0.5 倍以下＝收掉、空間還給卡片（視窗變大時 heroFit 先拿掉 off 再量） */
+#hero.off .hcv { visibility: hidden; }
+#hero .hcv { position: absolute; left: 0; right: 0; bottom: 0; height: 300px; transform-origin: 50% 100%; }
+#hero .glow { position: absolute; left: 50%; bottom: 10px; width: min(1100px, 92vw); height: 300px; transform: translateX(-50%); opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, transparent), transparent 72%), radial-gradient(closest-side at 70% 60%, color-mix(in srgb, #8b7cf6 22%, transparent), transparent 70%); filter: blur(18px); }
+#hero .row1 { position: absolute; left: 0; right: 0; bottom: 36px; display: flex; align-items: flex-end; justify-content: center; gap: clamp(40px, 7vw, 120px); }
+#hero .acro { position: relative; font: 400 44px/50px Menlo, Consolas, ui-monospace, monospace; color: var(--mute); white-space: pre; }
+#hero .acro .cmd { display: block; font: 400 13px/22px Menlo, Consolas, ui-monospace, monospace; color: var(--mute); margin-bottom: 10px; }
+#hero .acro .cmd em { font-style: normal; color: var(--text2); }
+#hero .acro .ln { display: block; }
+#hero .acro .ln > span { display: inline-block; }
+#hero .acro b { font-weight: 700; color: var(--ink); }
+#hero .caret { display: inline-block; width: .5ch; height: 40px; margin-left: 6px; vertical-align: -4px; background: var(--accent); }
+#hero .hlog { position: relative; font: 400 13px/24px Menlo, Consolas, ui-monospace, monospace; color: var(--text2); padding-bottom: 6px; min-width: 250px; }
+#hero .hlog .r { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; visibility: hidden; }
+#hero .hlog .k { color: var(--ok); }
+#hero .hlog .r.pend .k, #hero .hlog .r.pend .tm { color: var(--mute); }
+#hero .hlog .r.pend .lb { color: var(--mute); }
+#hero .hlog .lb { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; font-size: 13.5px; }
+#hero .hlog .tm { color: var(--mute); font-variant-numeric: tabular-nums; }
+#hero .hlog .rdy { color: var(--ink); }
+#hero .hlog .rdy .k { color: var(--accent); }
+#hero .front { position: absolute; left: 0; right: 0; bottom: 30px; display: grid; justify-items: center; gap: 22px; }
+#hero .big { display: flex; font: 700 156px/.9 -apple-system, "SF Pro Display", "Segoe UI", system-ui, sans-serif; }
+#hero .big .L { position: relative; display: inline-block; margin: 0 .03em; transform-origin: 50% 50%; opacity: 0; }
+#hero .big .L u { display: block; text-decoration: none; background: linear-gradient(180deg, #ffffff 0%, var(--ink) 45%, color-mix(in srgb, var(--accent) 70%, var(--ink)) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#hero .big .L s { position: absolute; inset: 0; text-decoration: none; text-align: center; font: 700 156px/.9 Menlo, Consolas, ui-monospace, monospace; color: var(--ink); }
+#hero .full { font: 400 16px/1.4 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; letter-spacing: .16em; color: var(--text2); opacity: 0; white-space: nowrap; }
+#hero .full b { font-weight: 600; color: var(--ink); }
+.tip { display: flex; align-items: flex-start; justify-content: center; gap: 8px; text-align: left; font-size: 14px; color: var(--text2); line-height: 1.55; min-height: 44px; }
+.tip svg { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--text2); }
+.tip[hidden] { display: none; }
+.card.locked { cursor: not-allowed; opacity: .55; }
+/* 贊助／廣告區：固定高度的可替換容器；之後把抖內連結或廣告圖放進 #sponsorBody 即可（現在空著、沒內容就隱藏，不接外部網址） */
+#sponsor[hidden] { display: none; }
+#sponsor { width: min(760px, 100%); height: 84px; box-sizing: border-box; border: 1px solid var(--line2); font: inherit; color: inherit; padding: 0; cursor: pointer; border-radius: 10px; display: grid; place-items: center; overflow: hidden; background: transparent; }
+#sponsorBody { display: flex; align-items: center; gap: 12px; padding: 0 16px; max-width: 100%; color: var(--text2); font-size: 14px; }
+#sponsorBody img { flex: none; max-height: 56px; max-width: 120px; border-radius: 6px; }
+#sponsorBody .mark { flex: none; width: 32px; height: 32px; color: var(--ink); }
+#sponsorBody .mark svg { width: 32px; height: 32px; }
+#sponsorBody .dn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 14px; box-sizing: border-box; background: #fff; border: 1px solid var(--line2); border-radius: 999px; cursor: pointer; }   /* 官方 logo 不改色不變形：一律放在白底膠囊上（深色主題也同一顆），四周留白 */
+#sponsorBody .dn:hover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+#sponsorBody .dn img { display: block; height: 24px; width: auto; max-width: 140px; }
+#sponsorBody .dn[data-k="opay"] img { height: 34px; margin: -4px 0; }
+#sponsorBody .more { flex: none; padding: 4px 2px; font: inherit; font-size: 13.5px; color: var(--text2); background: transparent; border: 0; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+#sponsorBody .more:hover { color: var(--ink); }
+#sponsorBody .more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+#sponsorBody .dn:focus-visible, #sponsorBody .qm:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#sponsorBody .qm { flex: none; position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; background: transparent; border: 0; color: var(--mute); cursor: help; border-radius: 50%; }
+#sponsorBody .qm svg { width: 16px; height: 16px; }
+#sponsorBody .qm .qt { position: absolute; bottom: calc(100% + 8px); right: 0; z-index: var(--z-tooltip); width: max-content; max-width: 260px; padding: 8px 10px; font-size: 13.5px; line-height: 1.5; text-align: left; white-space: normal; color: var(--ink); background: var(--panel); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+#sponsorBody .qm .qt[hidden] { display: none; }
+#sponsor.dn-on { overflow: visible; }
+#sponsorBody .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-height: 760px) { #sponsor { height: 60px; } }
+@media (max-height: 560px) { #sponsor { height: 56px; } }
+@media (max-height: 480px) { .tip { display: none; } }   /* 標題區的隱藏改由 heroFit 依可用空間決定 */
+/* langpick：第一次啟動先選語言。沿用 .card（token 配色）；三張並排，卡上的大字＝該語言自己的字形（文／A／あ），不另畫圖 */
+.cards.lang { grid-template-columns: repeat(3, 1fr); }
+.cards.lang .card { min-height: 148px; }
+.cards.lang .card .ic { display: grid; place-items: center; width: 52px; height: 52px; font: 600 34px/1 "Noto Sans TC", "PingFang TC", "Hiragino Sans", system-ui, sans-serif; }
+.cards.lang .card .nm { font-size: 22px; }
+.cards.lang .card .tag { color: var(--text2); }
+h1 .gl { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; margin-right: 8px; color: var(--accent); }
+h1 .gl svg { width: 20px; height: 20px; }
+.lai { display: flex; align-items: flex-start; justify-content: center; gap: 8px; text-align: left; font-size: 13.5px; line-height: 1.55; color: var(--text2); }
+.lai .tx { max-width: 640px; }
+.lo { display: block; margin: 4px auto 0; padding: 6px 10px; font: inherit; font-size: 13.5px; color: var(--accent); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }   /* 次要鈕無框 */
+.lo:hover, .lo:focus-visible { border-color: var(--accent); }
+.lo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lai .lq { flex: none; position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-top: -4px; padding: 0; background: transparent; border: 0; color: var(--text2); cursor: help; border-radius: 50%; }
+.lai .lq:hover { color: var(--ink); }
+.lai .lq:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lai .lq svg { width: 16px; height: 16px; }
+.lai .lq .qt { position: absolute; top: calc(100% + 6px); right: -8px; z-index: var(--z-tooltip); width: max-content; max-width: 280px; padding: 8px 10px; font-size: 13.5px; line-height: 1.5; text-align: left; white-space: normal; background: var(--panel, var(--bg)); color: var(--ink); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+.lai .lq .qt[hidden] { display: none; }
+@media (max-width: 560px) { .cards.lang { grid-template-columns: 1fr; } .cards.lang .card { min-height: 0; } }
+#sponsor:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* projswitch D：啟動框「最近專案」——卡片下方一排小列；只是多一個挑法，不動倒數（滑鼠移上去＝照舊暫停） */
+.rec { display: grid; gap: 4px; width: min(760px, 100%); }
+.rec[hidden] { display: none; }
+.rec .rt { font-size: 12.5px; color: var(--text2); text-align: center; letter-spacing: .04em; }
+.rec .rb { display: flex; flex-direction: column; gap: 4px; }
+.rec button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 12px; font: inherit; font-size: 13.5px; text-align: left; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.rec button:hover, .rec button:focus-visible { border-color: var(--accent); }
+.rec button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rec .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec .f { color: var(--text2); font-size: 12.5px; white-space: nowrap; }
+@media (max-height: 700px) { .rec { display: none; } }
+</style></head>
+<body>
+<div class="stage" role="dialog" aria-modal="true" aria-labelledby="ttl">
+  <div class="top">
+  <div id="hero" aria-hidden="true"><div class="hcv" id="hcv"></div></div>
+  <div class="mid">
+    <h1 id="ttl"></h1>
+    <div class="cards" role="radiogroup" id="cards" aria-labelledby="ttl"></div>
+    <div class="hint" id="hint" aria-live="polite"></div>
+    <div class="rec" id="rec" role="group" hidden></div>
+    <div class="tip" id="tip" hidden></div>
+  </div>
+  </div>
+  <div id="sponsor" role="group" hidden><div id="sponsorBody"></div></div>
+</div>
+<script>
+/* ---- 字串表（rules 第 19 條：新文字集中在這裡；{n}＝佔位符）---- */
+const LANG = (() => { try { const v = localStorage.getItem('kiri-lang'); const U = (window.APP && window.APP.locale && window.APP.locale.user) || []; return v === 'en' || v === 'ja' || U.includes(v) ? v : 'zh'; } catch (e) { return 'zh'; } })();   /* 介面語言（跟指令台／輸出視窗同一個 localStorage 鍵 kiri-lang；沒設＝中文；i18nfix：使用者 AI 語言也收） */
+const LC0 = (window.APP && window.APP.locale) || { t: k => k, has: () => false, supports: () => false, group: () => ({}) };
+const LC = Object.assign({}, LC0, { t: (k, p, l) => LC0.t(k, p, l || LANG) });   /* 語言檔（N3b）：文字在 locales/zh-TW.json，格式見 knowledge/設計_語言檔.md */
+const TX = {
+  title: LC.t('bootpage.title'),
+  talk: { nm: LC.t('bootpage.talk.nm'), ds: LC.t('bootpage.talk.ds') },
+  reel: { nm: LC.t('bootpage.reel.nm'), ds: LC.t('bootpage.reel.ds') },
+  sub: { nm: LC.t('bootpage.sub.nm'), ds: LC.t('bootpage.sub.ds') },   /* subui1：第三張卡 */
+  def: LC.t('bootpage.def'),
+  count: LC.t('bootpage.count'),
+  paused: LC.t('bootpage.paused'),
+  choose: LC.t('bootpage.choose'),
+  keys: LC.t('bootpage.keys'),
+  entering: LC.t('bootpage.entering'),
+  wait: LC.t('bootpage.wait'),
+  dn: { title: LC.t('bootpage.donate.title'), paypal: LC.t('bootpage.donate.paypal'), opay: LC.t('bootpage.donate.opay'), paypalTip: LC.t('bootpage.donate.paypalTip'), opayTip: LC.t('bootpage.donate.opayTip'), help: LC.t('bootpage.donate.help'), more: LC.t('bootpage.donate.more'), helpAria: LC.t('bootpage.donate.helpAria') },
+  rec: { title: LC.t('bootpage.recent.title'), aria: LC.t('bootpage.recent.aria') },
+  adAria: LC.t('bootpage.adAria'), tipAria: LC.t('bootpage.tipAria'),
+  cmd: LC.t('bootpage.cmd'), ok: LC.t('bootpage.log.ok'), sec: LC.t('bootpage.log.sec'),   /* boot3 標題區：開機指令（固定英文）、步驟完成記號、耗時（{s}＝距 App 啟動秒數） */
+  atro: { name: LC.t('bootpage.atro.name'), words: ['a', 't', 'r', 'o'].map(k => LC.t('bootpage.atro.' + k)) },   /* ATRO＝四個英文單字的縮寫（作者 2026-11-27 定案） */
+  log: { workspace: LC.t('bootpage.log.workspace'), window: LC.t('bootpage.log.window'), side: LC.t('bootpage.log.side'), service: LC.t('bootpage.log.service'), ai: LC.t('bootpage.log.ai'), ready: LC.t('bootpage.log.ready') },
+  tips: LC.group('bootpage.tips'),   /* 隨機小技巧清單（語言檔；缺語言回退繁中） */
+};
+const tf = (k, o) => String(k).replace(/\{(\w+)\}/g, (m, x) => o && o[x] != null ? String(o[x]) : m);
+/* icon：16 格、stroke 1.6、currentColor（同 rules 第 15 條）；放大成 52px 只改 CSS 尺寸 */
+const SV = (inner, vb) => '<svg viewBox="' + (vb || '0 0 16 16') + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + inner + '</svg>';
+const ICON = {
+  talk: '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M2.04 30.60C1.61 30.49 1.29 30.23 1.09 29.82L0.94 29.53 L0.94 27.64C0.94 25.96 0.95 25.71 1.02 25.38C1.26 24.32 1.83 23.42 2.62 22.89C3.00 22.63 3.32 22.49 4.03 22.27C4.71 22.05 4.84 21.96 4.99 21.55C5.11 21.22 5.11 21.11 4.97 21.02C4.76 20.88 4.24 20.36 4.06 20.10C3.62 19.48 3.39 18.81 3.32 17.91C3.27 17.16 3.30 15.74 3.39 15.34C3.74 13.76 4.99 12.59 6.56 12.40C7.06 12.33 7.71 12.40 8.16 12.56C9.09 12.88 9.98 13.71 10.36 14.61C10.60 15.20 10.65 15.57 10.65 16.96C10.65 17.82 10.63 18.32 10.59 18.54C10.52 18.94 10.32 19.47 10.09 19.86C9.93 20.13 9.27 20.85 9.01 21.03L8.89 21.11 L8.96 21.39C9.05 21.72 9.20 21.98 9.37 22.06C9.44 22.10 9.73 22.20 10.02 22.28C11.01 22.58 11.68 23.00 12.13 23.61C12.57 24.20 12.89 25.00 12.98 25.79C13.01 26.03 13.02 26.86 13.01 27.88L13.00 29.57 L12.85 29.84C12.68 30.15 12.46 30.36 12.15 30.52L11.95 30.62 L7.06 30.63C4.37 30.63 2.11 30.62 2.04 30.60ZM15.81 30.57C15.75 30.54 15.68 30.47 15.65 30.42C15.62 30.37 15.61 29.71 15.61 28.61L15.61 26.89 L15.42 26.83C14.67 26.60 14.07 25.99 13.87 25.24C13.78 24.90 13.78 21.33 13.87 20.90C14.11 19.77 15.24 18.97 16.36 19.14C17.03 19.24 17.55 19.55 17.90 20.05C18.31 20.61 18.30 20.56 18.31 22.90C18.33 25.15 18.32 25.24 18.08 25.73C17.83 26.23 17.17 26.75 16.66 26.86L16.53 26.88 L16.53 28.60C16.53 30.50 16.53 30.46 16.24 30.58C16.05 30.66 15.97 30.65 15.81 30.57ZM20.13 30.58C19.74 30.45 19.40 30.15 19.22 29.76L19.11 29.50 L19.12 27.48L19.14 25.45 L19.26 25.05C19.61 23.93 20.23 23.13 21.12 22.67C21.31 22.57 21.77 22.39 22.15 22.27C22.74 22.07 22.85 22.02 22.94 21.90C23.04 21.78 23.23 21.29 23.23 21.18C23.23 21.16 23.09 21.02 22.90 20.87C22.26 20.34 21.79 19.59 21.56 18.76C21.48 18.43 21.46 18.26 21.45 17.19C21.42 15.57 21.49 15.14 21.90 14.31C22.31 13.48 23.21 12.75 24.15 12.50C25.94 12.00 27.81 12.95 28.51 14.70C28.72 15.23 28.76 15.51 28.79 16.65C28.81 17.87 28.76 18.51 28.60 19.01C28.36 19.76 27.92 20.40 27.34 20.86C27.04 21.10 27.04 21.10 27.07 21.28C27.10 21.52 27.31 21.92 27.44 22.01C27.50 22.06 27.81 22.17 28.13 22.27C29.04 22.54 29.53 22.83 30.06 23.37C30.55 23.89 30.86 24.49 31.05 25.26C31.14 25.65 31.14 25.76 31.14 27.64L31.15 29.61 L31.04 29.80C30.89 30.09 30.61 30.36 30.34 30.50L30.09 30.62 L25.21 30.63C21.27 30.63 20.28 30.62 20.13 30.58ZM7.31 29.68L11.79 29.68 L11.93 29.55L12.08 29.42 L12.09 27.81C12.10 26.83 12.08 26.05 12.06 25.83C11.96 25.11 11.67 24.48 11.19 23.97C10.96 23.73 10.82 23.63 10.50 23.47C10.28 23.37 9.92 23.23 9.69 23.16C8.74 22.90 8.35 22.56 8.11 21.82C8.06 21.66 7.99 21.52 7.96 21.52C7.94 21.52 7.77 21.55 7.61 21.59C7.21 21.67 6.80 21.67 6.37 21.59C6.18 21.55 6.02 21.52 6.00 21.52C5.99 21.52 5.94 21.64 5.90 21.78C5.78 22.16 5.62 22.43 5.36 22.66C5.16 22.85 5.07 22.89 4.45 23.09C3.68 23.35 3.28 23.54 2.95 23.80C2.69 24.01 2.30 24.56 2.13 24.98C1.89 25.55 1.87 25.71 1.86 27.46C1.85 28.36 1.86 29.15 1.87 29.24C1.92 29.58 2.19 29.74 2.65 29.70C2.75 29.69 4.84 29.68 7.31 29.68ZM29.83 29.68C29.92 29.66 30.05 29.59 30.11 29.53L30.22 29.41 L30.22 27.58C30.22 25.94 30.22 25.72 30.14 25.47C29.79 24.21 29.11 23.53 27.86 23.17C27.34 23.02 26.88 22.80 26.68 22.60C26.50 22.42 26.35 22.14 26.23 21.77C26.15 21.52 26.15 21.52 26.02 21.54C25.28 21.68 24.93 21.68 24.24 21.54C24.12 21.52 24.11 21.53 24.06 21.70C23.93 22.20 23.60 22.67 23.26 22.85C23.16 22.90 22.82 23.02 22.51 23.13C21.63 23.41 21.38 23.54 20.97 23.95C20.71 24.22 20.57 24.40 20.43 24.68C20.05 25.41 20.06 25.34 20.04 27.46C20.03 29.56 20.02 29.50 20.32 29.64C20.48 29.71 20.74 29.72 25.07 29.72C27.62 29.72 29.73 29.70 29.83 29.68ZM16.60 25.89C16.87 25.76 17.16 25.48 17.27 25.23C17.44 24.88 17.52 24.90 16.06 24.90L14.76 24.90 L14.79 25.02C14.88 25.39 15.13 25.68 15.48 25.86C15.84 26.04 16.26 26.05 16.60 25.89ZM17.39 22.67C17.41 21.01 17.37 20.80 17.00 20.43C16.71 20.15 16.48 20.05 16.09 20.06C15.67 20.06 15.37 20.18 15.12 20.46C14.89 20.71 14.77 20.96 14.77 21.24L14.77 21.47 L15.12 21.49C15.53 21.52 15.64 21.57 15.72 21.77C15.80 21.96 15.77 22.14 15.62 22.29C15.51 22.39 15.48 22.40 15.12 22.40L14.73 22.40 L14.73 23.16C14.73 23.58 14.74 23.93 14.76 23.95C14.78 23.97 15.37 23.97 16.08 23.97L17.38 23.96 L17.39 22.67ZM7.67 20.62C8.49 20.43 9.24 19.69 9.57 18.77L9.71 18.39 L9.72 17.15C9.74 15.70 9.70 15.41 9.42 14.82C9.09 14.14 8.40 13.58 7.67 13.39C7.07 13.23 6.33 13.31 5.74 13.60C5.33 13.80 4.77 14.37 4.55 14.83C4.27 15.40 4.24 15.58 4.26 17.07L4.27 18.39 L4.41 18.77C4.66 19.46 5.20 20.11 5.78 20.42C6.24 20.67 7.09 20.76 7.67 20.62ZM25.74 20.63C26.52 20.46 27.18 19.90 27.57 19.05C27.84 18.48 27.86 18.35 27.86 17.01C27.86 15.62 27.82 15.36 27.52 14.77C27.19 14.10 26.47 13.53 25.73 13.37C25.43 13.30 24.87 13.30 24.53 13.37C23.79 13.52 23.07 14.07 22.72 14.75C22.40 15.38 22.38 15.50 22.38 16.94C22.38 18.39 22.40 18.55 22.72 19.18C22.94 19.62 23.51 20.21 23.92 20.42C24.38 20.66 25.16 20.75 25.74 20.63ZM20.43 14.55C20.30 14.47 19.96 14.15 18.60 12.82L18.23 12.47 L16.51 12.45C14.86 12.43 14.79 12.42 14.59 12.33C14.27 12.19 13.89 11.80 13.74 11.47C13.62 11.21 13.61 11.17 13.60 10.42C13.59 9.99 13.57 9.64 13.57 9.64C13.56 9.64 13.12 10.06 12.59 10.58C11.30 11.85 11.16 11.97 11.02 12.01C10.83 12.06 10.63 11.98 10.51 11.82C10.41 11.69 10.41 11.64 10.39 10.61L10.37 9.53 L9.64 9.53C9.00 9.53 8.89 9.52 8.68 9.43C8.19 9.24 7.75 8.78 7.56 8.26C7.48 8.06 7.47 7.89 7.47 5.45L7.47 2.86 L7.66 2.49C7.95 1.91 8.40 1.55 8.99 1.45C9.15 1.42 10.67 1.40 13.44 1.41L17.64 1.42 L17.94 1.56C18.27 1.72 18.66 2.06 18.82 2.34C19.04 2.72 19.07 2.91 19.07 4.15L19.07 5.30 L20.68 5.30C22.46 5.30 22.63 5.32 23.02 5.57C23.28 5.74 23.46 5.96 23.62 6.30L23.74 6.55 L23.74 8.88L23.74 11.20 L23.60 11.49C23.43 11.85 23.15 12.14 22.81 12.30C22.57 12.42 22.51 12.43 21.86 12.44L21.17 12.46 L21.17 13.42L21.17 14.38 L21.04 14.51C20.89 14.67 20.65 14.68 20.43 14.55ZM20.40 11.63C20.52 11.53 20.54 11.53 21.32 11.53C21.76 11.53 22.19 11.51 22.28 11.48C22.51 11.42 22.74 11.21 22.79 11.01C22.82 10.91 22.84 10.09 22.84 8.88C22.83 6.80 22.82 6.69 22.63 6.48C22.42 6.25 22.41 6.25 20.69 6.25L19.09 6.25 L19.07 7.19L19.05 8.13 L18.91 8.42C18.74 8.78 18.55 9.00 18.22 9.21C17.75 9.52 17.70 9.52 16.03 9.53L14.53 9.53 L14.52 10.16C14.51 10.85 14.54 11.06 14.71 11.27C14.94 11.53 14.91 11.53 16.77 11.53C18.20 11.53 18.48 11.54 18.60 11.60C18.68 11.63 19.08 11.99 19.48 12.38L20.23 13.10 L20.25 12.42C20.27 11.74 20.27 11.74 20.40 11.63ZM12.50 9.39C13.06 8.85 13.26 8.68 13.40 8.64C13.51 8.61 14.25 8.59 15.51 8.59C17.69 8.59 17.63 8.60 17.90 8.28C17.98 8.18 18.07 8.02 18.10 7.91C18.17 7.64 18.17 3.25 18.10 3.02C18.02 2.78 17.74 2.47 17.54 2.41C17.43 2.38 16.07 2.37 13.19 2.38L9.00 2.39 L8.82 2.51C8.72 2.57 8.59 2.72 8.52 2.84L8.39 3.05 L8.39 5.46L8.39 7.87 L8.50 8.09C8.57 8.23 8.68 8.35 8.80 8.44L8.99 8.57 L10.01 8.59C10.89 8.61 11.04 8.62 11.14 8.69C11.21 8.74 11.27 8.81 11.29 8.85C11.30 8.89 11.33 9.27 11.34 9.70L11.37 10.48 L11.57 10.29C11.68 10.19 12.10 9.78 12.50 9.39Z"/></svg>',   /* 作者參考圖 _build/icon90/icon_ref.png 直接描圖（potrace），2026-11-21 */
+  reel: '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M10.33 27.89C9.91 27.75 9.58 27.44 9.38 27.01L9.29 26.79 L9.27 16.18C9.26 4.42 9.24 5.27 9.55 4.80C9.72 4.54 9.98 4.35 10.30 4.23C10.52 4.15 10.85 4.14 19.86 4.14C24.99 4.14 29.38 4.15 29.61 4.17C29.89 4.19 30.10 4.23 30.24 4.29C30.54 4.43 30.86 4.74 31.01 5.06L31.14 5.34 L31.14 16.07L31.14 26.79 L31.02 27.05C30.87 27.36 30.57 27.66 30.24 27.82L29.98 27.94 L20.25 27.95C11.49 27.96 10.51 27.96 10.33 27.89ZM12.50 26.04L12.50 25.04 L11.35 25.04L10.19 25.04 L10.19 25.70C10.20 26.40 10.23 26.63 10.36 26.81C10.52 27.02 10.60 27.03 11.58 27.04L12.50 27.04 L12.50 26.04ZM26.95 25.06L26.95 23.09 L20.21 23.09L13.47 23.09 L13.47 25.06L13.47 27.04 L20.21 27.04L26.95 27.04 L26.95 25.06ZM29.90 26.92C30.16 26.73 30.18 26.63 30.19 25.80L30.21 25.04 L29.04 25.04L27.88 25.04 L27.88 26.04L27.88 27.04 L28.83 27.03C29.71 27.01 29.79 27.01 29.90 26.92ZM12.50 22.45L12.50 20.79 L11.35 20.79L10.19 20.79 L10.19 22.42C10.19 23.32 10.21 24.07 10.22 24.08C10.24 24.10 10.76 24.11 11.38 24.11L12.50 24.11 L12.50 22.45ZM30.23 22.43L30.23 20.79 L29.05 20.79L27.88 20.79 L27.88 22.42C27.88 23.32 27.89 24.06 27.90 24.07C27.91 24.08 28.44 24.08 29.07 24.08L30.23 24.06 L30.23 22.43ZM26.94 16.07L26.95 10.02 L20.21 10.02L13.47 10.02 L13.47 16.07L13.47 22.12 L15.04 22.13C15.90 22.13 18.92 22.13 21.76 22.13L26.93 22.12 L26.94 16.07ZM12.50 18.19L12.50 16.53 L11.36 16.54L10.22 16.55 L10.20 18.15C10.20 19.03 10.20 19.77 10.21 19.80C10.23 19.84 10.50 19.86 11.37 19.86L12.50 19.86 L12.50 18.19ZM30.20 18.19L30.20 16.55 L29.04 16.54L27.88 16.53 L27.88 18.19L27.88 19.86 L29.04 19.85L30.20 19.83 L30.20 18.19ZM3.42 19.62C3.16 19.47 3.11 19.09 3.32 18.88L3.45 18.75 L5.47 18.75C7.69 18.75 7.64 18.74 7.76 19.02C7.84 19.20 7.78 19.43 7.62 19.57L7.48 19.68 L5.50 19.68C3.95 19.68 3.50 19.66 3.42 19.62ZM18.10 19.52C17.84 19.43 17.60 19.21 17.48 18.95L17.37 18.73 L17.37 16.11C17.37 13.23 17.37 13.26 17.65 12.93C17.90 12.62 18.33 12.48 18.70 12.60C18.89 12.66 22.75 14.92 23.16 15.21C23.62 15.54 23.73 16.21 23.40 16.68C23.25 16.90 23.12 16.99 20.61 18.49C19.70 19.04 18.88 19.51 18.80 19.54C18.60 19.61 18.33 19.60 18.10 19.52ZM20.21 17.64C22.02 16.55 22.66 16.16 22.68 16.10C22.71 16.03 22.37 15.81 20.33 14.60C18.87 13.74 18.45 13.51 18.40 13.55C18.33 13.59 18.33 13.86 18.32 16.02C18.31 18.17 18.31 18.46 18.37 18.56L18.44 18.66 L18.74 18.50C18.90 18.41 19.56 18.02 20.21 17.64ZM1.11 16.42C0.94 16.27 0.90 16.06 1.00 15.86C1.04 15.77 1.12 15.68 1.18 15.65C1.34 15.58 7.40 15.58 7.56 15.65C7.70 15.72 7.80 15.90 7.80 16.09C7.80 16.19 7.76 16.27 7.65 16.38L7.50 16.53 L4.37 16.53L1.25 16.53 L1.11 16.42ZM12.50 13.94L12.50 12.28 L11.35 12.28L10.19 12.28 L10.19 13.91C10.19 14.81 10.21 15.56 10.22 15.57C10.24 15.59 10.76 15.60 11.38 15.60L12.50 15.60 L12.50 13.94ZM30.22 13.93L30.23 12.28 L29.05 12.28L27.88 12.28 L27.88 13.94L27.88 15.60 L29.04 15.59L30.20 15.58 L30.22 13.93ZM3.75 13.30C3.62 13.19 3.53 12.95 3.57 12.79C3.59 12.73 3.66 12.63 3.73 12.56L3.86 12.45 L6.03 12.45L8.21 12.45 L8.34 12.58C8.43 12.68 8.47 12.76 8.47 12.87C8.47 13.08 8.36 13.29 8.22 13.34C8.15 13.37 7.23 13.39 5.99 13.39C3.93 13.39 3.86 13.38 3.75 13.30ZM12.50 9.68L12.50 8.02 L11.36 8.03L10.22 8.04 L10.20 9.64C10.20 10.52 10.20 11.26 10.21 11.29C10.23 11.33 10.50 11.35 11.37 11.35L12.50 11.35 L12.50 9.68ZM30.20 9.68L30.20 8.04 L29.04 8.03L27.88 8.02 L27.88 9.68L27.88 11.35 L29.04 11.34L30.20 11.32 L30.20 9.68ZM26.94 7.08L26.93 5.12 L20.20 5.11L13.47 5.10 L13.47 7.07L13.47 9.04 L20.21 9.04L26.95 9.04 L26.94 7.08ZM12.50 6.09L12.50 5.10 L11.61 5.10C10.26 5.10 10.27 5.09 10.22 6.23C10.21 6.66 10.21 7.03 10.22 7.05C10.23 7.07 10.75 7.09 11.37 7.09L12.50 7.09 L12.50 6.09ZM30.20 6.29C30.20 5.56 30.20 5.49 30.11 5.38C29.93 5.12 29.81 5.10 28.80 5.10L27.88 5.10 L27.88 6.09L27.88 7.09 L29.04 7.08L30.20 7.07 L30.20 6.29Z"/></svg>',
+  sub: SV('<rect x="3" y="5" width="26" height="20" rx="2.5"/><path d="M8 18h10M21 18h3M8 21.5h5M15.5 21.5h8.5M13.5 10.5l5 3-5 3z"/><path d="M10 28.5h12"/>', '0 0 32 32')   /* subui1：畫面＋兩行字幕 */
+};
+const MODES = ['talk', 'reel', 'sub'], SECS_DEFAULT = 10;
+let locked = false, waitLeft = 0, waitSecs = 0, tipKey = '', tipLast = '', ad = null, donate = null, stepDone = {}, animDone = false, atroText = '';
+let def = '', sel = '', secs = SECS_DEFAULT, left = SECS_DEFAULT * 1000, hover = false, keyPaused = false, done = false, lastTs = 0, tmr = 0;
+const $ = id => document.getElementById(id);
+let LP = null;   /* langpick：第一次啟動的選語言狀態；null＝不是第一次 */
+/* ---- boot3 起始標題區（v7）：全是裝飾、不擋點擊；右側步驟＝主程序真正的啟動標記（boot_init.steps＋boot_step 事件，值＝距 App 啟動毫秒） ----
+   畫面由 heroSeek(τ) 決定（τ＝動畫秒數÷SLOW，同一個 τ 永遠畫出同一格，原型 v7.html 同一套時間）；事件比動畫快＝照動畫節奏，比動畫慢＝該行停在「…」等事件；
+   全部步驟完成才打「就緒」的勾，之後才收合、飛成 ATRO（最多等到 τ＝HCAP，之後照樣收尾，步驟停在未完成）。 */
+const STEPS = ['workspace', 'window', 'side', 'service', 'ai'], HROWS = STEPS.concat('ready');
+const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg>';   /* Lucide heart（同 monitor.js 疊層愛心，ISC） */
+const HELPIC = SV('<circle cx="8" cy="8" r="6.2"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.5 1.6c-.5.3-.8.6-.8 1.2v.4"/><path d="M8 11.6v.01"/>');   /* 同 tlshared PR_ICON.help */
+const BULB = SV('<path d="M6 12.5h4M6.5 14h3M5 9.5C3.8 8.6 3.2 7.5 3.2 6.2a4.8 4.8 0 0 1 9.6 0c0 1.3-.6 2.4-1.8 3.3-.4.3-.6.7-.6 1.2H5.6c0-.5-.2-.9-.6-1.2z"/>');
+const SLOW = 1.5, HCAP = 6, HCH = .021, HLG = .055, HT0 = .32;   /* SLOW：作者 11/28 整體放慢 50%；HCH 每字秒數、HLG 行間、HT0 第一行開始（皆為 τ） */
+const H = { el: null, s: 1, hide: false, t0: 0, raf: 0, evAt: {}, fin: false, end: Infinity };
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, p) => a + (b - a) * p, prog = (t, t0, d) => clamp((t - t0) / d);
+const easeOut = p => 1 - Math.pow(1 - p, 3), easeIO = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+function spring(t, t0, f, z) { const x = t - t0; if (x <= 0) return 0; const w = 2 * Math.PI * f, wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * x) * (Math.cos(wd * x) + (z * w / wd) * Math.sin(wd * x)); }
+const fullHtml = () => TX.atro.words.map(w => '<b>' + w[0] + '</b>' + w.slice(1)).join(' ');
+const secTxt = k => { const v = k === 'ready' ? Math.max(...STEPS.map(x => +stepDone[x] || 0)) : +stepDone[k]; return v > 1 ? tf(TX.sec, { s: (v / 1000).toFixed(2) }) : ''; };
+const allDone = () => STEPS.every(k => stepDone[k]);
+function heroBuild() {
+  atroText = TX.atro.name + '  ' + TX.atro.words.join(' ');
+  const c = $('hcv'); c.innerHTML = '<div class="glow"></div><div class="row1"><div class="acro"><span class="cmd">~ <em></em></span>' + TX.atro.words.map(() => '<span class="ln"><b></b><span></span></span>').join('') + '<span class="caret"></span></div>'
+    + '<div class="hlog">' + HROWS.map(k => '<div class="r' + (k === 'ready' ? ' rdy' : '') + '" data-k="' + k + '"><span class="k"></span><span class="lb"></span><span class="tm"></span></div>').join('') + '</div></div>'
+    + '<div class="front"><div class="big">' + [...TX.atro.name].map(ch => '<span class="L"><u></u><s></s></span>').join('') + '</div><span class="full"></span></div>';
+  c.querySelectorAll('.big .L').forEach((L, i) => { L.children[0].textContent = TX.atro.name[i]; L.children[1].textContent = TX.atro.name[i]; });
+  c.querySelector('.full').innerHTML = fullHtml();
+  c.querySelectorAll('.hlog .r').forEach(r => { r.querySelector('.lb').textContent = TX.log[r.dataset.k]; });
+  const ac = c.querySelector('.acro'); H.ac = ac; H.cmd = ac.querySelector('.cmd'); H.cmdT = ac.querySelector('.cmd em'); H.lns = [...ac.querySelectorAll('.ln')]; H.caret = ac.querySelector('.caret');
+  H.rows = [...c.querySelectorAll('.hlog .r')]; H.Ls = [...c.querySelectorAll('.big .L')]; H.glow = c.querySelector('.glow'); H.full = c.querySelector('.full'); H.hcv = c;
+  /* 先用完整文字量好寬高再固定（打字時不左右跳） */
+  H.cmdT.textContent = TX.cmd; H.lns.forEach((l, i) => { l.children[0].textContent = TX.atro.words[i][0]; l.children[1].textContent = TX.atro.words[i].slice(1); }); H.lns[3].appendChild(H.caret);
+  const r = ac.getBoundingClientRect(), sc = H.s || 1; ac.style.width = r.width / sc + 'px'; ac.style.height = r.height / sc + 'px';
+  let t = HT0; H.t0s = TX.atro.words.map(w => { const a = t; t += w.length * HCH + HLG; return a; }); H.tEnd = t - HLG;
+  H.rowT = HROWS.map((_, i) => .2 + i * (H.tEnd - .2) / HROWS.length);
+}
+const rel = (el, top) => { let x = 0, y = 0; for (let e = el; e && e !== top; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+function heroTimes(t) {   /* 依「事件到達時間」決定每行打勾、就緒、收尾開始時間（τ） */
+  const ev = k => H.evAt[k] == null ? Infinity : H.evAt[k];
+  const doneT = HROWS.map((k, i) => k === 'ready' ? Math.max(H.rowT[i] + .16, ...STEPS.map(ev)) : Math.max(H.rowT[i] + .16, ev(k)));
+  let tF = Math.max(H.tEnd + .1, doneT[HROWS.length - 1] + .25); if (H.fin) tF = Math.min(tF, 0); else if (tF === Infinity && t > HCAP) tF = HCAP;
+  return { doneT, tF, tB: tF + .55 };
+}
+function heroSeek(t) {
+  if (!H.hcv) return;
+  const { doneT, tF, tB } = heroTimes(t), cs = TX.cmd, W = TX.atro.words;
+  H.cmdT.textContent = cs.slice(0, Math.round(clamp((t - .05) / .22) * cs.length));
+  let cur = -1;
+  H.lns.forEach((l, i) => { const w = W[i], n = Math.floor(clamp((t - H.t0s[i]) / (w.length * HCH)) * w.length); l.children[0].textContent = w.slice(0, Math.min(1, n)); l.children[1].textContent = w.slice(1, n); if (t >= H.t0s[i]) cur = i; });
+  if (cur >= 0) { if (H.caret.parentElement !== H.lns[cur]) H.lns[cur].appendChild(H.caret); } else if (H.caret.parentElement !== H.ac) H.ac.appendChild(H.caret);
+  H.caret.style.visibility = cur < 0 ? 'hidden' : 'visible';
+  const out = 1 - easeOut(prog(t, tF, .2)); H.caret.style.opacity = out; H.cmd.style.opacity = out; H.ac.style.visibility = t > tF + .5 ? 'hidden' : 'visible';
+  H.rows.forEach((r, i) => { const a = H.rowT[i], dn = t >= doneT[i];
+    r.style.visibility = t >= a && t < tF + .7 ? 'visible' : 'hidden'; r.classList.toggle('pend', !dn);
+    r.style.opacity = prog(t, a, .08) * (1 - prog(t, tF + .05 + i * .02, .28));
+    r.style.transform = 'translateY(' + ((1 - easeOut(prog(t, a, .16))) * 5 - easeIO(prog(t, tF + .05, .4)) * 8) + 'px)';
+    r.children[0].textContent = dn ? (HROWS[i] === 'ready' ? '→' : TX.ok) : '·'; r.children[2].textContent = dn ? secTxt(HROWS[i]) : '…'; });
+  H.lns.forEach((l, i) => { const c = easeIO(prog(t, tF - .1 + i * .02, .22)); l.children[1].style.clipPath = 'inset(0 ' + (c * 100) + '% 0 0)'; l.children[1].style.opacity = 1 - c; l.children[0].style.visibility = t >= tF ? 'hidden' : 'visible'; });
+  const gl = clamp(spring(t, tB, 1.3, .55), 0, 1.4);
+  H.Ls.forEach((L, i) => { const t1 = tF + i * .03, px = spring(t, t1, 2.1, .8), py = spring(t, t1 + .04, 1.45, .82), p = spring(t, t1, 1.7, .8);
+    L.style.opacity = t >= tF ? 1 : 0;
+    if (t >= tF && t < tF + 3) { const a = rel(H.lns[i].children[0], H.hcv), b = rel(L, H.hcv), g = { dx: a.x + a.w / 2 - (b.x + b.w / 2), dy: a.y + a.h / 2 - (b.y + b.h / 2), s: 44 / 156 };
+      L.style.transform = 'translate(' + lerp(g.dx, 0, px) + 'px,' + lerp(g.dy, 0, py) + 'px) scale(' + lerp(g.s, 1, p) + ')'; } else L.style.transform = 'none';
+    const m = easeIO(prog(t, t1 + .03, .18)); L.children[1].style.opacity = 1 - m; L.children[0].style.opacity = m;
+    L.style.filter = gl > 0 ? 'drop-shadow(0 6px ' + (30 * gl).toFixed(1) + 'px color-mix(in srgb, var(--accent) ' + (35 * Math.min(gl, 1.3)).toFixed(1) + '%, transparent))' : 'none'; });
+  const bl = spring(t, tB, 1.25, .5);
+  H.glow.style.opacity = clamp(easeOut(prog(t, tB, .25)) * lerp(1, .8, prog(t, tB + .25, .6)));
+  H.glow.style.transform = 'translateX(-50%) scale(' + lerp(.3, 1, bl) + ')';
+  const fl = easeOut(prog(t, tB + .15, .6)); H.full.style.opacity = fl; H.full.style.letterSpacing = lerp(.42, .16, fl) + 'em';
+  H.end = tB + .9;
+}
+function heroFit() {   /* 依可用空間等比縮小；小於 0.5 倍（矮窗、窄窗）整塊隱藏＝直接最後狀態 */
+  const el = $('hero'); if (!el) return; el.classList.remove('off');   /* 同步量完再決定，不會閃 */
+  const s = Math.min(1, el.clientHeight / 300, el.clientWidth / 780); H.s = s; H.hide = s < .5;
+  el.classList.toggle('off', H.hide); $('hcv').style.transform = s < 1 ? 'scale(' + Math.max(s, .01).toFixed(3) + ')' : '';
+}
+function heroTick() { if (H.fin) { heroSeek(1e3); animDone = true; H.raf = 0; window.__boot_state = state(); return; } const t = (performance.now() - H.t0) / 1000 / SLOW; heroSeek(t); if (t < H.end + .05) H.raf = requestAnimationFrame(heroTick); else { animDone = true; H.raf = 0; window.__boot_state = state(); } }
+function heroStart() {
+  heroFit(); heroBuild();
+  for (const k of STEPS) if (stepDone[k]) H.evAt[k] = 0;   /* 頁面開之前就完成的步驟＝一開始就算完成 */
+  addEventListener('resize', () => { const was = H.hide; heroFit(); if (H.hide && !was && !H.fin) { H.fin = true; heroSeek(1e3); } window.__boot_state = state(); });   /* 播放中被縮到隱藏＝直接跳最後狀態 */
+  if (REDUCE || H.hide) { H.fin = true; heroSeek(1e3); animDone = true; window.__boot_state = state(); return; }
+  H.t0 = performance.now(); heroTick();
+}
+function heroStep(k, ms) { stepDone[k] = ms > 1 ? ms : (stepDone[k] || true); if (H.evAt[k] == null) H.evAt[k] = H.t0 ? (performance.now() - H.t0) / 1000 / SLOW : 0; window.__boot_state = state(); }
+function renderTip() {
+  const keys = Object.keys(TX.tips || {}); if (!keys.length) return;
+  const pool = keys.length > 1 ? keys.filter(k => k !== tipLast) : keys; const k = pool[Math.floor(Math.random() * pool.length)]; tipKey = k;
+  $('tip').hidden = false; $('tip').setAttribute('aria-label', TX.tipAria); $('tip').innerHTML = BULB + '<span></span>'; $('tip').lastChild.textContent = TX.tips[k];
+  APP.call('boot_tip', { k });
+}
+const LOGO = { paypal: 'assets/pay/paypal-logo.svg', opay: 'assets/pay/opay-logo.png' };   /* 兩家官方標誌檔（來源見 THIRD_PARTY_NOTICES.md），隨 App 打包、不遠端載入 */
+function donatePlan(d, lang) {   /* 只顯示一顆：中文＝歐付寶、英／日＝PayPal；要的那顆連結空＝退回另一顆；兩顆都有才有「其他付款方式」 */
+  const has = k => !!(d && d[k]); const first = lang === 'zh' ? ['opay', 'paypal'] : ['paypal', 'opay'];
+  const main = first.find(has) || null; const other = main && has(first[1]) && first[1] !== main ? first[1] : null; return { main, other };
+}
+function renderDonate(sp, b) {
+  const plan = donatePlan(donate, LANG); if (!plan.main) return false;
+  const m = document.createElement('span'); m.className = 'mark'; m.innerHTML = HEART; b.appendChild(m);
+  const t = document.createElement('span'); t.className = 'tx'; t.textContent = TX.dn.title; t.style.color = 'var(--ink)'; b.appendChild(t);
+  const mk = k => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'dn'; bt.dataset.k = k; bt.setAttribute('aria-label', TX.dn[k] + '（' + TX.dn[k + 'Tip'] + '）'); const im = document.createElement('img'); im.src = LOGO[k]; im.alt = TX.dn[k]; im.draggable = false; bt.appendChild(im); bt.addEventListener('click', () => APP.call('donate_open', { url: donate[k] })); return bt; };
+  b.appendChild(mk(plan.main));
+  const q = document.createElement('button'); q.type = 'button'; q.className = 'qm'; q.setAttribute('aria-label', TX.dn.helpAria); q.innerHTML = HELPIC + '<span class="qt" role="tooltip" hidden></span>'; const qt = q.lastChild; qt.textContent = TX.dn.help;
+  const show = v => { qt.hidden = !v; }; q.addEventListener('mouseenter', () => show(true)); q.addEventListener('mouseleave', () => show(false)); q.addEventListener('focus', () => show(true)); q.addEventListener('blur', () => show(false)); q.addEventListener('click', () => show(qt.hidden));
+  b.appendChild(q);
+  if (plan.other) { const mo = document.createElement('button'); mo.type = 'button'; mo.className = 'more'; mo.textContent = TX.dn.more; mo.setAttribute('aria-expanded', 'false'); mo.addEventListener('click', () => { const o = mk(plan.other); b.insertBefore(o, mo); mo.remove(); window.__boot_state = state(); }); b.appendChild(mo); }
+  sp.setAttribute('aria-label', TX.dn.title); sp.hidden = false; sp.style.cursor = 'default'; sp.onclick = null; sp.classList.add('dn-on'); return true;
+}
+function renderAd() {
+  const sp = $('sponsor'), b = $('sponsorBody'); b.textContent = '';
+  sp.classList.remove('dn-on');
+  if ((!ad || !ad.text) && renderDonate(sp, b)) return;   /* 沒有廣告才放「支持 Atro」（連結來自 brand.json，空＝不顯示） */
+  if (!ad || !ad.text) { sp.hidden = true; return; }
+  if (ad.img) { const im = document.createElement('img'); im.alt = ''; im.src = ad.img; b.appendChild(im); }
+  const t = document.createElement('span'); t.className = 'tx'; t.textContent = ad.text; b.appendChild(t);
+  sp.setAttribute('aria-label', TX.adAria + ' ' + ad.text); sp.hidden = false; sp.style.cursor = ad.href ? 'pointer' : 'default';
+  sp.onclick = () => { if (ad.href) APP.call('boot_open', { url: ad.href }); };
+}
+function render() {
+  $('ttl').textContent = TX.title;
+  $('cards').innerHTML = MODES.map(m => '<button type="button" class="card" role="radio" data-m="' + m + '" aria-checked="false" tabindex="-1">'
+    + '<span class="tag" hidden>' + TX.def + '</span><span class="ic">' + ICON[m] + '</span><span class="nm">' + TX[m].nm + '</span><span class="ds">' + TX[m].ds + '</span><span class="bar"><i></i></span></button>').join('');
+  renderAd();   /* 廣告版位：預設沒有廣告＝隱藏；主程序 boot_init 給 ad 才顯示（F6） */
+  for (const b of document.querySelectorAll('.card')) { b.addEventListener('click', () => { if (!locked) pick(b.dataset.m); }); b.addEventListener('focus', () => { if (!done) selectMode(b.dataset.m, true); }); }
+  paint();
+}
+function renderRecent(list) {   /* projswitch D：最近專案（最多 5 個）；點一個＝直接開它（boot_pick 帶 proj）；不改 boot_last */
+  const r = $('rec'); r.textContent = ''; if (!list || !list.length) { r.hidden = true; return; }
+  const t = document.createElement('div'); t.className = 'rt'; t.textContent = TX.rec.title; r.appendChild(t);
+  const b = document.createElement('div'); b.className = 'rb'; b.setAttribute('aria-label', TX.rec.aria);
+  for (const it of list) { const x = document.createElement('button'); x.type = 'button'; x.dataset.p = it.path; x.title = it.name + '\n' + it.path; const n = document.createElement('span'); n.className = 'n'; n.textContent = it.name; const f = document.createElement('span'); f.className = 'f'; const mid = (t, n) => t.length > n ? t.slice(0, Math.ceil((n - 1) / 2)) + '…' + t.slice(-Math.floor((n - 1) / 2)) : t; f.textContent = [TX[it.layout] ? TX[it.layout].nm : '', mid(it.folder || '', 28), it.updated || ''].filter(Boolean).join(' · '); x.append(n, f); x.addEventListener('click', () => { if (done || locked) return; done = true; paint(); clearInterval(tmr); APP.call('boot_pick', { mode: it.layout, auto: false, proj: it.path }); }); b.appendChild(x); }
+  r.appendChild(b); r.hidden = false;
+}
+function paint() {
+  if (LP) return;   /* langpick：選語言時不畫模式卡 */
+  for (const b of document.querySelectorAll('.card')) { const on = b.dataset.m === sel; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.setAttribute('aria-disabled', locked ? 'true' : 'false'); b.classList.toggle('locked', locked); b.tabIndex = on ? 0 : -1; b.querySelector('.tag').hidden = b.dataset.m !== def; }
+  const bar = document.querySelector('.card[aria-checked="true"] .bar i'); if (bar) bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left / (secs * 1000))) + ')';
+  const nm = sel ? TX[sel].nm : '';
+  $('hint').textContent = done ? TX.entering : locked ? tf(TX.wait, { n: Math.max(1, Math.ceil(waitLeft / 1000)) }) : !sel ? TX.choose : (hover || keyPaused) ? tf(TX.paused, { name: nm }) : tf(TX.count, { n: Math.max(1, Math.ceil(left / 1000)), name: nm });
+  window.__boot_state = state();
+}
+function state() { return { sel, def, secs, left: Math.round(left), paused: hover || keyPaused, hover, keyPaused, done, hint: $('hint').textContent, cards: [...document.querySelectorAll('.card')].map(b => ({ m: b.dataset.m, on: b.getAttribute('aria-checked') === 'true', tag: !b.querySelector('.tag').hidden, name: b.querySelector('.nm').textContent, desc: b.querySelector('.ds').textContent, w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height), barOn: getComputedStyle(b.querySelector('.bar')).display !== 'none' })), sys: { atro: atroText, rows: HROWS.map(k => ({ k, done: k === 'ready' ? allDone() : !!stepDone[k], text: TX.log[k] + (secTxt(k) ? ' ' + secTxt(k) : '') })), animDone, h: Math.round($('hero').getBoundingClientRect().height), heroHidden: H.hide, heroScale: +H.s.toFixed(3), bigFs: Math.round(156 * H.s), nmFs: parseFloat(getComputedStyle(document.querySelector('.card .nm') || document.body).fontSize), tip: $('tip').hidden ? '' : $('tip').textContent, tipKey, tipLast, locked, waitLeft: Math.round(waitLeft), waitSecs }, sponsor: (() => { const r = $('sponsor').getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), text: $('sponsorBody').textContent }; })(), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, scrollbar: document.querySelector('.stage').scrollHeight > document.querySelector('.stage').clientHeight + 1 }; }
+function selectMode(m, fromFocus) { if (done || sel === m) return; sel = m; left = secs * 1000; if (!def) keyPaused = true; paint(); }   /* 第一次用：選了就不倒數（要按 Enter／點卡） */   /* 換張＝倒數重新開始（換成別張當預設進入對象） */
+function pick(m) { if (done || locked) return; done = true; sel = m; paint(); clearInterval(tmr); APP.call('boot_pick', { mode: m, auto: false }); }
+function tick() {
+  const now = performance.now(), dt = lastTs ? now - lastTs : 100; lastTs = now;
+  if (locked) { waitLeft -= dt; if (waitLeft <= 0) { waitLeft = 0; locked = false; left = secs * 1000; } paint(); return; }   /* 倒數（預設關）：結束前不能進入，廣告／贊助連結照常可點 */
+  if (done || hover || keyPaused || !sel) { paint(); return; }
+  left -= dt; if (left <= 0) { left = 0; done = true; paint(); clearInterval(tmr); APP.call('boot_pick', { mode: sel, auto: true }); return; }
+  paint();
+}
+document.addEventListener('keydown', e => {
+  if (LP) { LP.key(e); return; }
+  if (done) return;
+  if (e.key === 'Enter') { e.preventDefault(); if (sel && !locked) pick(sel); return; }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); keyPaused = true; const i = MODES.indexOf(sel), n = MODES[(i + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? MODES.length - 1 : 1)) % MODES.length]; selectMode(n); const b = document.querySelector('.card[data-m="' + n + '"]'); if (b) b.focus({ preventScroll: true }); paint(); return; }
+  if (e.key === 'Tab' || e.key === ' ' || e.key === 'Escape') { keyPaused = true; paint(); }   /* 按鍵＝暫停（讓人看清楚），不自動進入 */
+});
+document.addEventListener('pointermove', () => { if (!hover) { hover = true; paint(); } }, { passive: true });
+/* U2：動過滑鼠或停在框上＝停止自動進入，離開視窗也不恢復（新手看字比倒數慢）；只剩 Enter／點卡進入 */
+document.documentElement.addEventListener('mouseenter', () => { hover = true; paint(); });
+/* ---- langpick：第一次啟動選語言（三種語言各用自己的字寫；依系統語言預選；按一下就套用並記住，頁面重載後走原本的模式選擇） ---- */
+const LANGS = ['zh', 'en', 'ja'], LGLYPH = { zh: '文', en: 'A', ja: 'あ' }, LNAME = { zh: 'menu.langZh', en: 'menu.langEn', ja: 'menu.langJa' };
+const GLOBE = SV('<circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c1.8 1.7 2.7 3.8 2.7 6.2S9.8 12.5 8 14.2C6.2 12.5 5.3 10.4 5.3 8S6.2 3.5 8 1.8z"/>');
+function langPick(init) {
+  const T = (k, l) => LC0.t('bootpage.lang.' + k, null, l);
+  let cur = LANGS.includes(init.sysLang) ? init.sysLang : 'en', busy = false; const sys = cur;
+  $('hero').style.display = 'none'; $('tip').hidden = true;
+  const h = $('ttl'); h.innerHTML = '<span class="gl">' + GLOBE + '</span>'; h.appendChild(document.createTextNode(LANGS.map(l => T('title', l)).join('　/　')));
+  const cs = $('cards'); cs.classList.add('lang'); cs.setAttribute('aria-label', LANGS.map(l => T('title', l)).join(' / '));
+  cs.innerHTML = LANGS.map(l => '<button type="button" class="card" role="radio" lang="' + (l === 'zh' ? 'zh-Hant' : l) + '" data-l="' + l + '" aria-checked="false" tabindex="-1"><span class="tag"' + (l === sys ? '' : ' hidden') + '>' + T('sys', l) + '</span><span class="ic" aria-hidden="true">' + LGLYPH[l] + '</span><span class="nm">' + LC0.t(LNAME[l], null, l) + '</span></button>').join('');
+  $('tip').insertAdjacentHTML('afterend', '<div class="lai" id="lai"><span class="tx" id="laiTx"></span><button type="button" class="lq" id="laiQ">' + HELPIC + '<span class="qt" role="tooltip" hidden></span></button></div>');
+  $('lai').insertAdjacentHTML('afterend', '<button type="button" class="lo" id="laiO"></button>'); $('laiO').addEventListener('click', async () => { if (busy) return; try { await APP.call('uitrans', { op: 'open', pick: true }); } catch (e) {} apply(cur); });   /* i18nfix：其他語言＝aitrans 的「用 AI 翻成其他語言」（起始畫面關掉後開系統設定並打開選語言）；這裡先用目前選的語言進去 */
+  const qt = document.querySelector('#laiQ .qt'), q = $('laiQ'), showQ = v => { qt.hidden = !v; };
+  q.addEventListener('mouseenter', () => showQ(true)); q.addEventListener('mouseleave', () => showQ(false)); q.addEventListener('focus', () => showQ(true)); q.addEventListener('blur', () => showQ(false)); q.addEventListener('click', () => showQ(qt.hidden));
+  const paintL = () => {
+    for (const b of cs.querySelectorAll('.card')) { const on = b.dataset.l === cur; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; }
+    document.documentElement.lang = cur === 'zh' ? 'zh-Hant' : cur;   /* i18n2：頁面語言跟著選的卡片 */
+    $('hint').textContent = T('keys', cur); $('hint').lang = cur === 'zh' ? 'zh-Hant' : cur; $('laiTx').textContent = T('ai', cur); $('laiO').textContent = T('other', cur); $('laiO').lang = $('hint').lang; $('laiTx').lang = $('hint').lang; qt.textContent = T('aiHelp', cur); q.setAttribute('aria-label', T('aiAria', cur));
+  };
+  const choose = l => { cur = l; paintL(); };
+  async function apply(l, other) { if (busy || !LANGS.includes(l)) return; busy = true; choose(l); try { localStorage.setItem('kiri-lang', l); } catch (e) {} try { await APP.call('lang_set', { lang: l, other: !!other, reload: true }); } catch (e) {} }   /* 重載由主程序做（起始畫面擋 will-navigate，頁面自己 location.reload 會被擋） */
+  for (const b of cs.querySelectorAll('.card')) { b.addEventListener('click', () => apply(b.dataset.l)); b.addEventListener('focus', () => choose(b.dataset.l)); }
+  LP = { key(e) {
+    if (e.key === 'Enter') { e.preventDefault(); apply(cur); return; }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); const i = LANGS.indexOf(cur), n = LANGS[(i + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? LANGS.length - 1 : 1)) % LANGS.length]; choose(n); const b = cs.querySelector('.card[data-l="' + n + '"]'); if (b) b.focus({ preventScroll: true }); }
+  } };
+  paintL(); const c0 = cs.querySelector('.card[data-l="' + cur + '"]'); if (c0) c0.focus({ preventScroll: true });
+  window.__lang = { state: () => ({ cur, sys, busy, title: h.textContent, hint: $('hint').textContent, ai: $('laiTx').textContent, help: qt.textContent, other: $('laiO').textContent, helpAria: q.getAttribute('aria-label'), aiVisible: !!$('lai').offsetHeight, cards: [...cs.querySelectorAll('.card')].map(b => ({ l: b.dataset.l, name: b.querySelector('.nm').textContent, on: b.getAttribute('aria-checked') === 'true', sys: !b.querySelector('.tag').hidden, w: Math.round(b.getBoundingClientRect().width) })) }), pick: apply, key: k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k })), showHelp: v => showQ(v) };
+  window.__boot = { langPick: true, lang: LANG };
+  APP.call('boot_ready').catch(() => {});
+}
+/* 啟動：主程序給預設模式、主題、秒數；開始倒數 */
+(async () => {
+  let init = {}; try { init = await APP.call('boot_init') || {}; } catch (e) {}
+  document.documentElement.dataset.theme = /^(dark|black|bluegray)$/.test(init.dark) ? init.dark : init.dark === true ? 'black' : 'dark';
+  if (init.langNeed) { langPick(init); return; }   /* langpick：第一次啟動，先選語言（選完重載，下一輪才是原本的模式選擇） */
+  if (init.lang && init.lang !== LANG) {   /* settings 記得、localStorage 被清了 → 補回。起始畫面擋 will-navigate，頁面自己 location.reload() 會被擋掉（停在空白）：跟選語言一樣請主程序重載；只試一次，不行就照目前語言畫卡片 */
+    let first = false; try { localStorage.setItem('kiri-lang', init.lang); first = !sessionStorage.getItem('kiri-lang-fix'); sessionStorage.setItem('kiri-lang-fix', '1'); } catch (e) {}
+    if (first) { const r = await APP.call('lang_set', { lang: init.lang, reload: true }).catch(() => null); if (r && r.ok) return; } }
+  if (MODES.includes(init.def)) def = sel = init.def;
+  if (init.secs > 0) { secs = init.secs; left = secs * 1000; }
+  if (init.wait > 0) { locked = true; waitSecs = init.wait; waitLeft = init.wait * 1000; }
+  stepDone = Object.assign({}, init.steps || {}); tipLast = init.tipLast || ''; ad = init.first ? null : (init.ad || null); donate = init.first ? null : (init.donate || null);   /* onboard：第一次啟動不顯示贊助區 */
+  APP.on('boot_step', (k, ms) => heroStep(k, ms));
+  APP.on('theme', d => { document.documentElement.dataset.theme = /^(dark|black|bluegray)$/.test(d) ? d : d === true ? 'black' : 'dark'; });
+  render(); renderRecent(init.recent); lastTs = performance.now(); tmr = setInterval(tick, 100);
+  APP.call('boot_ready').catch(() => {});   /* 卡片已畫好可點：回報時間點；下面的動畫＆小技巧排在下一個畫格之後，不擋它 */
+  if (init.first) { $('hero').hidden = true; animDone = true; window.__boot_state = state(); }   /* onboard：第一次啟動不播 ATRO 開場動畫、不放小技巧；第二次起照舊 */
+  else requestAnimationFrame(() => { renderTip(); heroStart(); });
+  const c = document.querySelector('.card[data-m="' + sel + '"]'); if (c) c.focus({ preventScroll: true });
+  window.__boot = { state, pick, donatePlan, lang: LANG,  key: k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k })) };
+})();
+</script>
+</body></html>

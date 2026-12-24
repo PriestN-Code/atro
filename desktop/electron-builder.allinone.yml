@@ -1,0 +1,19 @@
+# 全包版（2026-11-12）：同事不用 Homebrew／venv／終端機。沿用 electron-builder.yml，只多帶 Resources/bundle（ffmpeg、ffprobe、libmpv＋相依 dylib、可攜式 Python 3.12＋套件）。
+# 打包：先把 bundle 放到 ../runtime/bundle（不進 git，做法見 kacha_beta_tools README「全包版」）；
+#   macfloor（2026-12-08）：bundle/bin、bundle/lib 改用 desktop/scripts/bottle_bundle.py bundle（Homebrew macOS 15 瓶子，取代 bundle_dylibs.py 抓本機 26 版）；Python 套件裝好後跑 bottle_bundle.py wheels（mlx 等改抓 macosx_15 wheel）。afterPack 閘門會擋任何 minos 高於 package.json macosFloor 的檔。再
+#   CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --config electron-builder.allinone.yml
+# F10：Resources/licenses 與 Resources/THIRD_PARTY_NOTICES.md 由 electron-builder.yml 的頂層 extraResources 帶（本檔 extends，不用重列；全包版內附 GPL 的 ffmpeg／mpv，授權文字是必附）。
+# 一般 dmg 照舊用 electron-builder.yml，不受影響；main.js 偵測到 Resources/bundle 才改用內附工具。
+extends: electron-builder.yml
+mac:
+  target: [{ target: dmg, arch: [arm64] }]
+  artifactName: Atro-${version}-allinone-mac-${arch}.${ext}
+  extraResources:
+    - { from: ../runtime/bin, to: workspace/runtime/bin }
+    - { from: ../runtime/alg, to: alg }     # Rust 化（計畫第 5 項）：同 electron-builder.yml（mac 區塊的 extraResources 整個蓋掉上一層，要自己列）→ Resources/alg/atro-alg
+    - { from: build/icon.png, to: icon.png }
+    - { from: ../runtime/bundle, to: bundle }
+    - { from: ../runtime/mon_vsync, to: mon_vsync }     # pkg52：mac 區塊的 extraResources 是整個蓋掉上一層，全包版要自己列 mon_vsync（swift2 監視器 vsync 送格；同 electron-builder.yml）；少了＝全包版開關開也走 Homebrew libmpv
+    - { from: ../runtime, to: ., filter: ["voice_follow/**/*", "!voice_follow/node_modules/sherpa-onnx-win-x64/**", "!voice_follow/**/test_wavs/**", "!**/.DS_Store"] }      # vf1：同 win 區（一般版與全包版都帶）→ Resources/voice_follow，vofollow_host.js 優先找它（from 要用 ../runtime 再濾 voice_follow/**：electron-builder 一定丟掉 from 根目錄下的 node_modules，多一層才帶得進去）；Mac 只收 darwin-arm64 套件
+dmg:
+  title: Atro ${version} 全包版

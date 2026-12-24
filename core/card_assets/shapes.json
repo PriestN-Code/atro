@@ -1,0 +1,943 @@
+{
+ "_comment": "外框形狀參數表（A 類參數化形狀）。fn＝內部原型檔 的函式名（正式版 card_render.js 同名）。純函式 fn(w, h, p) → parts[{d: SVG path, role}]；w、h 由圖層 fit（以欄位文字撐開）或 w／h 決定。tier：a12＝MVP 補的 12 種 A 形狀；basic＝基本形狀；combo＝組合用（裝飾線、色塊）。params：default／min／max 是 clean_card v2 的夾值；unit＝px（1080 基準）、ratio（0–1 比例）、xh（× 高度）、tan、int、count、enum:…、set:…、obj。roles＝這個形狀會產生的 part 角色（main 吃圖層 fx；back／shade／panel／line／pN 吃圖層 roles 的顏色）。",
+ "v": 1,
+ "shapes": [
+  {
+   "key": "rect",
+   "fn": "rect",
+   "name_key": "shape.rect",
+   "tier": "basic",
+   "params": {
+    "r": {
+     "default": 16,
+     "min": 0,
+     "max": 200,
+     "unit": "px",
+     "label_key": "shape.rect.r"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "圓角固定"
+  },
+  {
+   "key": "capsule",
+   "fn": "capsule",
+   "name_key": "shape.capsule",
+   "tier": "basic",
+   "params": {},
+   "roles": [
+    "main"
+   ],
+   "_stretch": "兩端半圓（r＝h/2）"
+  },
+  {
+   "key": "ellipse",
+   "fn": "ellipse",
+   "name_key": "shape.ellipse",
+   "tier": "basic",
+   "params": {},
+   "roles": [
+    "main"
+   ],
+   "_stretch": "等比"
+  },
+  {
+   "key": "para",
+   "fn": "para",
+   "name_key": "shape.para",
+   "tier": "basic",
+   "params": {
+    "skew": {
+     "default": 0.25,
+     "min": -1,
+     "max": 1,
+     "unit": "tan",
+     "label_key": "shape.para.skew"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "斜邊角度固定"
+  },
+  {
+   "key": "chamfer",
+   "fn": "chamfer",
+   "name_key": "shape.chamfer",
+   "tier": "basic",
+   "params": {
+    "c": {
+     "default": [
+      16,
+      0,
+      16,
+      0
+     ],
+     "min": 0,
+     "max": 120,
+     "unit": "px",
+     "label_key": "shape.chamfer.c"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "切角固定",
+   "_note": "hud 的本體"
+  },
+  {
+   "key": "bubble",
+   "fn": "bubble",
+   "name_key": "shape.bubble",
+   "tier": "basic",
+   "params": {
+    "body": {
+     "default": "round",
+     "min": null,
+     "max": null,
+     "unit": "enum:round|ellipse",
+     "label_key": "shape.bubble.body"
+    },
+    "r": {
+     "default": null,
+     "min": 0,
+     "max": 200,
+     "unit": "px",
+     "label_key": "shape.bubble.r"
+    },
+    "tail": {
+     "default": {
+      "pos": 0.22,
+      "len": 46,
+      "width": 46,
+      "bend": -24
+     },
+     "min": null,
+     "max": null,
+     "unit": "obj",
+     "label_key": "shape.bubble.tail"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "尾巴大小固定 px、位置用比例",
+   "_note": "本體＋尾巴＝兩個 main，聯集描邊"
+  },
+  {
+   "key": "burst",
+   "fn": "burst",
+   "name_key": "shape.burst",
+   "tier": "basic",
+   "params": {
+    "n": {
+     "default": 12,
+     "min": 5,
+     "max": 32,
+     "unit": "count",
+     "label_key": "shape.burst.n"
+    },
+    "inner": {
+     "default": 0.74,
+     "min": 0.3,
+     "max": 0.95,
+     "unit": "ratio",
+     "label_key": "shape.burst.inner"
+    },
+    "jitter": {
+     "default": 0.16,
+     "min": 0,
+     "max": 0.5,
+     "unit": "ratio",
+     "label_key": "shape.burst.jitter"
+    },
+    "seed": {
+     "default": 7,
+     "min": 0,
+     "max": 99999,
+     "unit": "int",
+     "label_key": "shape.burst.seed"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "拉長會變扁：寬高比建議 ≤ 1.8"
+  },
+  {
+   "key": "cloud",
+   "fn": "cloud",
+   "name_key": "shape.cloud",
+   "tier": "a12",
+   "params": {
+    "bump": {
+     "default": 70,
+     "min": 30,
+     "max": 160,
+     "unit": "px",
+     "label_key": "shape.cloud.bump"
+    },
+    "depth": {
+     "default": 0.42,
+     "min": 0.2,
+     "max": 0.7,
+     "unit": "ratio",
+     "label_key": "shape.cloud.depth"
+    },
+    "seed": {
+     "default": 3,
+     "min": 0,
+     "max": 99999,
+     "unit": "int",
+     "label_key": "shape.cloud.seed"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "凸起數依周長自動算（拉長＝多幾個）"
+  },
+  {
+   "key": "blob",
+   "fn": "blob",
+   "name_key": "shape.blob",
+   "tier": "a12",
+   "params": {
+    "amp": {
+     "default": 0.13,
+     "min": 0.03,
+     "max": 0.25,
+     "unit": "xh",
+     "label_key": "shape.blob.amp"
+    },
+    "step": {
+     "default": 0.62,
+     "min": 0.3,
+     "max": 1.2,
+     "unit": "xh",
+     "label_key": "shape.blob.step"
+    },
+    "seed": {
+     "default": 11,
+     "min": 0,
+     "max": 99999,
+     "unit": "int",
+     "label_key": "shape.blob.seed"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "起伏跟高度，控制點數依周長算"
+  },
+  {
+   "key": "leaf",
+   "fn": "leaf",
+   "name_key": "shape.leaf",
+   "tier": "a12",
+   "params": {
+    "belly": {
+     "default": 0.5,
+     "min": 0,
+     "max": 1,
+     "unit": "ratio",
+     "label_key": "shape.leaf.belly"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "寬高比上限 2.6（太長像香蕉）"
+  },
+  {
+   "key": "shield",
+   "fn": "shield",
+   "name_key": "shape.shield",
+   "tier": "a12",
+   "params": {
+    "top": {
+     "default": 0.07,
+     "min": 0,
+     "max": 0.2,
+     "unit": "ratio",
+     "label_key": "shape.shield.top"
+    },
+    "waist": {
+     "default": 0.5,
+     "min": 0.3,
+     "max": 0.7,
+     "unit": "ratio",
+     "label_key": "shape.shield.waist"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "建議固定寬（fit.fixed），字變長時縮字"
+  },
+  {
+   "key": "arrow",
+   "fn": "arrow",
+   "name_key": "shape.arrow",
+   "tier": "a12",
+   "params": {
+    "pt": {
+     "default": null,
+     "min": -200,
+     "max": 200,
+     "unit": "px",
+     "label_key": "shape.arrow.pt"
+    },
+    "ends": {
+     "default": "both",
+     "min": null,
+     "max": null,
+     "unit": "enum:both|left|right",
+     "label_key": "shape.arrow.ends"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "尖角固定"
+  },
+  {
+   "key": "ribbon",
+   "fn": "ribbon",
+   "name_key": "shape.ribbon",
+   "tier": "a12",
+   "params": {
+    "arch": {
+     "default": 14,
+     "min": 0,
+     "max": 60,
+     "unit": "px",
+     "label_key": "shape.ribbon.arch"
+    },
+    "tail": {
+     "default": 92,
+     "min": 30,
+     "max": 200,
+     "unit": "px",
+     "label_key": "shape.ribbon.tail"
+    },
+    "drop": {
+     "default": 30,
+     "min": 0,
+     "max": 80,
+     "unit": "px",
+     "label_key": "shape.ribbon.drop"
+    },
+    "notch": {
+     "default": 26,
+     "min": 0,
+     "max": 60,
+     "unit": "px",
+     "label_key": "shape.ribbon.notch"
+    }
+   },
+   "roles": [
+    "back",
+    "shade",
+    "main"
+   ],
+   "_stretch": "尾巴、折痕固定，只拉中段",
+   "_note": "roles.back＝尾巴色、roles.shade＝折痕色"
+  },
+  {
+   "key": "plaque",
+   "fn": "plaque",
+   "name_key": "shape.plaque",
+   "tier": "a12",
+   "params": {
+    "r": {
+     "default": 20,
+     "min": 4,
+     "max": 80,
+     "unit": "px",
+     "label_key": "shape.plaque.r"
+    },
+    "inset": {
+     "default": 9,
+     "min": 0,
+     "max": 40,
+     "unit": "px",
+     "label_key": "shape.plaque.inset"
+    }
+   },
+   "roles": [
+    "main",
+    "line"
+   ],
+   "_stretch": "凹角固定",
+   "_note": "內框線吃 roles.line"
+  },
+  {
+   "key": "wave",
+   "fn": "wave",
+   "name_key": "shape.wave",
+   "tier": "a12",
+   "params": {
+    "amp": {
+     "default": 10,
+     "min": 0,
+     "max": 40,
+     "unit": "px",
+     "label_key": "shape.wave.amp"
+    },
+    "len": {
+     "default": 170,
+     "min": 60,
+     "max": 400,
+     "unit": "px",
+     "label_key": "shape.wave.len"
+    },
+    "phase": {
+     "default": 0.3,
+     "min": 0,
+     "max": 1,
+     "unit": "ratio",
+     "label_key": "shape.wave.phase"
+    },
+    "edges": {
+     "default": "tb",
+     "min": null,
+     "max": null,
+     "unit": "enum:tb|t|b",
+     "label_key": "shape.wave.edges"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "波數取整，兩端永遠接得上"
+  },
+  {
+   "key": "torn",
+   "fn": "torn",
+   "name_key": "shape.torn",
+   "tier": "a12",
+   "params": {
+    "edges": {
+     "default": "b",
+     "min": null,
+     "max": null,
+     "unit": "set:trbl",
+     "label_key": "shape.torn.edges"
+    },
+    "amp": {
+     "default": 7,
+     "min": 0,
+     "max": 30,
+     "unit": "px",
+     "label_key": "shape.torn.amp"
+    },
+    "seg": {
+     "default": 13,
+     "min": 4,
+     "max": 40,
+     "unit": "px",
+     "label_key": "shape.torn.seg"
+    },
+    "seed": {
+     "default": 5,
+     "min": 0,
+     "max": 99999,
+     "unit": "int",
+     "label_key": "shape.torn.seed"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "鋸齒數依長度算",
+   "_note": "高品質版可疊 b:tex/torn 遮罩"
+  },
+  {
+   "key": "fold",
+   "fn": "fold",
+   "name_key": "shape.fold",
+   "tier": "a12",
+   "params": {
+    "fold": {
+     "default": 46,
+     "min": 10,
+     "max": 120,
+     "unit": "px",
+     "label_key": "shape.fold.fold"
+    }
+   },
+   "roles": [
+    "main",
+    "shade"
+   ],
+   "_stretch": "折角固定",
+   "_note": "roles.shade＝折角暗面"
+  },
+  {
+   "key": "hud",
+   "fn": "hud",
+   "name_key": "shape.hud",
+   "tier": "a12",
+   "params": {
+    "c": {
+     "default": 22,
+     "min": 0,
+     "max": 80,
+     "unit": "px",
+     "label_key": "shape.hud.c"
+    },
+    "br": {
+     "default": 46,
+     "min": 10,
+     "max": 160,
+     "unit": "px",
+     "label_key": "shape.hud.br"
+    },
+    "gap": {
+     "default": 9,
+     "min": 0,
+     "max": 40,
+     "unit": "px",
+     "label_key": "shape.hud.gap"
+    },
+    "lw": {
+     "default": 3,
+     "min": 1,
+     "max": 12,
+     "unit": "px",
+     "label_key": "shape.hud.lw"
+    }
+   },
+   "roles": [
+    "main",
+    "line"
+   ],
+   "_stretch": "角框長固定、錨在對角",
+   "_note": "角框吃 roles.line"
+  },
+  {
+   "key": "pixel",
+   "fn": "pixel",
+   "name_key": "shape.pixel",
+   "tier": "a12",
+   "params": {
+    "px": {
+     "default": 8,
+     "min": 2,
+     "max": 30,
+     "unit": "px",
+     "label_key": "shape.pixel.px"
+    },
+    "n": {
+     "default": 2,
+     "min": 1,
+     "max": 6,
+     "unit": "count",
+     "label_key": "shape.pixel.n"
+    },
+    "tail": {
+     "default": null,
+     "min": null,
+     "max": null,
+     "unit": "obj",
+     "label_key": "shape.pixel.tail"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "階梯永遠是整格"
+  },
+  {
+   "key": "dualBand",
+   "fn": "dualBand",
+   "name_key": "shape.dualBand",
+   "tier": "combo",
+   "params": {
+    "skew": {
+     "default": 0.22,
+     "min": -1,
+     "max": 1,
+     "unit": "tan",
+     "label_key": "shape.dualBand.skew"
+    },
+    "split": {
+     "default": 0.62,
+     "min": 0.3,
+     "max": 0.8,
+     "unit": "ratio",
+     "label_key": "shape.dualBand.split"
+    }
+   },
+   "roles": [
+    "main",
+    "panel"
+   ],
+   "_stretch": "斜邊角度固定",
+   "_note": "roles.panel＝下條色"
+  },
+  {
+   "key": "orbit",
+   "fn": "orbit",
+   "name_key": "shape.orbit",
+   "tier": "combo",
+   "params": {
+    "lw": {
+     "default": 14,
+     "min": 2,
+     "max": 40,
+     "unit": "px",
+     "label_key": "shape.orbit.lw"
+    }
+   },
+   "roles": [
+    "line"
+   ],
+   "_stretch": "等比；fit 要用橢圓內接矩形"
+  },
+  {
+   "key": "speedLines",
+   "fn": "speedLines",
+   "name_key": "shape.speedLines",
+   "tier": "combo",
+   "params": {
+    "n": {
+     "default": 2,
+     "min": 1,
+     "max": 6,
+     "unit": "count",
+     "label_key": "shape.speedLines.n"
+    },
+    "gap": {
+     "default": 9,
+     "min": 2,
+     "max": 30,
+     "unit": "px",
+     "label_key": "shape.speedLines.gap"
+    },
+    "lw": {
+     "default": 3,
+     "min": 1,
+     "max": 12,
+     "unit": "px",
+     "label_key": "shape.speedLines.lw"
+    },
+    "x0": {
+     "default": 0.05,
+     "min": 0,
+     "max": 1,
+     "unit": "ratio",
+     "label_key": "shape.speedLines.x0"
+    },
+    "x1": {
+     "default": 0.75,
+     "min": 0,
+     "max": 1,
+     "unit": "ratio",
+     "label_key": "shape.speedLines.x1"
+    },
+    "y": {
+     "default": -18,
+     "min": -200,
+     "max": 200,
+     "unit": "px",
+     "label_key": "shape.speedLines.y"
+    }
+   },
+   "roles": [
+    "line"
+   ],
+   "_stretch": "長度依比例"
+  },
+  {
+   "key": "mondrian",
+   "fn": "mondrian",
+   "name_key": "shape.mondrian",
+   "tier": "combo",
+   "params": {
+    "split": {
+     "default": 0.38,
+     "min": 0.2,
+     "max": 0.6,
+     "unit": "ratio",
+     "label_key": "shape.mondrian.split"
+    }
+   },
+   "roles": [
+    "p0",
+    "p1",
+    "p2"
+   ],
+   "_stretch": "依比例",
+   "_note": "roles.p0／p1／p2＝三色"
+  },
+  {
+   "key": "zigzag",
+   "fn": "zigzag",
+   "name_key": "shape.zigzag",
+   "tier": "b1",
+   "params": {
+    "amp": {
+     "default": 12,
+     "min": 0,
+     "max": 60,
+     "unit": "px",
+     "label_key": "shape.zigzag.amp"
+    },
+    "seg": {
+     "default": 36,
+     "min": 8,
+     "max": 120,
+     "unit": "px",
+     "label_key": "shape.zigzag.seg"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "依寬高"
+  },
+  {
+   "key": "ticket",
+   "fn": "ticket",
+   "name_key": "shape.ticket",
+   "tier": "b1",
+   "params": {
+    "r": {
+     "default": 28,
+     "min": 0,
+     "max": 120,
+     "unit": "px",
+     "label_key": "shape.ticket.r"
+    },
+    "notch": {
+     "default": 20,
+     "min": 0,
+     "max": 60,
+     "unit": "px",
+     "label_key": "shape.ticket.notch"
+    },
+    "at": {
+     "default": 0.3,
+     "min": 0.1,
+     "max": 0.9,
+     "unit": "ratio",
+     "label_key": "shape.ticket.at"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "依寬高"
+  },
+  {
+   "key": "stub",
+   "fn": "stub",
+   "name_key": "shape.stub",
+   "tier": "b1",
+   "params": {
+    "r": {
+     "default": 28,
+     "min": 0,
+     "max": 120,
+     "unit": "px",
+     "label_key": "shape.stub.r"
+    },
+    "notch": {
+     "default": 20,
+     "min": 0,
+     "max": 60,
+     "unit": "px",
+     "label_key": "shape.stub.notch"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "依寬高"
+  },
+  {
+   "key": "chat",
+   "fn": "chat",
+   "name_key": "shape.chat",
+   "tier": "b1",
+   "params": {
+    "r": {
+     "default": 44,
+     "min": 0,
+     "max": 200,
+     "unit": "px",
+     "label_key": "shape.chat.r"
+    },
+    "small": {
+     "default": 10,
+     "min": 0,
+     "max": 80,
+     "unit": "px",
+     "label_key": "shape.chat.small"
+    },
+    "corner": {
+     "default": "bl",
+     "unit": "enum:bl,br",
+     "label_key": "shape.chat.corner"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "依寬高"
+  },
+  {
+   "key": "dashes",
+   "fn": "dashes",
+   "name_key": "shape.dashes",
+   "tier": "b1",
+   "params": {
+    "dash": {
+     "default": 12,
+     "min": 1,
+     "max": 80,
+     "unit": "px",
+     "label_key": "shape.dashes.dash"
+    },
+    "gap": {
+     "default": 10,
+     "min": 1,
+     "max": 80,
+     "unit": "px",
+     "label_key": "shape.dashes.gap"
+    },
+    "lw": {
+     "default": 3,
+     "min": 1,
+     "max": 20,
+     "unit": "px",
+     "label_key": "shape.dashes.lw"
+    }
+   },
+   "roles": [
+    "line"
+   ],
+   "_stretch": "依寬高"
+  },
+  {
+   "key": "bars",
+   "fn": "bars",
+   "name_key": "shape.bars",
+   "tier": "b1",
+   "params": {
+    "unit": {
+     "default": 4,
+     "min": 1,
+     "max": 20,
+     "unit": "px",
+     "label_key": "shape.bars.unit"
+    },
+    "seed": {
+     "default": 9,
+     "min": 0,
+     "max": 999,
+     "unit": "int",
+     "label_key": "shape.bars.seed"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "依寬高"
+  },
+  {
+   "key": "pin",
+   "fn": "pin",
+   "name_key": "shape.pin",
+   "tier": "b1",
+   "params": {},
+   "roles": [
+    "main",
+    "shade"
+   ],
+   "_stretch": "依寬高"
+  },
+  {
+   "key": "sun",
+   "fn": "sun",
+   "name_key": "shape.sun",
+   "tier": "b1",
+   "params": {
+    "lw": {
+     "default": 3,
+     "min": 1,
+     "max": 20,
+     "unit": "px",
+     "label_key": "shape.sun.lw"
+    }
+   },
+   "roles": [
+    "line"
+   ],
+   "_stretch": "依寬高"
+  },
+  {
+   "key": "receipt",
+   "fn": "receipt",
+   "name_key": "shape.receipt",
+   "tier": "b2",
+   "params": {
+    "amp": {
+     "default": 10,
+     "min": 2,
+     "max": 30,
+     "unit": "px",
+     "label_key": "shape.receipt.amp"
+    },
+    "seg": {
+     "default": 22,
+     "min": 8,
+     "max": 60,
+     "unit": "px",
+     "label_key": "shape.receipt.seg"
+    },
+    "edges": {
+     "default": "tb",
+     "min": null,
+     "max": null,
+     "unit": "set:tb",
+     "label_key": "shape.receipt.edges"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "鋸齒數依寬度算"
+  },
+  {
+   "key": "scallop",
+   "fn": "scallop",
+   "name_key": "shape.scallop",
+   "tier": "b2",
+   "params": {
+    "n": {
+     "default": 22,
+     "min": 6,
+     "max": 60,
+     "unit": "int",
+     "label_key": "shape.scallop.n"
+    },
+    "depth": {
+     "default": 0.05,
+     "min": 0.01,
+     "max": 0.15,
+     "unit": "ratio",
+     "label_key": "shape.scallop.depth"
+    }
+   },
+   "roles": [
+    "main"
+   ],
+   "_stretch": "依寬高（圓章用正圓）"
+  }
+ ]
+}

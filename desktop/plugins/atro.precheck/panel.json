@@ -1,0 +1,17 @@
+{
+  "controls": [
+    {
+      "type": "button",
+      "label": {
+        "zh-TW": "檢查",
+        "en": "Run checks",
+        "ja": "チェック開始"
+      },
+      "icon": "check",
+      "action": {
+        "cmd": "@self:check",
+        "args": {}
+      }
+    }
+  ]
+}

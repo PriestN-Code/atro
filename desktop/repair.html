@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title>AI</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+/* AI 幫我修（aifirst 2026-12-08）：診斷資料先給看 → 問要不要傳回給開發者 → AI 看（唯讀）。token 只用 theme.css；控制項 36px、icon 16px stroke 1.6；文字全在語言檔 repair.* */
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14.5px/1.6 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+.wrap { box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 18px 20px 24px; display: flex; flex-direction: column; gap: 14px; min-height: 100vh; }
+.hd { display: flex; align-items: center; gap: 8px; } .hd h1 { font-size: 17px; font-weight: 600; margin: 0; } .hd .t { color: var(--text2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.i { width: 16px; height: 16px; flex: none; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.dh { display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: var(--text2); font-size: 13px; } .dh b { color: var(--ink); font-weight: 600; font-size: 14px; } .dh .g { flex: 1; }
+pre { margin: 0; padding: 10px 12px 12px; border-top: 1px solid var(--line); max-height: 260px; overflow: auto; font: 12.5px/1.55 Menlo, Consolas, monospace; color: var(--text2); white-space: pre-wrap; word-break: break-word; user-select: text; }
+.ask { border-top: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ask .q { display: flex; align-items: center; gap: 8px; font-weight: 600; } .ask .q span { flex: 1; } .sub { color: var(--text2); font-size: 13px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .row .g { flex: 1; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+button.pri { background: var(--accent-fill); border-color: transparent; color: var(--on-accent); }
+button.ib { width: 32px; min-height: 32px; padding: 0; border-color: transparent; background: transparent; color: var(--text2); }
+button:hover:not(:disabled), button:focus-visible { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
+label.chk { display: inline-flex; align-items: center; gap: 6px; color: var(--text2); font-size: 13px; cursor: pointer; } label.chk input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-fill); }
+.st { display: flex; align-items: center; gap: 6px; color: var(--text2); font-size: 13px; } .st.ok { color: var(--ok); } .st.bad { color: var(--warn); }
+.tip { display: none; padding: 10px 12px; background: var(--pop); border: 1px solid var(--line2); border-radius: 8px; color: var(--text2); font-size: 13px; } .tip.on { display: block; }
+.msgs { display: flex; flex-direction: column; gap: 8px; }
+.m-ai { background: var(--panel2); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; user-select: text; }
+.m-user { align-self: flex-end; max-width: 85%; background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; white-space: pre-wrap; }
+.m-tool, .m-sys { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 13px; } .m-sys { color: var(--warn); }
+.busy { display: flex; align-items: center; gap: 8px; color: var(--text2); font-size: 13px; } .busy .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.noai { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.in { display: flex; gap: 8px; margin-top: auto; } .in textarea { flex: 1; min-height: 36px; max-height: 120px; resize: vertical; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--field); color: var(--ink); font: inherit; }
+[hidden] { display: none !important; }
+</style></head>
+<body><div class="wrap">
+<div class="hd"><svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5a3 3 0 0 0-3.8 3.8L2.5 10.5l3 3 4.2-4.2a3 3 0 0 0 3.8-3.8l-1.8 1.8-1.7-.3-.3-1.7z"/></svg><h1 id="h1"></h1><span class="t" id="ttl"></span></div>
+<div class="card" id="diagCard">
+  <div class="dh"><b id="diagH"></b><span class="g"></span><span id="diagNote"></span></div>
+  <pre id="diag" tabindex="0"></pre>
+  <div class="ask" id="ask" hidden>
+    <div class="q"><span id="askQ"></span><button class="ib" id="askHelp" aria-expanded="false"><svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.7 1.7c-.6.3-.9.7-.9 1.3M8 11.6v.1"/></svg></button></div>
+    <div class="tip" id="askTip" role="note"></div>
+    <div class="sub" id="askSub"></div>
+    <div class="row"><button id="yes"></button><button id="no"></button><span class="g"></span><label class="chk"><input type="checkbox" id="remember"><span id="rememberT"></span></label></div>
+  </div>
+</div>
+<div class="st" id="sentSt" role="status" hidden></div>
+<div class="card noai" id="noai" hidden><div id="noaiT"></div><div class="row"><button class="pri" id="connect"></button><button id="recheck"></button><button id="copy"></button><span class="st" id="copySt"></span></div></div>
+<div class="msgs" id="msgs" aria-live="polite"></div>
+<div class="busy" id="busy" hidden><span class="dot" aria-hidden="true"></span><span id="busyT"></span><span class="g" style="flex:1"></span><button id="stop"></button></div>
+<div class="in" id="in" hidden><textarea id="q" rows="1"></textarea><button class="pri" id="send"></button></div>
+</div>
+<script>
+const LC = (window.APP && window.APP.locale) || { t: k => k };
+const T = (k, p) => { let s = LC.t('repair.' + k); for (const x in p || {}) s = s.split('{' + x + '}').join(p[x]); return s; };
+window.APP.call('theme_get').then(d => { document.documentElement.dataset.theme = typeof d === 'string' && /^(dark|black|bluegray)$/.test(d) ? d : d === true ? 'black' : 'dark'; }).catch(() => {});
+const $ = id => document.getElementById(id);
+const IC = { tool: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>', warn: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.6 14 13H2z"/><path d="M8 6.6v3M8 11.3v.2"/></svg>' };
+document.title = T('win'); $('h1').textContent = T('title'); $('diagH').textContent = T('diagH'); $('diagNote').textContent = T('diagNote');
+$('askQ').textContent = T('askQ'); $('askSub').textContent = T('askSub'); $('askTip').textContent = T('askTip'); $('askHelp').title = T('askHelp'); $('askHelp').setAttribute('aria-label', T('askHelp'));
+$('yes').textContent = T('yes'); $('no').textContent = T('no'); $('rememberT').textContent = T('remember');
+$('connect').textContent = T('connect'); $('recheck').textContent = T('recheck'); $('copy').textContent = T('copy'); $('copy').title = T('copyTip');
+$('busyT').textContent = T('working'); $('stop').textContent = T('stop'); $('q').placeholder = T('askPh'); $('send').textContent = T('send');
+$('askHelp').onclick = () => { const on = !$('askTip').classList.contains('on'); $('askTip').classList.toggle('on', on); $('askHelp').setAttribute('aria-expanded', String(on)); };
+let S = null, drawnPre = '';
+function draw(st) {
+  S = st || {}; if (S.none) return;
+  $('ttl').textContent = S.title || ''; $('ttl').title = S.title || '';
+  $('diag').textContent = S.busy === 'diag' ? T('preparing') : S.diag || '';
+  const asking = S.busy !== 'diag' && !S.consent; $('ask').hidden = !asking;
+  if (asking && drawnPre !== S.id) { drawnPre = S.id; const y = S.pre === 'yes'; $('yes').className = y ? 'pri' : ''; $('no').className = y ? '' : 'pri'; }
+  const ss = $('sentSt'); ss.hidden = !S.consent; ss.className = 'st';
+  if (S.consent === 'no') ss.textContent = T('notSent');
+  else if (S.consent === 'yes') { if (!S.sent) ss.textContent = T('sending'); else if (S.sent.sent) { ss.className = 'st ok'; ss.innerHTML = IC.tool; ss.append(T('sent', { id: S.id }) + (S.resultSentOk ? T('resultSent') : '')); } else { ss.className = 'st bad'; ss.textContent = T('sentFail', { why: S.sent.error || '' }); } }
+  const needAi = S.consent && S.ai && S.ai !== 'ok'; $('noai').hidden = !needAi;
+  if (needAi) { $('noaiT').textContent = T('ai_' + S.ai); $('connect').hidden = S.ai === 'offline'; $('copySt').textContent = S.copied ? T('copied') : ''; }
+  const box = $('msgs'); box.replaceChildren(...(S.msgs || []).map(m => { const d = document.createElement('div'); d.className = 'm-' + m.r;
+    if (m.r === 'tool') { d.innerHTML = IC.tool; d.append(LC.has && LC.has('repair.tool.' + m.text) ? T('tool.' + m.text) : T('tool.other')); }
+    else if (m.r === 'sys') { d.innerHTML = IC.warn; d.append(m.text); } else d.textContent = m.text; return d; }));
+  $('busy').hidden = S.busy !== 'ai'; $('in').hidden = !(S.ai === 'ok' && S.consent && S.busy !== 'ai' && (S.msgs || []).some(m => m.r === 'ai')); $('send').disabled = S.busy === 'ai';
+}
+const consent = send => window.APP.call('repair_consent', { send, remember: $('remember').checked }).then(r => { if (r && r.error) console.warn(r.error); });
+$('yes').onclick = () => consent(true); $('no').onclick = () => consent(false);
+$('connect').onclick = () => window.APP.call('repair_side'); $('recheck').onclick = () => window.APP.call('repair_recheck');
+$('copy').onclick = () => window.APP.call('repair_copy');
+$('stop').onclick = () => window.APP.call('repair_stop');
+const ask = () => { const t = $('q').value.trim(); if (!t || (S && S.busy === 'ai')) return; $('q').value = ''; window.APP.call('repair_ask', { text: t }); };
+$('send').onclick = ask; $('q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); } };
+window.APP.on('repair:state', draw); window.APP.on('pty:cli', () => { if (S && S.ai && S.ai !== 'ok') window.APP.call('repair_recheck'); });
+window.APP.call('repair_state').then(draw);
+</script></body></html>

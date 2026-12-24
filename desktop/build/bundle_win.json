@@ -1,0 +1,18 @@
+{
+  "_說明": "Windows 全包版（winfull）的下載清單與 sha256；組裝腳本 desktop/scripts/build_bundle_win.ps1。llama.cpp 與語音元件的版本另見 llama_bundle.json、voice_follow.json。",
+  "ffmpeg": {
+    "asset": "ffmpeg-9.1-full_build.zip",
+    "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip",
+    "sha256": "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48",
+    "license": "GPL v3（--enable-gpl --enable-version3；含 x264、x265、rubberband 等）",
+    "source": "https://ffmpeg.org/download.html（n9.1）；建置者 Gyan.dev：https://www.gyan.dev/ffmpeg/builds/"
+  },
+  "python": {
+    "asset": "python-3.12.8-embed-amd64.zip",
+    "url": "https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip",
+    "sha256": "8d3f33be9eb810f23c102f08475af2854e50484b8e4e06275e937be61ce3d2fb",
+    "license": "PSF License",
+    "pip": "pip==26.3",
+    "packages": ["numpy", "pillow", "scipy", "huggingface_hub", "opencv-contrib-python", "mediapipe", "faster-whisper==1.2.1", "ctranslate2==4.9.1", "av==16.1.0"]
+  }
+}

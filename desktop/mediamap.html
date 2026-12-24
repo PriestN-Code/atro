@@ -1,0 +1,520 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title>確認素材對應</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="theme.css">
+<style>
+:root { --fs: 14px; --fs-s: 13px; --r: 6px; --sans: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; --mono: "IBM Plex Mono", Consolas, monospace; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: var(--fs)/1.5 var(--sans); }
+body { display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; overflow: hidden; }   /* 介面文字不可選；檔名與輸入框例外 */
+input, select, .nm { -webkit-user-select: text; user-select: text; }
+svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--bg); min-height: 56px; }
+.bar h1 { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; letter-spacing: .04em; }
+.bar .src { color: var(--mute); font-size: var(--fs-s); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; flex: 0 1 auto; }
+.sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; flex: none; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: var(--r); padding: 0 12px; min-height: 36px; min-width: 36px; font: var(--fs-s)/1 var(--sans); cursor: pointer; }
+.btn:hover, .btn:focus-visible { border-color: var(--accent); background: var(--panel); outline: none; }
+.btn:active { background: var(--act-bg); color: var(--act-fg); }
+.btn.ol { border-color: var(--line2); }
+.btn.pri { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.btn.pri:hover, .btn.pri:focus-visible { border-color: var(--on-accent); background: var(--accent-fill); }
+.btn:disabled { opacity: .45; cursor: default; }
+.orient { display: inline-flex; flex: none; white-space: nowrap; gap: 2px; padding: 2px; border: 1px solid var(--line2); border-radius: var(--r); } .orient[hidden] { display: none; }
+.orient button { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border: 0; border-radius: var(--r); background: transparent; color: var(--text2); font: inherit; font-size: var(--fs-s); cursor: pointer; }
+.orient button[aria-checked=true] { background: var(--act-bg); color: var(--act-fg); } .orient button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.orient svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.list { flex: 1; overflow-y: auto; padding: 0 18px 12px; }
+.sec { margin-top: 14px; }
+.sh { position: sticky; top: 0; z-index:var(--z-panel); display: flex; align-items: center; gap: 8px; padding: 8px 0 6px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 13.5px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.sh .n { color: var(--mute); font-weight: 400; font-variant-numeric: tabular-nums; }
+.sh .ch { transition: transform .12s; } .sec.fold .sh .ch { transform: rotate(-90deg); } .sec.fold .rows { display: none; }
+.sh .hint { margin-left: auto; color: var(--mute); font-weight: 400; font-size: 12.5px; }
+.row { display: grid; grid-template-columns: 24px 112px minmax(0, 1fr) 128px 148px 128px 64px; gap: 10px; align-items: center; padding: 6px 0 6px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+.row.low { border-left-color: var(--warn); background: var(--warn-soft); }
+.row.off .nm, .row.off .meta { color: var(--mute); }
+.row input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent-fill); margin: 0; cursor: pointer; }
+.th { width: 112px; height: 63px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); display: grid; place-items: center; color: var(--mute); overflow: hidden; }
+.th img { width: 100%; height: 100%; object-fit: cover; display: block; } .th.wv img { object-fit: fill; }
+.th svg { width: 22px; height: 22px; }
+.txt { min-width: 0; }
+.nm { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { font-size: 12px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.meta .d { color: var(--mute); }
+select, input[type=text] { width: 100%; min-width: 0; min-height: 32px; padding: 0 8px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--field); color: var(--ink); font: inherit; font-size: var(--fs-s); }
+select:focus-visible, input[type=text]:focus-visible, .row input[type=checkbox]:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+input.bad { border-color: var(--bad); background: var(--bad-soft); }
+.acts { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.btn.after { min-height: 30px; padding: 0 6px; gap: 4px; min-width: 0; max-width: 100%; } .btn.after svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .btn.after span { overflow: hidden; text-overflow: ellipsis; }
+.ib { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer; padding: 0; }
+.ib:hover, .ib:focus-visible { border-color: var(--accent); color: var(--ink); outline: none; background: var(--panel); }
+.ib.on { background: var(--act-bg); color: var(--act-fg); }
+.ib.warn { color: var(--warn); cursor: help; }
+.hint { display: flex; align-items: center; gap: 10px; padding: 8px 18px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--text2); font-size: var(--fs-s); min-height: 48px; }
+.hint[hidden] { display: none; } .hint.strong { background: var(--accent-soft); border-bottom: 2px solid var(--accent); padding-top: 12px; padding-bottom: 12px; font-size: var(--fs-m, 15px); } .hint.strong .t { white-space: normal; overflow: visible; font-weight: 600; } .hint.strong svg { width: 20px; height: 20px; } .hint svg { color: var(--accent); } .hint .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.qrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; padding: 6px 18px; border-bottom: 1px solid var(--line); font-size: var(--fs-s); }   /* 建好後自動做（2026-12-04）：只有新專案＋訪談 */
+.qrow .qn { color: var(--warn); cursor: help; } .qrow .qn[hidden] { display: none; } .qrow .qn.info { color: inherit; opacity: .7; }
+.qrow[hidden] { display: none; } .qrow .ql { color: var(--text2); margin-right: 4px; } .qrow label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; white-space: nowrap; } .qrow label.lock { color: var(--mute); cursor: default; } .qrow input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.topsum { display: flex; align-items: center; gap: 8px; padding: 6px 18px; border-bottom: 1px solid var(--line); color: var(--text2); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }   /* stop91：頂部一行摘要 */
+.topsum[hidden] { display: none; } .topsum b { color: var(--ink); font-weight: 600; } .topsum .w { color: var(--warn); display: inline-flex; align-items: center; gap: 4px; }
+.unsup { border-top: 1px solid var(--bad); background: var(--bad-soft); color: var(--bad); padding: 8px 18px; font-size: var(--fs-s); max-height: 26%; overflow: auto; -webkit-user-select: text; user-select: text; }   /* stop91：看得到但不能用的檔（不可勾選），紅字列出原因與建議 */
+.unsup[hidden] { display: none; } .unsup .uh { display: flex; align-items: center; gap: 6px; font-weight: 600; } .unsup .ul { margin: 4px 0 0; padding: 0; list-style: none; } .unsup .ul li { padding: 2px 0; line-height: 1.45; } .unsup .ul .n { font-weight: 600; } .unsup .ul .d { opacity: .85; }
+.foot { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-top: 1px solid var(--line); background: var(--bg); min-height: 56px; }
+.sum { color: var(--text2); font-size: var(--fs-s); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lowb { color: var(--warn); }
+.lowb:hover { color: var(--warn); }
+.err { color: var(--bad); font-size: var(--fs-s); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { padding: 40px 0; color: var(--mute); text-align: center; }
+.note.subhint { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; } .note.subhint span { flex: 1; }
+.note.specw { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; color: var(--warn); } .note.specw svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.note { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--r); background: var(--panel); color: var(--text2); font-size: 12.5px; }
+.ld { display: grid; place-items: center; height: 100%; color: var(--mute); }
+.silg { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 8px 0 9px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--mute); font: var(--fs-s)/1.4 var(--sans); text-align: left; cursor: pointer; }
+.silg:hover, .silg:focus-visible { background: var(--panel); color: var(--ink); outline: none; } .silg .ch { transition: transform .12s; transform: rotate(-90deg); } .silg.open .ch { transform: none; }
+.silg .d { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.mixc { display: grid; grid-template-columns: 30px minmax(0, 1fr) 148px 64px; gap: 10px; align-items: center; padding: 8px 0 8px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--accent); }   /* mix90：沒有總混音 → 自動生成 */
+.vsr { display: grid; grid-template-columns: 24px minmax(0, 1fr) 150px 150px 64px; gap: 10px; align-items: center; padding: 6px 0 6px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--accent); }   /* lr90：這支影片的聲音左右是兩個人 */
+.vsr.off .nm, .vsr.off .meta { color: var(--mute); } .vsr.low { border-left-color: var(--warn); background: var(--warn-soft); }
+.vsr .lr { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 6px; align-items: center; color: var(--mute); font-size: 12px; }
+.mixg { display: grid; grid-template-columns: 30px minmax(0, 1fr) 64px; gap: 10px; align-items: center; padding: 4px 0 4px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--accent); font-size: 12.5px; }   /* mix93：同一人兩份＝一組 */
+.mixg .tag, .chipb { display: inline-block; padding: 0 6px; border-radius: var(--r); background: var(--panel); color: var(--text2); font-size: 11.5px; line-height: 18px; margin-right: 4px; } .chipb.bk { color: var(--accent); }
+.mixc .ib.busy svg { animation: mmspin 1s linear infinite; } @keyframes mmspin { to { transform: rotate(360deg); } }
+.cams { margin: 12px 0 4px; padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+.cams-h { display: flex; align-items: baseline; gap: 12px; padding: 0 0 8px; font-size: 13.5px; font-weight: 600; } .cams-h .hint { margin-inline-start: auto; padding: 0; border: 0; background: none; min-height: 0; font-weight: 400; font-size: 12.5px; color: var(--mute); }
+.cams-row { display: flex; flex-wrap: wrap; gap: 16px; }
+.cam { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 176px; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; border-radius: var(--r); }
+.cam .th { width: 176px; height: 99px; border-radius: var(--r); border: 2px solid var(--line2); transition: border-color .12s; } .cam:hover .th { border-color: var(--accent); } .cam:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; } .cam[aria-expanded=true] .th { border-color: var(--accent-fill); }
+.cam .cap { display: flex; flex-direction: column; min-width: 0; gap: 1px; } .cam .fn { font-size: 12px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cam .who { display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); font-weight: 600; min-width: 0; } .cam .who span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cam .who svg { color: var(--mute); width: 14px; height: 14px; } .cam .who.none { color: var(--warn); } .cam .who.none svg { color: var(--warn); }
+.cmenu { position: fixed; min-width: 176px; max-width: 280px; max-height: 60vh; overflow: auto; padding: 4px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--panel2); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); z-index: var(--z-popover); }
+.cmenu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-s); text-align: start; cursor: pointer; } .cmenu button:hover, .cmenu button:focus-visible { background: var(--act-bg); color: var(--act-fg); outline: none; }
+.cmenu button .ck { width: 16px; flex: none; } .cmenu button span.t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; } .cmenu .mh { padding: 2px 10px 4px; color: var(--text2); font-size: var(--fs-s); }
+</style></head><body>
+<div class="bar"><h1 id="ttl"></h1><span class="src nm" id="src"></span><span class="sp"></span>
+  <span class="orient" id="orient" role="radiogroup" hidden></span>
+  <button class="btn" id="bReset" type="button"></button><button class="btn ol" id="bCancel" type="button"></button><button class="btn pri" id="bOk" type="button"></button></div>
+<div class="qrow" id="qrow" role="group" hidden></div>
+<div class="hint" id="sessbar" role="status" hidden></div>
+<div class="hint" id="hintbar" role="status" hidden></div>
+<div class="topsum" id="topsum" role="status" hidden></div>
+<div class="list" id="list"><div class="ld" id="ld"></div></div>
+<div class="unsup" id="unsup" role="alert" hidden></div>
+<div class="foot"><span class="sum" id="sum"></span><span class="sp"></span><span class="err" id="err" role="alert"></span><button class="btn lowb" id="bLow" type="button" hidden></button></div>
+<script>
+/* ---------- 字串表（imp90）：畫面上所有文字都從這裡來 ---------- */
+const LC = (window.APP && window.APP.locale) || { t: k => k, has: () => false, supports: () => false, group: () => ({}) };   /* 語言檔（N3b）：文字在 locales/zh-TW.json，格式見 knowledge/設計_語言檔.md */
+const TX = {
+  title: LC.t('mmpage.title'), titleEdit: LC.t('mmpage.titleEdit'), loading: LC.t('mmpage.loading'), ok: LC.t('mmpage.ok'), okEdit: LC.t('mmpage.okEdit'), cancel: LC.t('mmpage.cancel'), reset: LC.t('mmpage.reset'), resetTip: LC.t('mmpage.resetTip'),
+  okTip: LC.t('mmpage.okTip'), okEditTip: LC.t('mmpage.okEditTip'), cancelTip: LC.t('mmpage.cancelTip'),
+  secTalk: { wide: LC.t('mmpage.secTalk.wide'), close: LC.t('mmpage.secTalk.close'), more: LC.t('mmpage.secTalk.more'), broll: LC.t('mmpage.secTalk.broll'), speaker: LC.t('mmpage.secTalk.speaker'), main: LC.t('mmpage.secTalk.main'), intro: LC.t('mmpage.secTalk.intro'), unused: LC.t('mmpage.secTalk.unused') },
+  secReel: { use: LC.t('mmpage.secReel.use'), unused: LC.t('mmpage.secReel.unused') },
+  hintSec: { more: LC.t('mmpage.hintSec.more'), broll: LC.t('mmpage.hintSec.broll'), wide: LC.t('mmpage.hintSec.wide'), close: LC.t('mmpage.hintSec.close'), speaker: LC.t('mmpage.hintSec.speaker'), main: LC.t('mmpage.hintSec.main'), intro: LC.t('mmpage.hintSec.intro'), unused: LC.t('mmpage.hintSec.unused') },
+  role: { wide: LC.t('mmpage.role.wide'), close: LC.t('mmpage.role.close'), more: LC.t('mmpage.role.more'), broll: LC.t('mmpage.role.broll'), speaker: LC.t('mmpage.role.speaker'), main: LC.t('mmpage.role.main'), intro: LC.t('mmpage.role.intro'), unused: LC.t('mmpage.role.unused'), use: LC.t('mmpage.role.use') },
+  use: LC.t('mmpage.use'), speakerPh: LC.t('mmpage.speakerPh'), speakerOf: LC.t('mmpage.speakerOf'), noSpeaker: LC.t('mmpage.noSpeaker'), alsoAdd: LC.t('mmpage.alsoAdd'), alsoOf: LC.t('mmpage.alsoOf'), alsoRm: LC.t('mmpage.alsoRm'), moreOf: LC.t('mmpage.moreOf'), after: LC.t('mmpage.after'), afterTip: (n, s) => LC.t(s ? 'mmpage.afterTipMid' : 'mmpage.afterTip', { name: n }), moreNone: LC.t('mmpage.moreNone'), eMoreOf: n => LC.t('mmpage.c.eMoreOf.01', { n: n + '' }), speakerTip: LC.t('mmpage.speakerTip'), chanTip: LC.t('mmpage.chanTip'), chanAll: LC.t('mmpage.chanAll'), vstream: LC.t('mmpage.vstream'), joined: n => LC.t('mmpage.c.joined.01', { n: n + '' }), silent: LC.t('mmpage.silent'), unsure: LC.t('mmpage.unsure'), joinedTip: p => LC.t('mmpage.c.joinedTip.01', { p: p }), sessHead: n => LC.t('mmpage.c.sessHead.01', { n: n + '' }), sessPick: LC.t('mmpage.sessPick'), sessOpt: (s, k) => LC.t('mmpage.x.001', { k: (k + 1) + '', label: s.label + '', dur: fmtDur(s.dur) + '', n: s.files.length + '' }), sessOther: LC.t('mmpage.sessOther'), sessSplit: LC.t('mmpage.sessSplit'), sessSplitTip: LC.t('mmpage.sessSplitTip'), sessBusy: LC.t('mmpage.sessBusy'), sessFail: LC.t('mmpage.sessFail'), chan: n => LC.t('mmpage.c.chan.01', { n: n + '' }),
+  rot: LC.t('mmpage.rot'), vfr: LC.t('mmpage.vfr'), specBars: LC.t('mmpage.specBars'),
+  play: LC.t('mmpage.play'), stop: LC.t('mmpage.stop'), playFail: LC.t('mmpage.playFail'), why: r => LC.t('mmpage.c.why.01', { r: r + '' }), sugIs: s => LC.t('mmpage.c.sugIs.01', { s: s + '' }), low: LC.t('mmpage.low'), lowN: n => LC.t('mmpage.c.lowN.01', { n: n + '' }), lowGo: LC.t('mmpage.lowGo'),
+  video: LC.t('mmpage.video'), audio: LC.t('mmpage.audio'), image: LC.t('mmpage.image'), ch: n => LC.t('mmpage.c.ch.01', { n: n + '' }), created: LC.t('mmpage.created'), tc: LC.t('mmpage.tc'), dir: LC.t('mmpage.dir'),
+  sum: { wide: LC.t('mmpage.sum.wide'), close: LC.t('mmpage.sum.close'), more: LC.t('mmpage.sum.more'), broll: LC.t('mmpage.sum.broll'), speaker: LC.t('mmpage.sum.speaker'), main: LC.t('mmpage.sum.main'), intro: LC.t('mmpage.sum.intro'), unused: LC.t('mmpage.sum.unused'), use: LC.t('mmpage.sum.use') }, none: LC.t('mmpage.none'),
+  eDup: n => LC.t('mmpage.c.eDup.01', { n: n + '' }), eEmpty: LC.t('mmpage.eEmpty'), eChDup: n => LC.t('mmpage.c.eChDup.01', { n: n + '' }), eNoMedia: LC.t('mmpage.eNoMedia'), warnNoSpk: LC.t('mmpage.warnNoSpk'), warnNoWide: LC.t('mmpage.warnNoWide'), specOdd: l => LC.t('mmpage.specOdd', { list: l }), specOddNew: (s, l) => LC.t('mmpage.specOddNew', { spec: s, list: l }),
+  notes: LC.t('mmpage.notes'), foldTip: LC.t('mmpage.foldTip'),
+  /* ivp0：同一檔的無聲軌收成一行（字數：標題 ≤16） */
+  silGroup: n => LC.t('mmpage.c.silGroup.01', { n: n + '' }), silList: l => LC.t('mmpage.c.silList.01', { list: l }), silTip: LC.t('mmpage.silTip'),
+  /* stop91：頂部摘要、不支援的檔（字數：摘要 ≤24、標題 ≤20、每項說明 ≤60） */
+  topUse: n => LC.t('mmpage.c.topUse.01', { n: n + '' }), topUnused: n => LC.t('mmpage.c.topUnused.01', { n: n + '' }), topLow: n => LC.t('mmpage.c.topLow.01', { n: n + '' }), topLowTip: LC.t('mmpage.topLowTip'), unsupHead: n => LC.t('mmpage.c.unsupHead.01', { n: n + '' }), unsupItem: (w, h) => LC.t('mmpage.x.002', { w: w + '', h: h + '' }),
+  /* mm91：勾選同步、類型提示（字數：提示 ≤16、按鈕 ≤10） */
+  byCheck: LC.t('mmpage.byCheck'), hintGoTalk: LC.t('mmpage.hintGoTalk'), hintGoTalkOnReel: LC.t('mmpage.hintGoTalkOnReel'), hintGoReel: LC.t('mmpage.hintGoReel'), goTalk: LC.t('mmpage.goTalk'), goReel: LC.t('mmpage.goReel'),
+  goTalkTip: LC.t('mmpage.goTalkTip'), goReelTip: LC.t('mmpage.goReelTip'),
+  nowTalk: LC.t('mmpage.nowTalk'), nowReel: LC.t('mmpage.nowReel'), backTalk: LC.t('mmpage.backTalk'), backReel: LC.t('mmpage.backReel'), switching: LC.t('mmpage.switching'), switchFail: LC.t('mmpage.switchFail'),
+  /* mix90：沒有總混音時自動生成（字數：標題 ≤16、說明 ≤40） */
+  mixTitle: LC.t('mmpage.mixTitle'), mixKindB: n => LC.t('mmpage.c.mixKindB.01', { n: n + '' }), mixKindC: n => LC.t('mmpage.c.mixKindC.01', { n: n + '' }),
+  mixTip: LC.t('mmpage.mixTip'),
+  mixStr: LC.t('mmpage.mixStr'), mixStrTip: LC.t('mmpage.mixStrTip'), mixStrs: { '輕': LC.t('mmpage.mixStrs.k0'), '標準': LC.t('mmpage.mixStrs.k1'), '強': LC.t('mmpage.mixStrs.k2') },
+  mixPlay: LC.t('mmpage.mixPlay'), mixPlain: LC.t('mmpage.mixPlain'), mixBusy: LC.t('mmpage.mixBusy'), mixStop: LC.t('mmpage.mixStop'),
+  /* lr90：影片的聲音左右各一位講話者（字數：標題 ≤16、說明 ≤40） */
+  camTrk: n => LC.t('mmpage.c.camTrk.01', { n: n + '' }), camTrkTip: LC.t('mmpage.camTrkTip'), vsSkip: LC.t('mmpage.vsSkip'),
+  vsTitle: LC.t('mmpage.vsTitle'), vsOn: LC.t('mmpage.vsOn'), vsL: LC.t('mmpage.vsL'), vsR: LC.t('mmpage.vsR'), vsLs: LC.t('mmpage.vsLs'), vsRs: LC.t('mmpage.vsRs'), vsUnsure: LC.t('mmpage.vsUnsure'),
+  eVsEmpty: LC.t('mmpage.eVsEmpty'), eVsSame: LC.t('mmpage.eVsSame'), eVsDup: n => LC.t('mmpage.c.eVsDup.01', { n: n + '' }),
+  /* mix93：同一人兩份（主／備援；字數：標籤 ≤4、說明 ≤60） */
+  bkMain: LC.t('mmpage.bkMain'), bkTag: LC.t('mmpage.bkTag'), bkTip: LC.t('mmpage.bkTip'), bkSwap: LC.t('mmpage.bkSwap'), bkSplit: LC.t('mmpage.bkSplit'), bkOf: n => LC.t('mmpage.c.bkOf.01', { n: n + '' }),
+  camHead: LC.t('mmpage.camHead'), camHint: LC.t('mmpage.camHint'), camWho: (n, w) => LC.t('mmpage.c.camWho.01', { n: n + '', w: w + '' }), camWide: LC.t('mmpage.camWide'), camClose: n => LC.t('mmpage.c.camClose.01', { n: n + '' }), camNone: LC.t('mmpage.camNone'), camMenu: LC.t('mmpage.camMenu'), camMulti: LC.t('mmpage.camMulti'),
+  mixRes: (at, xt) => LC.t('mmpage.c.mixRes.02', { at: at + '', v: (xt != null ? LC.t('mmpage.c.mixRes.01', { round: Math.round(-xt) + '' }) : '') + '' }), mixFail: LC.t('mmpage.mixFail')
+};
+const IC = {
+  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/>', audio: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/>', image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>',
+  chevd: '<path d="m6 9 6 6 6-6"/>', check: '<path d="m5 12.5 4.5 4.5L19 7"/>', play: '<path d="M7 4.5v15l12-7.5z"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>', warn: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.2v.1"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.1"/>',
+  joinEnd: '<path d="M3 6v12M7.5 12h9M13 8.5l3.500 3.500-3.500 3.500M21 6v12"/>', mute: '<path d="M11 5 6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6"/>', swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>', plus: '<path d="M12 5v14M5 12h14"/>', reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>', sum: '<path d="M17 5H7l6 7-6 7h10"/>', mix: '<path d="M4 12h3l2-6 3 12 3-9 2 3h3"/>', lr: '<path d="M4 9v6M8 6v12M16 6v12M20 9v6"/>', split: '<path d="M12 3v6M12 9 6 15M12 9l6 6M6 15v6M18 15v6"/>', busy: '<path d="M12 3a9 9 0 1 0 9 9"/>', chev: '<path d="m6 9 6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+};
+const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || '') + '</svg>';
+const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let SILOPEN = {};
+let G = null, ORIG = '', ROWS = [], MODE = 'talk', EDIT = false, FOLD = { unused: true }, PLAY = null, LOWC = 0.6;
+const MIX = { strength: LC.t('mmpagep.s.MIX.01'), strengths: [LC.t('mmpagep.s.MIX.02'), LC.t('mmpagep.s.MIX.01'), LC.t('mmpagep.s.MIX.03')], play: null, busy: null, res: null, dupSig: '', nogrp: {} };   /* mix90 */
+const SEC_TALK = ['wide', 'close', 'more', 'broll', 'speaker', 'main', 'intro', 'unused'], SEC_REEL = ['use', 'unused'];
+const rolesFor = r => { const a = MODE === 'reel' ? ['use', 'unused'] : ROLES_BY_KIND[r.kind] || ['unused']; return a.indexOf(r.role) < 0 ? a.concat([r.role]) : a; };   /* mm91：下拉永遠含目前的角色（不會再出現勾選但顯示不使用） */
+const ROLES_BY_KIND = { video: ['wide', 'close', 'more', 'broll', 'intro', 'unused'], audio: ['speaker', 'main', 'more', 'unused'], image: ['use', 'unused'] };
+const fmtDur = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0') : m + ':' + String(x).padStart(2, '0'); };
+const fmtDt = s => { const d = new Date(s); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+let EXCLC = 0.9;
+const isLow = r => (r.auto && r.role !== 'unused') || (!r.dirty && r.conf < (r.role === 'unused' ? EXCLC : LOWC));   /* 標黃：建議本身沒把握；「不使用」的判斷信心 < EXCLC（0.9，stop91）也標黃——丟掉素材的判斷要看得見；使用者改過的不再標 */
+function specOf(r) {
+  const p = [];
+  if (r.kind === 'video') { p.push(r.w + '×' + r.h); if (r.fps) p.push(r.fps + 'fps'); if (r.rot) p.push(TX.rot); if (r.vfr) p.push(TX.vfr); if (r.channels) p.push(TX.ch(r.channels)); }   /* -77-5：旋轉／可變幀率 */
+  else if (r.kind === 'audio') { if (r.stream != null) p.push(TX.vstream); p.push(TX.ch(r.channels)); if (r.sr) p.push((r.sr / 1000) + 'k'); const jn = r.role === 'more' ? 0 : joinedN(r); if (jn) p.push(TX.joined(jn + 1)); if (r.silent) p.push(TX.silent); if (r.unsure) p.push(TX.unsure); }   /* f6join：續錄已接成一支／無聲軌／判斷不了 */
+  else if (r.kind === 'image') p.push(esc(r.name.split('.').pop().toUpperCase()));
+  return p.join(' · ');
+}
+const moreHead = x => x.kind === 'audio' ? (x.role === 'speaker' || x.role === 'main') : (x.role === 'wide' || x.role === 'close');
+const moreCand = r => { const o = [], seen = new Set(); ROWS.forEach(x => { if (x !== r && x.rel !== r.rel && x.kind === r.kind && moreHead(x) && !seen.has(x.rel)) { seen.add(x.rel); o.push(x); } }); return o; };
+const joinedN = r => r.kind !== 'audio' ? 0 : new Set(ROWS.filter(x => x.role === 'more' && x.kind === 'audio' && x.of === r.rel).map(x => x.rel)).size;   /* f6join：接在這支後面的續錄段數 */
+function rowHtml(r, i) {
+  const roles = rolesFor(r);
+  const used = r.role !== 'unused', low = isLow(r);
+  const dur = r.kind === 'image' ? '' : fmtDur(r.dur);
+  const extra = [r.created ? TX.created + ' ' + fmtDt(r.created) : '', r.tc ? TX.tc + ' ' + r.tc : ''].filter(Boolean).join(' · ');
+  const meta = [dur, specOf(r), extra].filter(Boolean).map((x, k) => k ? '<span class="d"> · </span>' + esc(x) : esc(x)).join('');
+  const sug = r.sug ? (r.sug.speaker ? LC.t('mmpage.x.003', { sug: TX.sugIs(TX.role[r.sug.role] || r.sug.role), s: r.sug.speaker + '' }) : TX.sugIs(TX.role[r.sug.role] || r.sug.role)) + '\n' : '';
+  const tip = sug + TX.why(r.reason || '');
+  let who = '';
+  if (r.role === 'unused' && r.after) who = '<button class="btn ol after" type="button" data-k="after" data-i="' + i + '" title="' + esc(TX.afterTip(r.after.name, r.after.shifts)) + '">' + ic('joinEnd') + '<span>' + esc(TX.after) + '</span></button>';
+  else if (r.role === 'speaker' && r.bk) who = '<span class="chipb bk" title="' + esc(TX.bkTip) + '">' + esc(TX.bkOf(r.speaker)) + '</span>';
+  else if (r.role === 'speaker') who = (ROWS.some(x => x.bk && x.speaker === r.speaker) ? '<span class="chipb" title="' + esc(TX.bkTip) + '">' + esc(TX.bkMain) + '</span>' : '') + '<input type="text" data-k="spk" data-i="' + i + '" value="' + esc(r.speaker) + '" placeholder="' + esc(TX.speakerPh) + '" title="' + esc(TX.speakerTip) + '" aria-label="' + esc(TX.speakerTip) + '" class="' + (r.bad ? 'bad' : '') + '">';
+  else if (r.role === 'more') { const cand = moreCand(r);   /* who104 #8；f6join：音檔的續錄接在同一支收音檔（講話者／主混音）的第一段後面 */
+    who = '<select data-k="of" data-i="' + i + '" title="' + esc(TX.moreOf) + '" aria-label="' + esc(TX.moreOf) + '"><option value="">' + esc(TX.moreNone) + '</option>' + cand.map(x => '<option' + (x.rel === r.of ? ' selected' : '') + ' value="' + esc(x.rel) + '">' + esc(x.name) + '</option>').join('') + '</select>'; }
+  else if (r.role === 'close') { const names = ROWS.filter(x => x.role === 'speaker' && x.speaker).map(x => x.speaker).concat(vsNames()); const cur = r.speaker; if (cur && names.indexOf(cur) < 0) names.push(cur);
+    who = '<select data-k="to" data-i="' + i + '" title="' + esc(TX.speakerOf) + '" aria-label="' + esc(TX.speakerOf) + '"><option value="">' + esc(TX.noSpeaker) + '</option>' + names.filter((x, k) => names.indexOf(x) === k).map(n => '<option' + (n === cur ? ' selected' : '') + ' value="' + esc(n) + '">' + esc(n) + '</option>').join('') + '</select>';
+    /* who104：雙人鏡——同一台再指給別人（also）；一人只在一台 */
+    const al = r.also || [], used = new Set(ROWS.filter(x => x.role === 'close').flatMap(x => [x.speaker].concat(x.also || [])).filter(Boolean));
+    al.forEach((a, j) => { who += '<select data-k="to2" data-i="' + i + '" data-j="' + j + '" title="' + esc(TX.alsoOf) + '" aria-label="' + esc(TX.alsoOf) + '"><option value="">' + esc(TX.alsoRm) + '</option>' + names.filter((x, k) => names.indexOf(x) === k && (x === a || !used.has(x))).map(n => '<option' + (n === a ? ' selected' : '') + ' value="' + esc(n) + '">' + esc(n) + '</option>').join('') + '</select>'; });
+    if (cur && names.some(n => !used.has(n))) who += '<button class="ib" type="button" data-k="toadd" data-i="' + i + '" title="' + esc(TX.alsoAdd) + '" aria-label="' + esc(TX.alsoAdd) + '">' + ic('plus') + '</button>'; }
+  let chan = '';
+  if (r.kind === 'audio' && !r.trk && r.channels > 1 && (r.role === 'speaker' || r.role === 'main' || r.role === 'unused' && r.channel != null)) {
+    let o = r.channels <= 2 ? '<option value="">' + esc(TX.chanAll) + '</option>' : '';
+    for (let c = 0; c < r.channels; c++) { const lab = r.db && r.db[c] != null ? LC.t('mmpage.x.004', { ch: TX.chan(c + 1), db: (r.db[c] <= -100 ? '−∞' : Math.round(r.db[c])) + '' }) : TX.chan(c + 1); o += '<option value="' + c + '"' + (r.channel === c ? ' selected' : '') + '>' + esc(lab) + '</option>'; }
+    chan = '<select data-k="ch" data-i="' + i + '" title="' + esc(TX.chanTip) + '" aria-label="' + esc(TX.chanTip) + '">' + o + '</select>';
+  }
+  const rsel = '<select data-k="role" data-i="' + i + '" title="' + esc(tip) + '" aria-label="' + esc(TX.role[r.role] || '') + '">' + roles.map(x => '<option value="' + x + '"' + (x === r.role ? ' selected' : '') + '>' + esc(TX.role[x]) + '</option>').join('') + '</select>';
+  const th = '<div class="th' + (r.kind === 'audio' ? ' wv' : '') + '" data-th="' + i + '">' + ic(r.kind) + '</div>';
+  const play = r.kind !== 'image' && r.dur ? '<button class="ib' + (PLAY === i ? ' on' : '') + '" type="button" data-k="play" data-i="' + i + '" title="' + esc(PLAY === i ? TX.stop : TX.play) + '" aria-label="' + esc(PLAY === i ? TX.stop : TX.play) + '">' + ic(PLAY === i ? 'stop' : 'play') + '</button>' : '';
+  const flag = low ? '<span class="ib warn" title="' + esc(TX.low + '\n' + tip) + '" role="img" aria-label="' + esc(TX.low) + '">' + ic('warn') + '</span>' : '<span class="ib" title="' + esc(tip) + '" role="img" aria-label="' + esc(TX.why(r.reason || '')) + '">' + ic('info') + '</span>';
+  return '<div class="row' + (low ? ' low' : '') + (used ? '' : ' off') + '" data-i="' + i + '"><input type="checkbox" data-k="use" data-i="' + i + '"' + (used ? ' checked' : '') + ' title="' + esc(TX.use) + '" aria-label="' + esc(TX.use) + '">' + th +
+    '<div class="txt"><div class="nm" title="' + esc(r.path + (joinedN(r) && r.role !== 'more' ? '\n' + TX.joinedTip([r.name].concat(ROWS.filter(x => x.role === 'more' && x.kind === 'audio' && x.of === r.rel).map(x => x.name)).filter((x, k, a) => a.indexOf(x) === k).join(' + ')) : '')) + '">' + (r.trk ? '<span class="chipb" title="' + esc(TX.camTrkTip) + '">' + esc(TX.camTrk(r.trk)) + '</span>' + esc(r.rel.split('/').pop()) : esc(r.name)) + (r.dir ? ' <span class="d" style="color:var(--mute)">· ' + esc(r.dir) + '</span>' : '') + '</div><div class="meta">' + meta + '</div></div>' + rsel + '<div>' + who + '</div><div>' + chan + '</div><div class="acts">' + play + flag + '</div></div>';
+}
+const subOne = () => MODE === 'talk' && G && G.kind === 'new' && ROWS.filter(r => r.kind === 'video').length === 1 && !ROWS.some(r => r.kind === 'audio' && r.stream == null);   /* 只有一支影片、沒有另外的錄音檔 */
+/* ivp0：多聲道錄音沒插麥的軌（有把握的「不使用」）同一檔收成一行、可展開；標黃的、使用者改過的照常一列一列 */
+const silFold = r => r.kind === 'audio' && (r.trk ? true : r.channel != null && r.stream == null) && !!r.silent && r.role === 'unused' && !r.dirty && !r.bad && !isLow(r);
+const silGroups = () => { const g = {}; ROWS.forEach((r, i) => { if (silFold(r)) (g[r.rel] = g[r.rel] || []).push(i); }); Object.keys(g).forEach(k => { if (g[k].length < 2) delete g[k]; }); return g; };
+const chRanges = a => { const o = []; a.slice().sort((x, y) => x - y).forEach(c => { const l = o[o.length - 1]; if (l && c === l[1] + 1) l[1] = c; else o.push([c, c]); }); return o.map(x => x[0] === x[1] ? '' + x[0] : x[0] + '–' + x[1]).join(LC.t('shared.x.sepList')); };
+function secRows(idx, one) {
+  const g = silGroups(), done = new Set(); let h = '';
+  for (const i of idx) {
+    const r = ROWS[i], l = silFold(r) ? g[r.rel] : null; if (!l) { h += one(i); continue; } if (done.has(r.rel)) continue; done.add(r.rel);
+    const open = !!SILOPEN[r.rel], list = TX.silList(chRanges(l.map(k => ROWS[k].trk || ROWS[k].channel + 1)));
+    h += '<button type="button" class="silg' + (open ? ' open' : '') + '" data-sil="' + esc(r.rel) + '" aria-expanded="' + open + '" title="' + esc(TX.silTip + '\n' + r.path) + '">' + ic('chev').replace('<svg', '<svg class="ch"') + ic('mute') + '<span>' + esc(TX.silGroup(l.length)) + '</span><span class="d">' + esc((r.trk ? r.rel.split('/').pop() : r.name) + ' · ' + list) + '</span></button>' + (open ? l.map(one).join('') : '');
+  }
+  return h;
+}
+function render(keepScroll) {
+  const L = $('list'), st = L.scrollTop, secs = MODE === 'reel' ? SEC_REEL : SEC_TALK, T = MODE === 'reel' ? TX.secReel : TX.secTalk;
+  let h = '', total = 0;
+  for (const s of secs) {
+    const idx = ROWS.map((r, i) => i).filter(i => ROWS[i].role === s); total += idx.length;
+    if (!idx.length && s === 'unused') continue;
+    if (!idx.length && MODE === 'reel') continue;
+    h += '<div class="sec' + (FOLD[s] ? ' fold' : '') + '" data-s="' + s + '"><div class="sh" data-fold="' + s + '" title="' + esc(TX.foldTip) + '">' + ic('chev').replace('<svg', '<svg class="ch"') + '<span>' + esc(T[s]) + '</span><span class="n">' + idx.length + '</span><span class="hint">' + esc(TX.hintSec[s] || '') + '</span></div><div class="rows">' + secRows(idx, i => rowHtml(ROWS[i], i) + vsHtml(ROWS[i], i)) + (s === 'main' && !idx.length ? mixHtml() : '') + '</div></div>';
+  }
+  h = camHtml() + h;
+  if (!ROWS.length) h = '<div class="empty">' + esc(TX.none) + '</div>';
+  const notes = (G && G.sg && G.sg.notes || []).filter(Boolean); if (notes.length) h += '<div class="note">' + esc(TX.notes + notes.join(LC.t('shared.x.sepSemi'))) + '</div>';
+  { const w = specWarn(); if (w) h = '<div class="note specw" id="specWarn" role="status">' + ic('warn') + '<span>' + esc(w) + '</span></div>' + h; }
+  if (subOne()) h = '<div class="note subhint" id="subHint"><span>' + esc(LC.t('mmpage.subHint')) + '</span><button type="button" class="btn pri" id="subGo">' + esc(LC.t('mmpage.subGo')) + '</button></div>' + h;   /* subui1（計畫 §6 第 4 題）：訪談只拖一支影片＝照舊確認，上面加提示＋〔改用字幕／翻譯〕 */
+  L.innerHTML = h; if (keepScroll) L.scrollTop = st; { const b = $('subGo'); if (b) b.onclick = () => { stopPlay(); APP.call('mm_sub', { rel: ROWS.find(r => r.kind === 'video').rel }); }; }
+  lazyThumbs(); summary(); dupKick();
+}
+/* 機位對應（syncwave，流程問題清單 中6）：訪談把每台機位的縮圖放大放在最上面，點縮圖＝選這台拍誰（全景或哪位講話者）；
+   哪支拍誰原本照檔名猜，猜錯要到人物對應才看得出來。dual（2026-12-07）：人名可勾多位＝一台拍兩人；勾到別台已經有的講話者＝從那台拿掉（一人只在一台，同下拉選單的規則） */
+const camRows = () => MODE === 'talk' ? ROWS.map((r, i) => i).filter(i => ROWS[i].kind === 'video' && (ROWS[i].role === 'wide' || ROWS[i].role === 'close')).sort((a, b) => (ROWS[a].role === 'wide' ? 0 : 1) - (ROWS[b].role === 'wide' ? 0 : 1) || a - b) : [];
+const camNames = () => { const o = []; ROWS.forEach(x => { if (x.role === 'speaker' && x.speaker && o.indexOf(x.speaker) < 0) o.push(x.speaker); }); vsNames().forEach(n => { if (o.indexOf(n) < 0) o.push(n); }); return o; };
+const camWho = r => r.role === 'wide' ? TX.camWide : r.speaker ? TX.camClose(r.speaker) + ((r.also || []).length ? '＋' + r.also.join('＋') : '') : TX.camNone;
+function camHtml() {
+  const idx = camRows(); if (idx.length < 2) return '';
+  return '<div class="cams" id="cams" role="group" aria-labelledby="camsH"><div class="cams-h"><span id="camsH">' + esc(TX.camHead) + '</span><span class="hint">' + esc(TX.camHint) + '</span></div><div class="cams-row">' + idx.map(i => {
+    const r = ROWS[i], who = camWho(r), none = r.role === 'close' && !r.speaker, tip = TX.camWho(r.name, who) + '\n' + TX.camMenu;
+    return '<button type="button" class="cam" data-k="campick" data-i="' + i + '" aria-haspopup="menu" aria-expanded="false" title="' + esc(tip) + '" aria-label="' + esc(TX.camWho(r.name, who)) + '"><span class="th" data-th="' + i + '">' + ic('video') + '</span><span class="cap"><span class="fn">' + esc(r.name) + '</span><span class="who' + (none ? ' none' : '') + '">' + (none ? ic('warn') : '') + '<span>' + esc(who) + '</span>' + ic('chevd') + '</span></span></button>';
+  }).join('') + '</div></div>';
+}
+function camAssign(i, choice) {   /* choice＝'' 全景（單選）｜講話者名稱（dual：可勾多位＝一台拍兩人，沿用 speaker＋also）。勾＝加進這台、別台有他就從別台拿掉（一人只在一台）；再點＝取消，主講者取消時 also 第一位遞補 */
+  const r = ROWS[i];
+  if (choice === '') { if (r.role !== 'wide') setRole(i, 'wide'); r.dirty = true; return; }
+  const al = (r.also || []).filter(a => a && a !== r.speaker);
+  if (r.role === 'close' && (r.speaker === choice || al.indexOf(choice) >= 0)) {   /* 已勾 → 取消 */
+    if (r.speaker === choice) r.speaker = al.shift() || ''; else al.splice(al.indexOf(choice), 1);
+    r.also = al; r.dirty = true; return;
+  }
+  const close = r.role === 'close', was = close ? r.speaker || '' : '';
+  if (!close) setRole(i, 'close');
+  if (was) { r.speaker = was; r.also = al.concat([choice]); } else { r.speaker = choice; r.also = close ? al.filter(a => a !== choice) : []; }
+  r.dirty = true;
+  ROWS.forEach((x, n) => { if (n === i || x.role !== 'close') return; const xa = (x.also || []).filter(a => a !== choice); if (x.speaker === choice) { x.speaker = xa.shift() || ''; x.dirty = true; } else if (xa.length !== (x.also || []).length) x.dirty = true; x.also = xa; });
+}
+const camHas = (r, n) => r.role === 'close' && (r.speaker === n || (r.also || []).indexOf(n) >= 0);
+let CMENU = null;
+function camClose(back) { if (!CMENU) return; const b = CMENU.btn; CMENU.el.remove(); CMENU = null; if (b) { b.setAttribute('aria-expanded', 'false'); if (back) b.focus(); } }
+function camOpen(btn, focusV) {
+  camClose(); const i = +btn.dataset.i, r = ROWS[i], names = camNames(), el = document.createElement('div');
+  el.className = 'cmenu'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', TX.camMenu); el.dataset.layer = 'popover';
+  const item = (val, label, on, multi) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', multi ? 'menuitemcheckbox' : 'menuitemradio'); b.setAttribute('aria-checked', String(on)); b.dataset.v = val; b.innerHTML = '<span class="ck">' + (on ? ic('check') : '') + '</span><span class="t"></span>'; b.querySelector('.t').textContent = label; return b; };   /* dual：全景＝單選；人名＝可勾多位 */
+  el.append(item('', TX.camWide, r.role === 'wide', false)); if (names.length) { const hd = document.createElement('div'); hd.className = 'mh'; hd.setAttribute('role', 'presentation'); hd.textContent = TX.camMulti; el.append(document.createElement('hr'), hd); } names.forEach(n => el.append(item(n, TX.camClose(n), camHas(r, n), true)));
+  document.body.append(el); const br = btn.getBoundingClientRect(), mr = el.getBoundingClientRect(); el.style.left = Math.max(8, Math.min(innerWidth - mr.width - 8, br.left)) + 'px'; el.style.top = (br.bottom + mr.height + 12 < innerHeight ? br.bottom + 6 : Math.max(8, br.top - mr.height - 6)) + 'px';
+  btn.setAttribute('aria-expanded', 'true'); CMENU = { el, btn, i };
+  const items = () => [...el.querySelectorAll('button')]; (focusV != null && items().find(x => x.dataset.v === focusV) || items().find(x => x.getAttribute('aria-checked') === 'true') || items()[0]).focus();
+  el.addEventListener('keydown', e => {
+    const L = items(), k = L.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); L[(k + 1) % L.length].focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); L[(k - 1 + L.length) % L.length].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); L[0].focus(); } else if (e.key === 'End') { e.preventDefault(); L[L.length - 1].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); camClose(true); } else if (e.key === 'Tab') { camClose(true); }
+  });
+  el.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; const ii = CMENU.i, v = b.dataset.v; camClose(false); camAssign(ii, v); $('err').textContent = ''; render(true); const nb = document.querySelector('[data-k="campick"][data-i="' + ii + '"]'); if (!nb) return; if (v === '') nb.focus(); else camOpen(nb, v); });   /* 勾人名＝選單留著（可再勾第二位）；選全景＝關閉 */
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-k="campick"]'); if (b) { if (CMENU && CMENU.btn === b) camClose(true); else camOpen(b); return; } if (CMENU && !e.target.closest('.cmenu')) camClose(false); }, true);
+/* ivfix：訪談機位規格不一致＝標黃一行（新專案的輸出照全景機，沒有全景＝第一台特寫；同 core/new_project.py talk_output） */
+function specWarn() {
+  if (MODE !== 'talk') return '';
+  const C = ROWS.filter(r => r.kind === 'video' && (r.role === 'wide' || r.role === 'close' || r.role === 'more') && r.w && r.h); if (C.length < 2) return '';
+  const base = C.find(r => r.role === 'wide') || C[0], d = r => r.w + '×' + r.h + (r.fps ? ' ' + r.fps + 'fps' : '');
+  const odd = C.filter(r => r.w !== base.w || r.h !== base.h || Math.abs((r.fps || 0) - (base.fps || 0)) > 0.05); if (!odd.length) return '';
+  const list = odd.slice(0, 3).map(r => r.name + ' ' + d(r)).join(LC.t('shared.x.sepList')) + (odd.length > 3 ? '…' : '');
+  const bars = odd.some(r => Math.abs(r.w * base.h / (r.h * base.w) - 1) > 0.005) ? TX.specBars : '';   /* -77-5：比例不同＝補黑邊 */
+  return (EDIT ? TX.specOdd(list) : TX.specOddNew(d(base), list)) + bars;
+}
+/* mix90：沒有主混音、講話者音軌 ≥2 → 影音對齊時自動生成總混音（同 core/new_project.py mix_hint） */
+const vsOn = r => MODE === 'talk' && !!r.vs && !!r.vs.on && (r.role === 'wide' || r.role === 'close');
+const vsNames = () => { const o = []; ROWS.forEach(r => { if (vsOn(r)) { if (r.vs.L) o.push(r.vs.L); if (r.vs.R) o.push(r.vs.R); } }); return o; };
+function vsHtml(r, i) {
+  if (!r.vs || MODE !== 'talk' || (r.role !== 'wide' && r.role !== 'close')) return '';
+  const v = r.vs, on = !!v.on, low = !r.dirty && (v.kind === 'unsure' && !on || !!v.pick && on);
+  const names = ROWS.filter(x => x.role === 'speaker' && x.speaker).map(x => x.speaker).concat(ROWS.filter(x => (x.role === 'close') && x.speaker).map(x => x.speaker));
+  const dl = '<datalist id="vsl' + i + '">' + names.filter((x, k) => names.indexOf(x) === k).map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>';
+  const inp = (k, val, lab) => '<label class="lr"><span title="' + esc(k === 'vsL' ? TX.vsL : TX.vsR) + '">' + esc(lab) + '</span><input type="text" list="vsl' + i + '" data-k="' + k + '" data-i="' + i + '" value="' + esc(val) + '"' + (on ? '' : ' disabled') + ' placeholder="' + esc(TX.vsSkip) + '" title="' + esc(k === 'vsL' ? TX.vsL : TX.vsR) + '" aria-label="' + esc(k === 'vsL' ? TX.vsL : TX.vsR) + '" class="' + (r.vsBad ? 'bad' : '') + '"></label>';
+  const why = v.why || '';
+  return '<div class="vsr' + (on ? '' : ' off') + (low ? ' low' : '') + '" data-vs="' + i + '"><input type="checkbox" data-k="vson" data-i="' + i + '"' + (on ? ' checked' : '') + ' title="' + esc(TX.vsOn) + '" aria-label="' + esc(TX.vsOn) + '">' +
+    '<div class="txt"><div class="nm" title="' + esc(why) + '">' + esc(TX.vsTitle) + '</div><div class="meta">' + esc(v.kind === 'unsure' && !on ? TX.vsUnsure : why) + '</div></div>' + inp('vsL', v.L || '', TX.vsLs) + inp('vsR', v.R || '', TX.vsRs) +
+    '<div class="acts"><span class="ib" title="' + esc(why) + '" role="img" aria-label="' + esc(why) + '">' + ic(low ? 'warn' : 'lr') + '</span></div>' + dl + '</div>';
+}
+/* mix90＋lr90：講話者音軌＝講話者列（channel）＋影片左右聲道（channel 0／1）。回 [{r, i, ch}]（i＝列序號，同一支影片會出現兩次） */
+const mixSpk = () => { const o = []; ROWS.forEach((r, i) => { if (r.role === 'speaker') { if (!r.bk) o.push({ r, i, ch: r.channel }); } else if (vsOn(r)) { if ((r.vs.L || '').trim()) o.push({ r, i, ch: 0 }); if ((r.vs.R || '').trim()) o.push({ r, i, ch: 1 }); } }); return o; };
+const mixNeed = () => MODE === 'talk' && !ROWS.some(r => r.role === 'main') && mixSpk().length >= 2;
+function mixHtml() {
+  if (!mixNeed()) return '';
+  const sp = mixSpk().map(x => x.r), same = new Set(sp.map(r => r.rel)).size === 1 || (new Set(sp.map(r => r.sr)).size === 1 && Math.max(...sp.map(r => r.dur)) - Math.min(...sp.map(r => r.dur)) <= 0.05);
+  const meta = (same ? TX.mixKindC(sp.length) : TX.mixKindB(sp.length)) + (MIX.res ? ' · ' + TX.mixRes(fmtDur(MIX.res.at_s), MIX.res.metrics && MIX.res.metrics.crosstalk_db_est) : '');
+  const opts = MIX.strengths.map(x => '<option value="' + esc(x) + '"' + (x === MIX.strength ? ' selected' : '') + '>' + esc(TX.mixStrs[x] || x) + '</option>').join('');
+  const pb = v => { const on = MIX.play === v, busy = MIX.busy === v, t = busy ? TX.mixBusy : on ? TX.mixStop : v === 'mix' ? TX.mixPlay : TX.mixPlain;
+    return '<button class="ib' + (on ? ' on' : '') + (busy ? ' busy' : '') + '" type="button" data-k="mixplay" data-v="' + v + '" title="' + esc(t) + '" aria-label="' + esc(t) + '"' + (busy ? ' aria-busy="true"' : '') + '>' + ic(busy ? 'busy' : on ? 'stop' : v === 'mix' ? 'play' : 'sum') + '</button>'; };
+  return '<div class="mixc" id="mixCard"><span class="ib" title="' + esc(TX.mixTip) + '" role="img" aria-label="' + esc(TX.mixTitle) + '">' + ic('mix') + '</span>' +
+    '<div class="txt"><div class="nm" title="' + esc(TX.mixTip) + '">' + esc(TX.mixTitle) + '</div><div class="meta">' + esc(meta) + '</div></div>' +
+    '<select data-k="mixs" data-i="0" title="' + esc(LC.t('shared.x.pair', { a: TX.mixStr, b: TX.mixStrTip })) + '" aria-label="' + esc(TX.mixStr) + '">' + opts + '</select><div class="acts">' + pb('mix') + pb('sum') + '</div></div>' + grpHtml();
+}
+const mainOf = r => ROWS.findIndex(x => x.role === 'speaker' && !x.bk && x.speaker === r.speaker);
+function grpHtml() {   /* mix93：同一人兩份＝一組，顯示「主／備援」，可對調或拆開（文字都在字串表、按鈕是圖示） */
+  let h = ''; ROWS.forEach((r, i) => { if (r.role !== 'speaker' || !r.bk) return; const mi = mainOf(r); if (mi < 0) return; const m = ROWS[mi];
+    h += '<div class="mixg" data-g="' + i + '"><span class="ib" title="' + esc(TX.bkTip) + '" role="img" aria-label="' + esc(TX.bkTip) + '">' + ic('sum') + '</span><div class="nm" title="' + esc(TX.bkTip) + '"><b>' + esc(r.speaker) + '</b> <span class="chipb">' + esc(TX.bkMain) + '</span>' + esc(m.name) + ' <span class="chipb bk">' + esc(TX.bkTag) + '</span>' + esc(r.name) + '</div>' +
+      '<div class="acts"><button class="ib" type="button" data-k="bkswap" data-i="' + i + '" title="' + esc(TX.bkSwap) + '" aria-label="' + esc(TX.bkSwap) + '">' + ic('swap') + '</button><button class="ib" type="button" data-k="bksplit" data-i="' + i + '" title="' + esc(TX.bkSplit) + '" aria-label="' + esc(TX.bkSplit) + '">' + ic('x') + '</button></div></div>'; });
+  return h;
+}
+let DUPBUSY = false;
+async function dupKick() {   /* mix93：沒有總混音、講話者音軌 ≥2：自動找「同一個人的兩份」（粗對齊後音量差是常數）並收成一組；結果快取在列組合上，使用者拆開後不再自動收 */
+  if (MODE !== 'talk' || DUPBUSY || ROWS.some(r => r.role === 'main')) return;
+  const L = []; ROWS.forEach((r, i) => { if (r.role === 'speaker') L.push({ r, i }); }); if (L.length < 2) return;
+  const sig = L.map(x => x.r.rel + '#' + x.r.channel).join('|'); if (sig === MIX.dupSig) return; MIX.dupSig = sig; DUPBUSY = true;
+  let j = null; try { j = await APP.call('mm_mixprev', { rows: L.map(x => x.i), channels: L.map(x => x.r.channel), dup_only: true }); } catch (e) {} DUPBUSY = false;
+  if (!j || j.error || !Array.isArray(j.dups) || MIX.dupSig !== sig) return; let ch = false;
+  for (const d of j.dups) { const a = L[d[0]] && L[d[0]].r, b = L[d[1]] && L[d[1]].r; if (!a || !b || a.bk || b.bk || MIX.nogrp[a.rel + '#' + b.rel] || ROWS.some(x => x.bk && (x.speaker === a.speaker || x.speaker === b.speaker))) continue;
+    b.bk = true; b.speaker = a.speaker; b.dirty = true; ch = true; }
+  if (ch) { MIX.res = null; render(true); }
+}
+async function mixPlay(v) {
+  if (MIX.play === v || MIX.busy === v) { stopPlay(); render(true); return; }
+  stopPlay(); MIX.busy = v; render(true); const want = MIX.strength;
+  const idx = mixSpk(), j = await APP.call('mm_mixprev', { rows: idx.map(x => x.i), channels: idx.map(x => x.ch), strength: want });
+  if (MIX.busy !== v || MIX.strength !== want) return; MIX.busy = null;
+  if (!j || j.error) { render(true); $('err').textContent = TX.mixFail + ((j && j.error) || ''); return; }
+  MIX.res = j; MIX.play = v; render(true);
+  const a = new Audio(v === 'mix' ? j.url : j.plain); window.__au = a; a.onended = () => { if (MIX.play === v) { MIX.play = null; window.__au = null; render(true); } }; a.play().catch(() => { MIX.play = null; render(true); });
+}
+function hintBar() {   /* mm91：素材像另一種類型 → 頂端提示列＋切換鈕；切過之後提示列變成「已改用 X 模式」＋改回鈕 */
+  const b = $('hintbar'); if (EDIT) { b.hidden = true; return; }
+  const want = MODE !== ORIG ? ORIG : G.sg.hint && G.sg.hint.kind, switched = MODE !== ORIG; if (!want) { b.hidden = true; return; }
+  const strong = !switched && want === 'talk' && MODE === 'reel';   /* U2：訪談素材卻在短片版面＝明顯提示（整條底色、大字、切換鈕用主色） */
+  const txt = switched ? (MODE === 'talk' ? TX.nowTalk : TX.nowReel) : (strong ? TX.hintGoTalkOnReel : want === 'talk' ? TX.hintGoTalk : TX.hintGoReel), lab = switched ? (want === 'talk' ? TX.backTalk : TX.backReel) : (want === 'talk' ? TX.goTalk : TX.goReel);
+  const tip = switched ? '' : (want === 'talk' ? TX.goTalkTip : TX.goReelTip), why = !switched && G.sg.hint ? G.sg.hint.why : '';
+  b.hidden = false; b.classList.toggle('strong', strong); b.innerHTML = ic('info') + '<span class="t" title="' + esc(why) + '">' + esc(txt) + '</span><span class="sp"></span><button class="btn ' + (strong ? 'pri' : 'ol') + '" id="bSwitch" type="button" data-mode="' + want + '" title="' + esc(tip || lab) + '" aria-label="' + esc(lab) + '">' + ic('swap') + '<span>' + esc(lab) + '</span></button>';
+}
+async function switchMode(m) {
+  if (SWITCHING) return; SWITCHING = true; stopPlay(); $('err').textContent = ''; $('bSwitch').disabled = true; $('list').innerHTML = '<div class="ld">' + esc(TX.switching) + '</div>';
+  const j = await APP.call('mm_switch', { mode: m }); SWITCHING = false;
+  if (!j || j.error || !j.sg) { $('err').textContent = TX.switchFail + ((j && j.error) || ''); render(false); hintBar(); return; }
+  useSg(j.sg, true);
+}
+let SWITCHING = false;
+function sessBar() {   /* ses93 L15：一個資料夾兩場以上錄影 → 頂端一列：提示＋選場下拉＋每場各建一個專案 */
+  const b = $('sessbar'), L = G.sg.sessions || []; if (EDIT || MODE !== 'talk' || L.length < 2) { b.hidden = true; b.innerHTML = ''; return; }
+  b.hidden = false; b.innerHTML = ic('info') + '<span class="t" title="' + esc(TX.sessOther) + '">' + esc(TX.sessHead(L.length)) + '</span><span class="sp"></span><select id="sessSel" title="' + esc(TX.sessPick) + '" aria-label="' + esc(TX.sessPick) + '">' + L.map((s, k) => '<option value="' + k + '"' + (k === G.sg.session ? ' selected' : '') + '>' + esc(TX.sessOpt(s, k)) + '</option>').join('') + '</select><button class="btn ol" id="bSplit" type="button" title="' + esc(TX.sessSplitTip) + '" aria-label="' + esc(TX.sessSplit) + '">' + ic('split') + '<span>' + esc(TX.sessSplit) + '</span></button>';
+}
+async function sessPick(k) {
+  if (SWITCHING) return; SWITCHING = true; stopPlay(); $('err').textContent = ''; $('list').innerHTML = '<div class="ld">' + esc(TX.sessBusy) + '</div>';
+  const j = await APP.call('mm_session', { session: k }); SWITCHING = false;
+  if (!j || j.error || !j.sg) { $('err').textContent = TX.sessFail + ((j && j.error) || ''); render(false); sessBar(); return; }
+  useSg(j.sg, true);
+}
+async function sessSplit() {
+  if (sending) return; const e = validate(); if (e) { $('err').textContent = e; render(true); return; }
+  sending = true; $('bOk').disabled = true; stopPlay();
+  await APP.call('mm_done', { items: buildItems(), mode: MODE, split: true, orient: MODE === 'reel' ? ORI : '', queue: queueIds() });
+}
+function unsupShow(L) {   /* stop91：不支援／讀不到的檔：底部紅字區，原因＋建議，不給勾選 */
+  const b = $('unsup'); b.hidden = !L.length; if (!L.length) { b.innerHTML = ''; return; }
+  b.innerHTML = '<div class="uh">' + ic('warn') + '<span>' + esc(TX.unsupHead(L.length)) + '</span></div><ul class="ul">' + L.map(u => '<li title="' + esc(u.path || u.rel) + '"><span class="n">' + esc(u.name || u.rel) + '</span> <span class="d">' + esc(TX.unsupItem(u.what || '', u.hint || '')) + '</span></li>').join('') + '</ul>';
+}
+function summary() {
+  const c = {}; ROWS.forEach(r => { c[r.role] = (c[r.role] || 0) + 1; });
+  const order = MODE === 'reel' ? SEC_REEL : SEC_TALK; $('sum').textContent = order.filter(k => c[k]).map(k => TX.sum[k] + ' ' + c[k]).join(' · ');
+  const nU = ROWS.filter(r => r.role !== 'unused').length, nX = ROWS.length - nU, low = ROWS.filter(isLow).length, ts = $('topsum');
+  ts.hidden = !ROWS.length; ts.innerHTML = '<b>' + esc(TX.topUse(nU)) + '</b><span>・</span><b>' + esc(TX.topUnused(nX)) + '</b>' + (low ? '<span>' + LC.t('shared.x.sepClause') + '</span><span class="w" title="' + esc(TX.topLowTip) + '">' + ic('warn') + esc(TX.topLow(low)) + '</span>' : '');
+  const b = $('bLow'); b.hidden = !low; if (low) { b.innerHTML = ic('warn') + '<span>' + esc(TX.lowN(low)) + '</span>'; b.title = TX.lowGo; }
+}
+let IO = null; const THQ = [];
+function lazyThumbs() {
+  if (IO) IO.disconnect();
+  IO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { IO.unobserve(e.target); loadThumb(e.target); } }, { root: $('list'), rootMargin: '200px' });
+  document.querySelectorAll('[data-th]').forEach(el => { const i = +el.dataset.th, r = ROWS[i]; if (r.thumb) { setThumb(el, r.thumb); return; } if (r.kind === 'audio' && !r.dur) return; IO.observe(el); });
+}
+function setThumb(el, url) { el.innerHTML = '<img alt="" src="' + url + '">'; }
+async function loadThumb(el) {
+  const i = +el.dataset.th, r = ROWS[i]; if (r.thumbBusy) return; r.thumbBusy = true;
+  try { const j = await APP.call('mm_thumb', { i, channel: r.channel }); if (j && j.url) { r.thumb = j.url; document.querySelectorAll('[data-th="' + i + '"]').forEach(e2 => setThumb(e2, j.url)); } } catch (e) {} r.thumbBusy = false;
+}
+/* 改角色：換組、補預設名稱、配對特寫 */
+function bestRole(r) {   /* mm91：勾選一個「不使用」的檔時最合理的角色：建議裡的角色 > 短片＝使用 > 訪談依類型（音檔：像混音且還沒有主混音＝主混音，否則講話者音軌；影片：已有全景＝特寫，否則全景） */
+  if (r.sug && r.sug.role && r.sug.role !== 'unused' && rolesFor(r).indexOf(r.sug.role) >= 0) return r.sug.role;
+  if (MODE === 'reel') return 'use';
+  if (r.kind === 'audio') return /mix|stereo|master|混音|主音/i.test(r.name) && !ROWS.some(x => x.role === 'main') ? 'main' : 'speaker';
+  return ROWS.some(x => x.role === 'wide') ? 'close' : 'wide';
+}
+function setRole(i, role) {
+  const r = ROWS[i]; r.role = role; r.dirty = true; r.auto = false; if (role !== 'speaker') r.bk = false; if (role !== 'close') r.also = [];
+  if (role === 'speaker') { if (!r.speaker) r.speaker = nextName(); if (r.kind === 'audio' && r.channels > 2 && r.channel == null) r.channel = 0; }
+  else if (role === 'close') { const taken = new Set(ROWS.filter((x, k) => k !== i && x.role === 'close').map(x => x.speaker)); const spk = ROWS.filter(x => x.role === 'speaker' && x.speaker && !taken.has(x.speaker)).map(x => x.speaker).concat(vsNames().filter(n => !taken.has(n)))[0]; if (!r.speaker || (ROWS.filter(x => x.role === 'speaker' && x.speaker === r.speaker).length === 0 && vsNames().indexOf(r.speaker) < 0)) r.speaker = spk || ''; }
+  else r.speaker = '';
+  if (role === 'main' && r.kind === 'audio' && r.channels > 2 && r.channel == null) r.channel = 0;
+}
+function nextName() { const used = new Set(ROWS.filter(x => x.role === 'speaker').map(x => x.speaker)); for (let n = 1; ; n++) if (!used.has(LC.t('mmpage.c.nextName.01', { n: n + '' }))) return LC.t('mmpage.c.nextName.01', { n: n + '' }); }
+function stopPlay() { if (window.__au) { try { window.__au.pause(); } catch (e) {} window.__au = null; } PLAY = null; MIX.play = null; MIX.busy = null; }
+async function playRow(i) {
+  if (PLAY === i) { stopPlay(); render(true); return; } stopPlay(); PLAY = i; render(true);
+  const r = ROWS[i]; const j = await APP.call('mm_snip', { i, channel: r.channel });
+  if (PLAY !== i) return; if (!j || !j.url) { PLAY = null; render(true); $('err').textContent = TX.playFail + ((j && j.error) || ''); return; }
+  const a = new Audio(j.url); window.__au = a; a.onended = () => { if (PLAY === i) { PLAY = null; window.__au = null; render(true); } }; a.play().catch(() => { PLAY = null; render(true); });
+}
+document.addEventListener('click', e => {
+  const sg = e.target.closest('[data-sil]'); if (sg) { SILOPEN[sg.dataset.sil] = !SILOPEN[sg.dataset.sil]; render(true); return; }
+  const f = e.target.closest('[data-fold]'); if (f) { const s = f.dataset.fold; FOLD[s] = !FOLD[s]; render(true); return; }
+  const p = e.target.closest('[data-k="play"]'); if (p) { playRow(+p.dataset.i); }
+  const af = e.target.closest('[data-k="after"]'); if (af) {   /* ivp4：這個檔設成「續錄段」接在建議的那一支後面；同一檔的其他聲道列維持不使用 */
+    const i = +af.dataset.i, r = ROWS[i], a = r.after; const last = Math.max(999, ...ROWS.filter(x => x.of === a.of && !x.byAfter && x.seq != null).map(x => x.seq));
+    setRole(i, 'more'); r.of = a.of; r.channel = null; r.thumb = ''; if (!a.shifts) { r.seq = last + 1; r.byAfter = true; } else { delete r.seq; (a.order || []).forEach((f, n) => ROWS.forEach(x => { if (x.rel === f && x.role === 'more' && x.of === a.of) x.seq = n + 1; })); } ROWS.forEach(x => { if (x !== r && x.rel === r.rel) delete x.after; }); FOLD.more = false; $('err').textContent = ''; render(true); return; }
+  const ta = e.target.closest('[data-k="toadd"]'); if (ta) { const r = ROWS[+ta.dataset.i], used = new Set(ROWS.filter(x => x.role === 'close').flatMap(x => [x.speaker].concat(x.also || [])).filter(Boolean)); const n = ROWS.filter(x => x.role === 'speaker' && x.speaker).map(x => x.speaker).concat(vsNames()).find(x => !used.has(x)); if (n) { r.also = (r.also || []).concat([n]); r.dirty = true; render(true); } return; }   /* who104：雙人鏡加一位 */
+  const sw = e.target.closest('#bSwitch'); if (sw) { switchMode(sw.dataset.mode); return; }
+  if (e.target.closest('#bSplit')) { sessSplit(); return; }
+  const mp = e.target.closest('[data-k="mixplay"]'); if (mp) { mixPlay(mp.dataset.v); }
+  const bs = e.target.closest('[data-k="bkswap"]'); if (bs) { const b = ROWS[+bs.dataset.i], mi = mainOf(b); if (mi >= 0) { ROWS[mi].bk = true; b.bk = false; ROWS[mi].dirty = b.dirty = true; MIX.res = null; stopPlay(); render(true); } return; }
+  const bp = e.target.closest('[data-k="bksplit"]'); if (bp) { const b = ROWS[+bp.dataset.i], mi = mainOf(b); if (mi >= 0) MIX.nogrp[ROWS[mi].rel + '#' + b.rel] = MIX.nogrp[b.rel + '#' + ROWS[mi].rel] = 1; b.bk = false; b.speaker = nextName(); b.dirty = true; MIX.res = null; stopPlay(); render(true); return; }
+});
+document.addEventListener('change', e => {
+  if (e.target && e.target.id === 'sessSel') { sessPick(+e.target.value); return; }
+  const t = e.target, k = t.dataset && t.dataset.k, i = t.dataset ? +t.dataset.i : -1; if (!k || !(i >= 0)) return; const r = ROWS[i]; $('err').textContent = '';
+  if (k === 'mixs') { MIX.strength = t.value; MIX.res = null; stopPlay(); render(true); return; }
+  if (k === 'use') { if (t.checked) { const want = bestRole(r); setRole(i, want); if (r.sug && r.sug.role === want && r.sug.speaker) r.speaker = r.speaker || r.sug.speaker; r.auto = true; if (!r.r0) r.r0 = r.reason || ''; r.reason = TX.byCheck + r.r0; } else setRole(i, 'unused'); render(true); }
+  else if (k === 'role') { setRole(i, t.value); render(true); }
+  else if (k === 'spk') { const old = r.speaker, nv = t.value.trim(); r.speaker = nv; r.bad = false; if (old && nv !== old) ROWS.forEach(x => { if ((x.role === 'close' || x.bk) && x.speaker === old) x.speaker = nv; if (x.also) x.also = x.also.map(a => a === old ? nv : a); }); r.dirty = true; render(true); }
+  else if (k === 'vson') { r.vs.on = t.checked; r.vsBad = false; r.dirty = true; if (t.checked) ROWS.forEach((x, n) => { if (x.trk && x.rel === r.rel && x.role === 'speaker') setRole(n, 'unused'); });   /* ivp3：同一支聲音不要又當候選又左右指派 */ MIX.res = null; stopPlay(); render(true); }
+  else if (k === 'vsL' || k === 'vsR') { const key = k === 'vsL' ? 'L' : 'R', old = r.vs[key], nv = t.value.trim(); r.vs[key] = nv; r.vsBad = false; if (old && nv !== old) ROWS.forEach(x => { if (x.role === 'close' && x.speaker === old) x.speaker = nv; }); r.dirty = true; MIX.res = null; render(true); }
+  else if (k === 'to') { r.speaker = t.value; if (!r.speaker) r.also = []; else r.also = (r.also || []).filter(a => a !== r.speaker); ROWS.forEach((x, n) => { if (n !== i && x.role === 'close') { if (x.speaker === r.speaker) x.speaker = ''; x.also = (x.also || []).filter(a => a !== r.speaker); } }); r.dirty = true; render(true); }   /* 一人只在一台 */
+  else if (k === 'of') { r.of = t.value; delete r.seq; delete r.byAfter; r.dirty = true; render(true); }
+  else if (k === 'to2') { const j = +t.dataset.j, al = (r.also || []).slice(); if (t.value) al[j] = t.value; else al.splice(j, 1); r.also = al.filter((a, n) => a && al.indexOf(a) === n && a !== r.speaker); r.dirty = true; render(true); }
+  else if (k === 'ch') { r.channel = t.value === '' ? null : +t.value; r.thumb = ''; r.dirty = true; render(true); }
+});
+function validate() {
+  if (MODE === 'reel') { return ROWS.some(r => r.role === 'use') ? '' : TX.eNoMedia; }
+  const sp = ROWS.filter(r => r.role === 'speaker' && !r.bk); ROWS.forEach(r => { r.bad = false; });
+  for (const r of sp) if (!r.speaker.trim()) { r.bad = true; return TX.eEmpty; }
+  const seen = {}; for (const r of sp) { if (seen[r.speaker]) { r.bad = true; return TX.eDup(r.speaker); } seen[r.speaker] = 1; }
+  for (const r of ROWS) { r.vsBad = false; if (!vsOn(r)) continue; const L = (r.vs.L || '').trim(), R = (r.vs.R || '').trim();
+    if (!L && !R) { r.vsBad = true; return TX.eVsEmpty; } if (L === R) { r.vsBad = true; return TX.eVsSame; }
+    for (const n of [L, R].filter(Boolean)) { if (seen[n]) { r.vsBad = true; return TX.eVsDup(n); } seen[n] = 1; } }
+  const ck = {}; for (const r of ROWS) { if (r.role === 'unused' || r.kind !== 'audio') continue; const k = r.rel + '#' + (r.stream == null ? '' : 's' + r.stream) + '#' + (r.channel == null ? '' : r.channel); if (ck[k] && ck[k] !== r.role) continue; if (ck[k]) return TX.eChDup(r.name + (r.channel != null ? ' ' + TX.chan(r.channel + 1) : '')); ck[k] = r.role; }
+  { const bad = ROWS.find(r => r.role === 'more' && !ROWS.some(x => x.rel === r.of && x.kind === r.kind && moreHead(x))); if (bad) { bad.bad = true; return TX.eMoreOf(bad.name); } }   /* who104 #8；f6join：音檔同理 */
+  if (!ROWS.some(r => r.role !== 'unused')) return TX.eNoMedia;
+  return '';
+}
+let sending = false;
+function buildItems() { return ((G.sg.unsupported || []).map(u => ({ rel: u.rel, channel: null, role: 'unused', speaker: '' }))).concat(ROWS.map(r => Object.assign({ rel: r.rel, channel: r.channel == null ? null : r.channel, stream: r.stream == null ? null : r.stream, role: r.role, speaker: r.role === 'speaker' || r.role === 'close' ? (r.speaker || '') : '' }, r.role === 'speaker' && r.bk ? { backup: true } : {}, r.role === 'close' && r.speaker && (r.also || []).length ? { also: r.also.slice() } : {}, r.role === 'more' && r.of ? Object.assign({ of: r.of }, r.seq != null ? { seq: r.seq } : {}) : {}, r.silent ? { silent: true } : {}, r.unsure ? { unsure: r.unsure } : {}, vsOn(r) ? { vs: { on: true, L: (r.vs.L || '').trim(), R: (r.vs.R || '').trim() } } : {}))); }
+async function ok() {
+  if (sending) return; const e = validate(); if (e) { $('err').textContent = e; render(true); return; }
+  sending = true; $('bOk').disabled = true; stopPlay();
+  const items = buildItems();   /* 不能用的檔也記成「不使用」（重新掃描／短片素材庫不會把它們當新檔加回來） */
+  await APP.call('mm_done', Object.assign({ items, mode: MODE, orient: MODE === 'reel' ? ORI : '', queue: queueIds() }, mixNeed() ? { mix: { strength: MIX.strength } } : {}));
+}
+async function cancel() { stopPlay(); await APP.call('mm_cancel', {}); }
+function resetAll() { ROWS.forEach(r => { const s = r.sug || {}; r.role = s.role || 'unused'; r.speaker = s.speaker || ''; r.channel = s.channel == null ? null : s.channel; r.conf = s.conf != null ? s.conf : r.conf; r.reason = s.reason || r.reason; r.dirty = false; r.auto = false; r.bad = false; r.thumb = ''; if (r.r0 != null) { r.reason = s.reason || r.r0; r.r0 = null; } if (r.vs) { r.vsBad = false; if (s.vs) r.vs = Object.assign({}, s.vs); } }); $('err').textContent = ''; render(true); }
+$('bOk').onclick = ok; $('bCancel').onclick = cancel; $('bReset').onclick = resetAll;
+$('bLow').onclick = () => { const el = document.querySelector('.row.low'); if (el) { const s = el.closest('.sec'); if (s && s.classList.contains('fold')) { FOLD[s.dataset.s] = false; render(true); } (document.querySelector('.row.low') || el).scrollIntoView({ block: 'center' }); } };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName || '')) cancel(); });
+function setTheme(d) { document.documentElement.dataset.theme = typeof d === 'string' && /^(dark|black|bluegray)$/.test(d) ? d : d === true ? 'black' : 'dark'; }
+async function boot() {
+  $('ld').textContent = TX.loading; $('bReset').innerHTML = ic('reset'); $('bReset').title = TX.resetTip; $('bReset').setAttribute('aria-label', TX.reset);
+  $('bCancel').innerHTML = ic('x') + '<span>' + esc(TX.cancel) + '</span>'; $('bCancel').title = TX.cancelTip;
+  G = await APP.call('mm_get'); if (!G || !G.sg) { $('ld').textContent = (G && G.error) || ''; return; }
+  if (G.kind === 'new') { try { const q = await APP.call('queue_pref', { where: 'new' }); QDEF = (q && Array.isArray(q.defs) && q.defs) || []; QSEL = new Set((q && q.items) || []); QASR = (q && q.asr) || null; } catch (e) {} }
+  ORIG = G.sg.mode; useSg(G.sg, false);
+}
+/* 建好後自動做（2026-12-04 作者）：新專案＋訪談才出現。項目同流程頁〔排隊執行選取的項目〕（主程序 queue_pref 從 flows.talk.queue 算好 covers）；
+   確認建立後專案一開好就排隊（run_pipeline --queue）。勾選另外記（where: new），第一次都不勾＝只建專案。鎖住／反灰的規則同 preview.html queueView，改一邊要改另一邊 */
+let QDEF = [], QSEL = new Set(), QASR = null;
+function queueView() {   /* 新專案什麼都還沒分析：其他項目要跟「對齊」一起排；字幕／移除贅字要有逐字稿；也還沒有移除贅字的結果：修剪停頓要跟移除贅字一起排 */
+  const noAl = q => q.id !== 'align' && !QSEL.has('align'), noTx = q => (q.id === 'captions' || q.id === 'trim_words') && !QSEL.has('transcript'), noCln = q => q.id === 'trim_gaps' && !QSEL.has('trim_words'), blocked = q => noAl(q) || noTx(q) || noCln(q), eff = q => QSEL.has(q.id) && !blocked(q), V = {};
+  for (const q of QDEF) { const by = QDEF.find(o => o !== q && eff(o) && (o.covers || []).includes(q.id)); V[q.id] = { on: !!by || eff(q), lock: by ? LC.t('queue.item.' + by.id) : '', off: by ? '' : noAl(q) ? LC.t('queue.needAlignTip') : noTx(q) ? LC.t('txq.needTx') : noCln(q) ? LC.t('queue.needCleanupTip') : '' }; }
+  return V;
+}
+function queueIds() { if (EDIT || MODE !== 'talk') return []; const V = queueView(); return QDEF.filter(q => V[q.id].on && !V[q.id].lock).map(q => q.id); }
+function queueBar() {
+  const b = $('qrow'); b.hidden = EDIT || MODE !== 'talk' || !QDEF.length; if (b.hidden) return;
+  if (!b.firstChild) {
+    b.setAttribute('aria-label', LC.t('mmpage.queueLabel')); b.innerHTML = '<span class="ql" title="' + esc(LC.t('mmpage.queueTip')) + '">' + esc(LC.t('mmpage.queueLabel')) + '</span>' + QDEF.map(q => '<label><input type="checkbox" data-q="' + esc(q.id) + '"><span>' + esc(LC.t('queue.item.' + q.id)) + '</span></label>').join('');
+    b.addEventListener('change', e => { const c = e.target.closest('input[data-q]'); if (!c) return; if (c.checked) QSEL.add(c.dataset.q); else QSEL.delete(c.dataset.q); APP.call('queue_pref', { where: 'new', items: [...QSEL] }).catch(() => {}); queueBar(); });
+  }
+  const V = queueView();
+  for (const c of b.querySelectorAll('input[data-q]')) { const v = V[c.dataset.q], tip = v.lock ? LC.t('queue.lockTip', { by: v.lock }) : v.off; c.checked = v.on; c.disabled = !!tip; if (tip) c.setAttribute('aria-description', tip); else c.removeAttribute('aria-description'); c.parentNode.classList.toggle('lock', !!tip); c.parentNode.title = tip || ''; }
+  let n = $('qnote'); if (!n) { n = document.createElement('span'); n.id = 'qnote'; n.className = 'qn'; b.append(n); }   /* 缺 CUDA 且沒勾逐字稿／勾了逐字稿：短句＋滑過看原因 */
+  n.hidden = !(QASR && (QASR.noCuda || QSEL.has('transcript') && QASR.est)); if (!n.hidden) { n.classList.toggle('info', !QASR.noCuda); n.textContent = QASR.noCuda ? LC.t(QSEL.has('transcript') ? 'txq.slow' : 'txq.later') : QASR.est; n.title = QASR.noCuda ? QASR.note : QASR.est; }
+}
+/* H1 新專案的畫面方向（只有影片剪輯、建新專案時出現；之後可在右欄「整支影片」改） */
+let ORI = 'v';
+function orientBar() {
+  const b = $('orient'); b.hidden = EDIT || MODE !== 'reel'; if (b.hidden) return;
+  b.setAttribute('aria-label', LC.t('reel.orient.label'));
+  b.innerHTML = ['v', 'h'].map(k => '<button type="button" role="radio" data-o="' + k + '" aria-checked="' + (ORI === k) + '" tabindex="' + (ORI === k ? 0 : -1) + '" title="' + esc(LC.t(k === 'h' ? 'mmpage.orientTipH' : 'mmpage.orientTipV')) + '"><svg viewBox="0 0 16 16" aria-hidden="true">' + (k === 'h' ? '<rect x="1.5" y="4" width="13" height="8" rx="1.5"/>' : '<rect x="4" y="1.5" width="8" height="13" rx="1.5"/>') + '</svg><span>' + esc(LC.t('reel.orient.' + k)) + '</span></button>').join('');
+}
+function orientSet(k) { ORI = k; orientBar(); const x = $('orient').querySelector('[data-o="' + k + '"]'); if (x) x.focus(); }
+$('orient').addEventListener('click', e => { const x = e.target.closest('[data-o]'); if (x) orientSet(x.dataset.o); });
+$('orient').addEventListener('keydown', e => { if (/^Arrow/.test(e.key)) { e.preventDefault(); orientSet(ORI === 'h' ? 'v' : 'h'); } });
+function useSg(sg, sw) {
+  G.sg = sg; MODE = sg.mode; EDIT = G.kind === 'edit'; LOWC = sg.low_conf || 0.6; EXCLC = sg.excl_conf || 0.9; document.title = EDIT ? TX.titleEdit : TX.title; $('ttl').textContent = EDIT ? TX.titleEdit : TX.title;
+  $('src').textContent = G.sg.media; $('src').title = G.sg.media;
+  $('bOk').innerHTML = ic('check') + '<span>' + esc(EDIT ? TX.okEdit : TX.ok) + '</span>'; $('bOk').title = EDIT ? TX.okEditTip : TX.okTip;
+  ROWS = G.sg.rows; ROWS.forEach(r => { r.dirty = false; r.bk = r.role === 'speaker' && !!r.backup; }); MIX.dupSig = ''; MIX.nogrp = {};
+  if (G.sg.mix && G.sg.mix.strength) MIX.strength = G.sg.mix.strength; if (Array.isArray(G.sg.strengths) && G.sg.strengths.length) MIX.strengths = G.sg.strengths;
+  SILOPEN = {}; FOLD = { unused: !ROWS.some(r => r.role === 'unused' && (isLow(r) || r.after)) && !Object.keys(silGroups()).length };   /* ivp4：有能接在後面的檔也展開（按鈕要看得到） */ MIX.res = null; unsupShow(sg.unsupported || []); render(false);   /* stop91：「不使用」裡有黃的（排除得沒把握）預設展開 */
+  orientBar(); queueBar(); hintBar(); sessBar(); window.__mm = { camHtml, camAssign, camOpen, camClose, camNames, queueBar, queueIds, queueSel: () => [...QSEL], orientSet, silGroups, sessBar, sessPick, sessSplit, sessions: () => (G.sg.sessions || []), switchMode, hintBar, bestRole, mode: () => MODE, vsHtml, vsOn, mixSpk, rows: () => ROWS, setRole, render, ok, cancel, resetAll, validate, mix: () => MIX, mixNeed, mixPlay, grpHtml, dupKick };
+}
+APP.on('theme', d => setTheme(d));
+boot();
+</script></body></html>

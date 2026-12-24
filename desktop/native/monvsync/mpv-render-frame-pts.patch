@@ -1,0 +1,41 @@
+diff --git a/include/mpv/render.h b/include/mpv/render.h
+index dc7a3c8118..d0355da651 100644
+--- a/include/mpv/render.h
++++ b/include/mpv/render.h
+@@ -463,8 +463,18 @@ typedef enum mpv_render_param_type {
+      * Ignored with MPV_RENDER_API_TYPE_SW.
+      */
+     MPV_RENDER_PARAM_RENDERER = 23,
++    /**
++     * Output of mpv_render_context_render(): the presentation timestamp
++     * (playback time, the time-pos of the frame, in seconds) of the video
++     * frame this call rendered, redraws included. Set to MPV_RENDER_PTS_NONE
++     * if no video frame was rendered.
++     * Type: double*
++     */
++    MPV_RENDER_PARAM_FRAME_PTS = 100,
+ } mpv_render_param_type;
+ 
++#define MPV_RENDER_PTS_NONE (-1e300)
++
+ /**
+  * For backwards compatibility with the old naming of
+  * MPV_RENDER_PARAM_DRM_DRAW_SURFACE_SIZE
+diff --git a/video/out/vo_libmpv.c b/video/out/vo_libmpv.c
+index 9c40b3d37f..ac97a826d1 100644
+--- a/video/out/vo_libmpv.c
++++ b/video/out/vo_libmpv.c
+@@ -425,6 +425,13 @@ int mpv_render_context_render(mpv_render_context *ctx, mpv_render_param *params)
+ 
+     mp_mutex_unlock(&ctx->lock);
+ 
++    double *pts_out = get_mpv_render_param(params, MPV_RENDER_PARAM_FRAME_PTS,
++                                           NULL);
++    if (pts_out) {
++        *pts_out = frame->current && frame->current->pts != MP_NOPTS_VALUE ?
++                   frame->current->pts : MPV_RENDER_PTS_NONE;
++    }
++
+     MP_STATS(ctx, "glcb-render");
+ 
+     int err = 0;

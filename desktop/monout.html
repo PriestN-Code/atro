@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title>monitor</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+/* A2 監視器獨立視窗（Mac）：整頁透明，影片是 main.js 搬過來的 host（在這個視窗 contentView 最底下＝真 L2）；這頁只有 L3 控制列（疊在影片上、滑鼠不動 2 秒淡出，像 QuickTime）。
+   設計 knowledge/設計_監視器獨立視窗_A2.md §2-3、2-4。字串全在 locales（monout.*），圖層照 knowledge/設計_圖層層級.md（data-layer，不寫 z-index 數字）。 */
+html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; color: #eee; font: 14px/1.4 var(--sans, system-ui, sans-serif); -webkit-user-select: none; user-select: none; }
+.bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 10px; background: rgba(20, 20, 22, .72); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); transition: opacity .35s; max-width: calc(100% - 24px); box-sizing: border-box; }
+body.idle .bar { opacity: 0; pointer-events: none; }
+body.idle { cursor: none; }
+.bar button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #eee; cursor: pointer; flex: none; }
+.bar button:hover, .bar button:focus-visible { border-color: rgba(255, 255, 255, .45); outline: none; }
+.bar .tc { font: 15px/1 var(--mono, ui-monospace, monospace); letter-spacing: .04em; padding: 0 8px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.bar .sep { width: 1px; height: 18px; background: rgba(255, 255, 255, .2); flex: none; }
+/* Windows 路 A（wa1，monitor_embed.tex）：影片是這頁最底層的 canvas（montex_page.js），跟 Mac 一樣整頁透明、控制列疊在影片上＝拿掉 body.win。
+   Windows（A2 路 B）：影片是 main.js 搬來的原生子視窗，網頁疊不上去 → 這頁只佔視窗下方一條（WebContentsView 只有那一塊），控制列不透明、固定顯示、不淡出 */
+body.win { background: #1b1b1e !important; }
+body.win .bar { position: static; transform: none; width: 100%; height: 100%; max-width: none; border-radius: 0; box-shadow: none; background: #1b1b1e; justify-content: center; padding: 0 8px; }
+body.win.idle .bar { opacity: 1; pointer-events: auto; }
+body.win.idle { cursor: default; }
+</style></head>
+<body>
+<div class="bar" id="bar" data-layer="monitor-overlay" role="toolbar">
+  <button type="button" id="bPlay"></button>
+  <span class="tc" id="tc">--:--:--:--</span>
+  <span class="sep"></span>
+  <button type="button" id="bFull"></button>
+  <button type="button" id="bBack"></button>
+</div>
+<script src="keymap.js"></script>
+<script>
+(() => {
+  const WIN = /Windows/.test(navigator.userAgent); if (WIN) document.body.classList.add('win');
+  const $ = id => document.getElementById(id), APP = window.APP, L = APP && APP.locale, t = k => { const v = L ? L.t(k) : k; return WIN ? v.replace('⌘⇧', 'Ctrl+Shift+') : v; };
+  const SVG = { play: '<path d="M4.5 2.8v10.4L13 8z"/>', pause: '<path d="M5 3v10M11 3v10"/>', full: '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>', fullExit: '<path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/>', back: '<rect x="1.5" y="1.5" width="13" height="13" rx="1.6"/><path d="M10.8 5.2 5.6 10.4M5.6 6.4v4h4"/>' };
+  const ico = k => '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + SVG[k] + '</svg>';
+  const btn = (b, k, tip) => { b.innerHTML = ico(k); b.title = t(tip); b.setAttribute('aria-label', t(tip)); };
+  document.title = t('monout.title'); $('bar').setAttribute('aria-label', t('monout.title'));
+  let paused = true, full = false;
+  const sync = () => { btn($('bPlay'), paused ? 'play' : 'pause', paused ? 'monout.play' : 'monout.pause'); btn($('bFull'), full ? 'fullExit' : 'full', full ? 'monout.fullExit' : (WIN ? 'monout.fullWin' : 'monout.full')); btn($('bBack'), 'back', 'monout.btnBack'); };
+  sync();
+  const act = (name, m) => APP.call('mon_action', Object.assign({ name }, m || {})).catch(() => {});
+  $('bPlay').onclick = () => act('play');
+  $('bBack').onclick = () => APP.call('monitor_pop', { on: false }).catch(() => {});
+  $('bFull').onclick = () => APP.call('monout_full', {}).then(r => { if (r && 'full' in r) { full = !!r.full; sync(); } }).catch(() => {});
+  APP.on('mpv:prop', (name, v) => { if (name === 'pause') { paused = v !== false; sync(); } });
+  APP.on('monout:tc', s => { $('tc').textContent = s || '--:--:--:--'; });
+  APP.on('monout:full', on => { full = !!on; sync(); });
+  /* 滑鼠不動 2 秒：控制列淡出（游標也藏）；動一下或焦點在控制列上就回來 */
+  let idleT = 0; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (!$('bar').matches(':hover, :focus-within')) document.body.classList.add('idle'); }, 2000); };
+  for (const ev of ['mousemove', 'mousedown', 'keydown']) addEventListener(ev, wake, true); wake();
+  addEventListener('dblclick', ev => { if (!ev.target.closest('#bar')) $('bFull').click(); });   /* 雙擊畫面＝全螢幕切換 */
+  /* 快捷鍵（焦點在獨立視窗時，§2-4）：用同一份目前鍵位（keymap_get；「我的」鍵位也一樣）把按鍵解成動作名，只轉播放與時間軸（p）、片段與選取（c）、短片特有（r）區；
+     逐字稿（t）區、find 不轉。送動作名＋按鍵描述給 main（mon_action）→ 預覽頁 ACTION_FN／REEL_FN。不送假 KeyboardEvent、不用 sendInputEvent（會打進預覽頁正在聚焦的輸入框）。
+     ⌘W＝放回（關窗）；全螢幕中 Esc＝離開全螢幕。App 選單的快捷鍵（⌘S、⌘E、⌘⇧M…）本來就全域有效。 */
+  const EK = window.EDITKEYS; let kmap = 'pr', page = 'talk', fwd = 0;
+  const kmLoad = () => Promise.all([APP.call('keymap_get', {}), APP.call('monitor_embed', {})]).then(([j, e]) => { if (j && 'custom' in j && EK) EK.setCustom(j.custom); if (j && j.current) kmap = j.current; if (e && e.page) page = e.page; if (e && e.tex) document.body.classList.remove('win'); }).catch(() => {});
+  kmLoad(); addEventListener('focus', kmLoad); APP.on('monout:page', p => { page = p === 'reel' ? 'reel' : 'talk'; });   /* 換版面／換專案：main 推過來（不等下次取得焦點） */
+  addEventListener('keydown', ev => {
+    if (!EK || ev.isComposing) return; const d = EK.keyDesc(ev); if (!d) return;
+    if (d === 'mod+w') { ev.preventDefault(); $('bBack').click(); return; }
+    if (d === 'escape' && full) { ev.preventDefault(); $('bFull').click(); return; }
+    if ((ev.key === ' ' || ev.key === 'Enter') && ev.target && ev.target.tagName === 'BUTTON') return;   /* 焦點在控制列的按鈕：空白／Enter 給按鈕本身 */
+    const act = EK.actionOf(kmap, d, page === 'reel' ? 'reel' : undefined), z = act && EK.INFO[act] && EK.INFO[act][1];
+    if (!act || act === 'find' || !/^[pcr]$/.test(z)) return;
+    ev.preventDefault(); fwd++; APP.call('mon_action', { name: act, key: d, shift: ev.shiftKey, alt: ev.altKey, mod: ev.metaKey || ev.ctrlKey }).catch(() => {});
+  });
+  window.__monOut = { fwd: () => fwd, state: () => ({ page, kmap, paused, full, tc: $('tc').textContent, idle: document.body.classList.contains('idle') }) };   /* 測試／診斷用 */
+})();
+</script>
+</body></html>

@@ -1,0 +1,21 @@
+diff --git a/video/out/gpu_next/video.c b/video/out/gpu_next/video.c
+index 1f07c0e5d4..2331ff22a2 100644
+--- a/video/out/gpu_next/video.c
++++ b/video/out/gpu_next/video.c
+@@ -23,6 +23,7 @@
+ #include <libplacebo/colorspace.h>
+ #include <libplacebo/options.h>
+ #include <libplacebo/renderer.h>
++#include <libplacebo/opengl.h>
+ #include <libplacebo/shaders/lut.h>
+ #include <libplacebo/shaders/icc.h>
+ #include <libplacebo/utils/libav.h>
+@@ -358,7 +359,7 @@ static bool upload_overlay_tex(struct mppl_video *p, struct osd_entry *entry,
+             return false;
+         }
+     }
+-    if (entry->change_id == item->change_id)
++    if (entry->change_id == item->change_id && !pl_opengl_get(p->gpu))
+         return true;
+     struct pl_tex_transfer_params upload_params = {
+         .tex        = entry->tex,

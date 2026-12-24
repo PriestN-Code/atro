@@ -1,0 +1,157 @@
+{
+  "controls": [
+    {
+      "type": "select",
+      "label": {
+        "zh-TW": "色彩預設",
+        "en": "Color preset",
+        "ja": "カラープリセット"
+      },
+      "bind": "clip.color.preset",
+      "options": "@color.presets",
+      "scope": "selected",
+      "optionLabels": {}
+    },
+    {
+      "type": "slider",
+      "label": {
+        "zh-TW": "亮度",
+        "en": "Brightness",
+        "ja": "明るさ"
+      },
+      "bind": "clip.color.brightness",
+      "min": -0.3,
+      "max": 0.3,
+      "step": 0.01,
+      "default": 0,
+      "scope": "selected"
+    },
+    {
+      "type": "slider",
+      "label": {
+        "zh-TW": "對比",
+        "en": "Contrast",
+        "ja": "コントラスト"
+      },
+      "bind": "clip.color.contrast",
+      "min": 0.7,
+      "max": 1.5,
+      "step": 0.01,
+      "default": 1,
+      "scope": "selected"
+    },
+    {
+      "type": "slider",
+      "label": {
+        "zh-TW": "飽和",
+        "en": "Saturation",
+        "ja": "彩度"
+      },
+      "bind": "clip.color.saturation",
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "default": 1,
+      "scope": "selected"
+    },
+    {
+      "type": "slider",
+      "label": {
+        "zh-TW": "片段音量 (dB)",
+        "en": "Clip volume (dB)",
+        "ja": "クリップ音量 (dB)"
+      },
+      "bind": "clip.gain",
+      "min": -40,
+      "max": 20,
+      "step": 0.5,
+      "default": 0,
+      "scope": "selected"
+    },
+    {
+      "type": "button",
+      "label": {
+        "zh-TW": "套到全部片段",
+        "en": "Apply to all clips",
+        "ja": "全クリップに適用"
+      },
+      "icon": "check",
+      "action": {
+        "cmd": "reel.apply_to_all",
+        "args": {
+          "paths": [
+            "clip.color"
+          ]
+        }
+      }
+    },
+    {
+      "type": "group",
+      "label": {
+        "zh-TW": "整支影片",
+        "en": "Whole video",
+        "ja": "動画全体"
+      },
+      "collapsed": true,
+      "controls": [
+        {
+          "type": "toggle",
+          "label": {
+            "zh-TW": "音樂閃避",
+            "en": "Music ducking",
+            "ja": "ミュージックダッキング"
+          },
+          "bind": "settings.audio.duck"
+        },
+        {
+          "type": "slider",
+          "label": {
+            "zh-TW": "閃避量 (dB)",
+            "en": "Duck amount (dB)",
+            "ja": "ダック量 (dB)"
+          },
+          "bind": "settings.audio.duck_db",
+          "min": -30,
+          "max": 0,
+          "step": 1,
+          "default": -10
+        },
+        {
+          "type": "toggle",
+          "label": {
+            "zh-TW": "響度標準化",
+            "en": "Loudness normalize",
+            "ja": "ラウドネス正規化"
+          },
+          "bind": "settings.audio.loudnorm"
+        },
+        {
+          "type": "slider",
+          "label": {
+            "zh-TW": "響度目標 (LUFS)",
+            "en": "Loudness target (LUFS)",
+            "ja": "ラウドネス目標 (LUFS)"
+          },
+          "bind": "settings.audio.lufs",
+          "min": -30,
+          "max": -5,
+          "step": 1,
+          "default": -14
+        },
+        {
+          "type": "slider",
+          "label": {
+            "zh-TW": "音樂淡入 (秒)",
+            "en": "Music fade-in (s)",
+            "ja": "ミュージックフェードイン (秒)"
+          },
+          "bind": "settings.audio.music_fade_in",
+          "min": 0,
+          "max": 5,
+          "step": 0.1,
+          "default": 0.3
+        }
+      ]
+    }
+  ]
+}

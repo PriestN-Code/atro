@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "test.draft",
+  "name": {
+    "zh-TW": "測試：草稿",
+    "en": "Test draft"
+  },
+  "version": "0.1.0",
+  "level": 0,
+  "slot": "reel.features",
+  "icon": "wand",
+  "panel": "panel.json",
+  "permissions": []
+}

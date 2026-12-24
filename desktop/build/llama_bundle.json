@@ -1,0 +1,56 @@
+{
+  "_comment": "App 隨附 llama.cpp 的打包清單（C4-2，2026-11-26；Windows C4-8 同日）。Windows 授權：llama.cpp MIT（build b12726）＋libomp（LLVM OpenMP，Apache-2.0 with LLVM Exception，zip 內 LICENSE-LLVM-OpenMP 照帶）；關於視窗第三方授權再加一行『llama.cpp b12726（MIT）』『LLVM OpenMP（Apache-2.0 with LLVM exception）』。來源＝ggml-org/llama.cpp 官方 GitHub Releases 預編譯檔（不自己編）；固定一個 build 號，升級＝改這份一行＋重跑 knowledge/設計_全新電腦_C4.md §6.3 的看圖冒煙。放到 Resources/bundle/llama/（tools.json 的 @bundle/llama/llama-server；common.expand_tokens／setup_env.expandTokens 展開）。授權 MIT：把 license_file 複製成 Resources/licenses/llama.cpp.txt，關於視窗『第三方授權』列一行『llama.cpp b12726（MIT）』。",
+  "llama_cpp": { "build": "b12726", "commit": "81ff0cab0", "license": "MIT", "license_file": "desktop/build/licenses/llama.cpp.LICENSE.txt", "release_url": "https://github.com/ggml-org/llama.cpp/releases/tag/b12726" },
+  "platforms": {
+    "mac-arm64": {
+      "status": "done",
+      "asset": "llama-b12726-bin-macos-arm64.tar.gz",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12726/llama-b12726-bin-macos-arm64.tar.gz",
+      "sha256": "8bc5c7574b69712f9bb4f7fef10e6ccbd99a228454742214998555a8b48dabc9",
+      "size": 16828194,
+      "extract_strip": "llama-b12726/",
+      "dest": "bundle/llama",
+      "keep": ["llama-server", "libggml-base.1.0.0.dylib", "libggml-base.1.dylib", "libggml-blas.1.0.0.dylib", "libggml-blas.1.dylib", "libggml-cpu.1.0.0.dylib", "libggml-cpu.1.dylib", "libggml-metal.1.0.0.dylib", "libggml-metal.1.dylib", "libggml-rpc.1.0.0.dylib", "libggml-rpc.1.dylib", "libggml.1.0.0.dylib", "libggml.1.dylib", "libllama-common.1.0.0.dylib", "libllama-common.1.dylib", "libllama-server-impl.dylib", "libllama.1.0.0.dylib", "libllama.1.dylib", "libmtmd.1.0.0.dylib", "libmtmd.1.dylib"],
+      "keep_note": "keep＝llama-server 與 otool -L 追到的全部 @rpath 相依（rpath 是 @loader_path，同資料夾即可；xx.1.dylib 是指向 xx.1.0.0.dylib 的符號連結，複製要保留連結 cp -P）。其餘 CLI／bench／量化工具不帶。實測解開 31 MB（20 個檔）。",
+      "check": ["otool -L 沒有 /opt/homebrew", "env -i PATH=/usr/bin:/bin <dest>/llama-server --version 印 build 12726", "<dest>/llama-server --list-devices 列出 MTL0（Metal）", "路徑含空白也能跑"],
+      "signing": "官方檔已是 ad-hoc／linker-signed；打包後 codesign --verify --deep 看過即可，不另簽（與全包版 bundle_dylibs.py 的 ad-hoc 一致）"
+    },
+    "win-vulkan-x64": {
+      "status": "done（C4-8，2026-11-26 Windows 機 RTX 4060 Ti 驗過）",
+      "asset": "llama-b12726-bin-win-vulkan-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12726/llama-b12726-bin-win-vulkan-x64.zip",
+      "sha256": "9917eed0f7270862de230fce63531fa3e94b9130b45a67354a008f54c1238543",
+      "size": 39097830,
+      "dest": "bundle/llama/vulkan",
+      "source_dir": "runtime/llama-win/vulkan（打包前解開的位置；runtime/ 不進 git）",
+      "keep": ["llama-server.exe", "llama-server-impl.dll", "llama-common.dll", "llama.dll", "mtmd.dll", "ggml-base.dll", "ggml-cpu-alderlake.dll", "ggml-cpu-cannonlake.dll", "ggml-cpu-cascadelake.dll", "ggml-cpu-cooperlake.dll", "ggml-cpu-haswell.dll", "ggml-cpu-icelake.dll", "ggml-cpu-ivybridge.dll", "ggml-cpu-piledriver.dll", "ggml-cpu-sandybridge.dll", "ggml-cpu-sapphirerapids.dll", "ggml-cpu-skylakex.dll", "ggml-cpu-sse42.dll", "ggml-cpu-x64.dll", "ggml-cpu-zen4.dll", "ggml-rpc.dll", "ggml-vulkan.dll", "ggml.dll", "libomp.dll", "LICENSE-LLVM-OpenMP"],
+      "keep_note": "keep＝llama-server.exe 與它載入的 DLL（ggml-cpu-*.dll 是執行時依 CPU 指令集挑的，全帶；ggml-vulkan.dll 是 Vulkan 後端，吃驅動自帶的 vulkan-1.dll）。其餘 llama-cli／bench／量化／tts 等 exe 不帶。解開 90 MB（25 個檔），electron-builder.yml 用 filter 達成。",
+      "check": ["<dest>/llama-server.exe --version 印 build 12726", "<dest>/llama-server.exe --list-devices 列出 Vulkan0: <顯示卡> (<顯存> MiB, <可用> MiB free)", "路徑含空白與中文也能跑（實測 c4win_test 中文 路徑/bundle/llama/vulkan）", "真模型冒煙：stories260K.gguf（1.2 MB）-ngl 99 起得來、/health 200、/v1/chat/completions 回答"],
+      "note": "不簽章（Windows 本專案不簽）；第一次執行 SmartScreen／Defender 可能掃描，啟動慢幾秒屬正常，被擋（DLL 被隔離）＝程序立刻結束 → App 自動改 CPU 版。顯存以 --list-devices 為準（WMI AdapterRAM 是 32 位元，超過 4 GB 的卡會回 4 GB）。"
+    },
+    "win-cpu-x64": {
+      "status": "done（C4-8，2026-11-26）",
+      "asset": "llama-b12726-bin-win-cpu-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12726/llama-b12726-bin-win-cpu-x64.zip",
+      "sha256": "d6a3828db2c31fa26389aa99dd0d4476d0c9b0d4b8761e5b50d072cf12ba75a4",
+      "size": 25227200,
+      "dest": "bundle/llama/cpu",
+      "source_dir": "runtime/llama-win/cpu",
+      "keep": ["llama-server.exe", "llama-server-impl.dll", "llama-common.dll", "llama.dll", "mtmd.dll", "ggml-base.dll", "ggml-cpu-alderlake.dll", "ggml-cpu-cannonlake.dll", "ggml-cpu-cascadelake.dll", "ggml-cpu-cooperlake.dll", "ggml-cpu-haswell.dll", "ggml-cpu-icelake.dll", "ggml-cpu-ivybridge.dll", "ggml-cpu-piledriver.dll", "ggml-cpu-sandybridge.dll", "ggml-cpu-sapphirerapids.dll", "ggml-cpu-skylakex.dll", "ggml-cpu-sse42.dll", "ggml-cpu-x64.dll", "ggml-cpu-zen4.dll", "ggml-rpc.dll", "ggml.dll", "libomp.dll", "LICENSE-LLVM-OpenMP"],
+      "keep_note": "同 Vulkan 版，少了 ggml-vulkan.dll；解開 47 MB（24 個檔）。",
+      "check": ["<dest>/llama-server.exe --version 印 build 12726", "真模型冒煙：stories260K.gguf -ngl 0 起得來、回答"]
+    },
+    "win-cuda-12.4-x64": {
+      "status": "done（C4-8b，2026-11-26）：不內附，系統設定〔下載 CUDA 加速〕才下載（core/models.json 的 llama-cuda-win-124，走下載器：續傳、sha256、進度；下完解壓到 App 資料夾/models/llama-cuda/bin、刪 zip）",
+      "asset": "llama-b12726-bin-win-cuda-12.4-x64.zip",
+      "sha256": "badd5c5961d3fa305be520316be86e16a70892031b08328a9be48247aa88e497",
+      "size": 358623074,
+      "cudart_asset": "cudart-llama-bin-win-cuda-12.4-x64.zip",
+      "cudart_sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
+      "cudart_size": 391443627,
+      "min_driver": "551.61",
+      "installed": "解開約 1.34 GB（56 個檔；ggml-cuda.dll 733 MB、cublasLt 452 MB、cublas 95 MB）；下載＋解壓暫時佔 ≈2.1 GB，完成後只剩 1.34 GB",
+      "license": "llama.cpp＝MIT；cudart／cublas＝NVIDIA CUDA Toolkit EULA 附件 A（可隨產品再散布的執行庫，官方 release 本來就這樣附）"
+    }
+  }
+}

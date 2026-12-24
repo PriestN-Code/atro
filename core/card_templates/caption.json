@@ -1,0 +1,971 @@
+{
+ "_comment": "內建字卡樣板 v2（分類：字幕條與貼紙）。schema 見 README.md。名稱／欄位標籤／範例文字都是 key，中文在 strings.zh-TW.json。",
+ "v": 2,
+ "cat": "caption",
+ "name_key": "card.cat.caption",
+ "templates": [
+  {
+   "key": "caption_bar",
+   "name_key": "tpl.caption_bar.name",
+   "cat": "caption",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 10,
+     "sample_key": "tpl.caption_bar.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#111111"
+    ],
+    [
+     "#FFE14D",
+     "#111111"
+    ],
+    [
+     "#111111",
+     "#FFFFFF"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 4
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       56,
+       14
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 8,
+       "dy": 8,
+       "paint": "$p1",
+       "alpha": 1
+      },
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "$p1"
+      },
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 84,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ]
+    },
+    {
+     "id": "smile",
+     "type": "sticker",
+     "src": "b:smile",
+     "size": 64,
+     "anchor": {
+      "to": "base",
+      "at": [
+       1.0,
+       0.0
+      ],
+      "d": [
+       -4,
+       2
+      ]
+     },
+     "rot": 10
+    },
+    {
+     "id": "doodle_swirl",
+     "type": "sticker",
+     "src": "b:doodle_swirl",
+     "size": 72,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.0,
+       1.0
+      ],
+      "d": [
+       -14,
+       14
+      ]
+     },
+     "colors": {
+      "c": "#FFFFFF"
+     }
+    }
+   ],
+   "fx": {
+    "in": "slide",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:7,3",
+    "r1:8,3",
+    "r1:7,1~",
+    "r1:7,2~",
+    "r1:9,3~",
+    "r1:9,4~"
+   ]
+  },
+  {
+   "key": "caption_tape",
+   "name_key": "tpl.caption_tape.name",
+   "cat": "caption",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.caption_tape.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFE14D",
+     "#111111",
+     "#CBC1A8"
+    ],
+    [
+     "#FF5A6E",
+     "#FFFFFF",
+     "#F2E8D0"
+    ],
+    [
+     "#DDDFE2",
+     "#1B1B1F",
+     "#A9AEB5"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "fold",
+     "p": {
+      "fold": 30
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       56,
+       22
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 10,
+       "paint": "#000000",
+       "alpha": 0.35
+      },
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ],
+     "rot": -4,
+     "roles": {
+      "shade": "rgba(0,0,0,0.22)"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "lxgw-marker-gothic",
+     "size": 88,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ],
+     "rot": -4
+    },
+    {
+     "id": "tape_l",
+     "type": "sticker",
+     "src": "b:tape",
+     "size": 120,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.06,
+       0.06
+      ]
+     },
+     "rot": -36,
+     "colors": {
+      "c": "$p2"
+     }
+    },
+    {
+     "id": "tape_r",
+     "type": "sticker",
+     "src": "b:tape",
+     "size": 110,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.94,
+       0.06
+      ]
+     },
+     "rot": 32,
+     "colors": {
+      "c": "$p2"
+     }
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:7,4",
+    "r1:8,4",
+    "r2:16~"
+   ],
+   "_note": "palette 3（灰）＋多一句英文副標＝ref2 #16 靈感收集。"
+  },
+  {
+   "key": "caption_brush",
+   "name_key": "tpl.caption_brush.name",
+   "cat": "caption",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.caption_brush.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.caption_brush.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#FF3D8B",
+     "#9E57F0",
+     "#FFFFFF"
+    ],
+    [
+     "#FFFFFF",
+     "#FFFFFF",
+     "#111111"
+    ],
+    [
+     "#111111",
+     "#333333",
+     "#FFE14D"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 4,
+    "align": "center",
+    "y": -4
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       96,
+       52
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         90,
+         [
+          [
+           0.0,
+           "$p0"
+          ],
+          [
+           1.0,
+           "$p1"
+          ]
+         ]
+        ]
+       }
+      }
+     ],
+     "mask": {
+      "src": "b:tex/brush"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ],
+     "upper": true
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:14",
+    "r2:20"
+   ],
+   "_note": "palette 2（白底黑字）＝ref2 #20 打破常規。"
+  },
+  {
+   "key": "caption_torn",
+   "name_key": "tpl.caption_torn.name",
+   "cat": "caption",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.caption_torn.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.caption_torn.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#F2EBDC",
+     "#1B1B1F",
+     "#CBC1A8"
+    ],
+    [
+     "#FFFFFF",
+     "#1B1B1F",
+     "#FF8FB1"
+    ],
+    [
+     "#E7F0D8",
+     "#1B1B1F",
+     "#9CC08A"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "torn",
+     "p": {
+      "edges": "b",
+      "amp": 7,
+      "seg": 13,
+      "seed": 4
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       60,
+       34
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 5,
+       "blur": 12,
+       "paint": "#000000",
+       "alpha": 0.35
+      },
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ],
+     "tex": {
+      "src": "b:tex/paper",
+      "blend": "multiply",
+      "alpha": 1
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ],
+     "upper": true
+    },
+    {
+     "id": "tape_l",
+     "type": "sticker",
+     "src": "b:tape",
+     "size": 140,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.02,
+       0.02
+      ]
+     },
+     "rot": -36,
+     "colors": {
+      "c": "$p2"
+     }
+    },
+    {
+     "id": "tape_r",
+     "type": "sticker",
+     "src": "b:tape",
+     "size": 130,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.98,
+       0.02
+      ]
+     },
+     "rot": 34,
+     "colors": {
+      "c": "$p2"
+     }
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:7"
+   ]
+  },
+  {
+   "key": "caption_wave",
+   "name_key": "tpl.caption_wave.name",
+   "cat": "caption",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.caption_wave.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.caption_wave.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#A9D09E",
+     "#6F9E66",
+     "#1B1B1F"
+    ],
+    [
+     "#A8D8EA",
+     "#5B9BB8",
+     "#1B1B1F"
+    ],
+    [
+     "#F2D7A0",
+     "#C49A50",
+     "#1B1B1F"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "wave",
+     "p": {
+      "amp": 10,
+      "len": 180
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       70,
+       44
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ]
+    },
+    {
+     "id": "leaves_tl",
+     "type": "sticker",
+     "src": "b:leaves",
+     "size": 110,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.1,
+       0.16
+      ]
+     },
+     "rot": -20,
+     "colors": {
+      "c": "$p1"
+     }
+    },
+    {
+     "id": "leaves_br",
+     "type": "sticker",
+     "src": "b:leaves",
+     "size": 110,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.92,
+       0.84
+      ]
+     },
+     "rot": 160,
+     "colors": {
+      "c": "$p1"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ],
+     "upper": true
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:18"
+   ]
+  },
+  {
+   "key": "caption_leaf",
+   "name_key": "tpl.caption_leaf.name",
+   "cat": "caption",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.caption_leaf.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.caption_leaf.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#F2E4C4",
+     "#8E8B6C",
+     "#1B1B1F"
+    ],
+    [
+     "#DDEBD5",
+     "#6F8E62",
+     "#1B1B1F"
+    ],
+    [
+     "#F7D9D9",
+     "#B07A7A",
+     "#1B1B1F"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "sprig",
+     "type": "sticker",
+     "src": "b:sprig",
+     "size": 210,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.02,
+       0.5
+      ]
+     },
+     "rot": -8,
+     "colors": {
+      "c": "$p1"
+     }
+    },
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "leaf",
+     "p": {
+      "belly": 0.5
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       60,
+       44
+      ],
+      "min": [
+       0,
+       210
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ],
+     "upper": true
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:13"
+   ],
+   "_note": "枝條貼圖在外框後面（圖層順序最下）。"
+  },
+  {
+   "key": "caption_arrow",
+   "name_key": "tpl.caption_arrow.name",
+   "cat": "caption",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.caption_arrow.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.caption_arrow.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#C8262E",
+     "#FFFFFF"
+    ],
+    [
+     "#FFFFFF",
+     "#1F4FA8",
+     "#FFFFFF"
+    ],
+    [
+     "#111111",
+     "#FFD43B",
+     "#111111"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 4,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "arrow",
+     "p": {
+      "pt": 64
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       120,
+       16
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 12,
+       "paint": "#000000",
+       "alpha": 0.3
+      },
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ]
+    },
+    {
+     "id": "band",
+     "type": "shape",
+     "shape": "arrow",
+     "p": {
+      "pt": -64
+     },
+     "box": {
+      "to": "base",
+      "rect": [
+       0,
+       0,
+       1,
+       1
+      ],
+      "px": [
+       74,
+       0,
+       -148,
+       0
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ],
+     "upper": true
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:9"
+   ]
+  }
+ ]
+}

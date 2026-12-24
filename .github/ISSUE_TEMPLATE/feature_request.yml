@@ -1,0 +1,20 @@
+name: 許願 Feature request
+description: 想要的功能或改進。An idea or improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ **這裡是公開的。請不要貼隱私、個資或素材。** This is public — do not paste private data or media.
+        目前不接受程式碼 PR，但歡迎在這裡提想法（見 CONTRIBUTING.md）。Code PRs are not accepted yet; ideas are welcome (see CONTRIBUTING.md).
+  - type: textarea
+    id: need
+    attributes:
+      label: 你想做什麼 What are you trying to do
+      description: 先說情境與痛點，再說你想要的功能。 Describe the situation first, then the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你想像的做法（選填）Idea (optional)

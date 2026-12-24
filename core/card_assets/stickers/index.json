@@ -1,0 +1,510 @@
+{
+ "_comment": "內建貼圖（全部 Kacha 自繪，授權見 ../LICENSES.md）。viewBox 一律 0 0 100 100，畫在 100×100 內（不足的上下左右留白）。可換色：槽 c＝currentColor（渲染器設 color）；槽 c2＝元素的 data-fill=\"c2\"／data-stroke=\"c2\"（屬性值是預設色，渲染器換掉屬性值）。colors＝各槽預設色；size＝放進字卡時的預設寬（1080 基準 px）；fixed_colors＝有不能換的固定色（眼白、火箭機身等）。樣板引用寫 \"src\": \"b:<id>\"。規則 19：貼圖不含文字。",
+ "v": 1,
+ "viewBox": [
+  0,
+  0,
+  100,
+  100
+ ],
+ "cats": [
+  {
+   "key": "comic",
+   "name_key": "sticker.cat.comic"
+  },
+  {
+   "key": "symbol",
+   "name_key": "sticker.cat.symbol"
+  },
+  {
+   "key": "arrow",
+   "name_key": "sticker.cat.arrow"
+  },
+  {
+   "key": "paper",
+   "name_key": "sticker.cat.paper"
+  },
+  {
+   "key": "nature",
+   "name_key": "sticker.cat.nature"
+  },
+  {
+   "key": "media",
+   "name_key": "sticker.cat.media"
+  },
+  {
+   "key": "char",
+   "name_key": "sticker.cat.char"
+  }
+ ],
+ "stickers": [
+  {
+   "id": "burst",
+   "name_key": "sticker.burst",
+   "cat": "comic",
+   "file": "burst.svg",
+   "colors": {
+    "c": "#FFD43B",
+    "c2": "#FF5A1F"
+   },
+   "size": 120,
+   "fixed_colors": false
+  },
+  {
+   "id": "exclaim",
+   "name_key": "sticker.exclaim",
+   "cat": "comic",
+   "file": "exclaim.svg",
+   "colors": {
+    "c": "#FF3B30",
+    "c2": "#1A1A1A"
+   },
+   "size": 90,
+   "fixed_colors": false
+  },
+  {
+   "id": "question",
+   "name_key": "sticker.question",
+   "cat": "comic",
+   "file": "question.svg",
+   "colors": {
+    "c": "#FFD43B",
+    "c2": "#1A1A1A"
+   },
+   "size": 90,
+   "fixed_colors": false
+  },
+  {
+   "id": "rays",
+   "name_key": "sticker.rays",
+   "cat": "comic",
+   "file": "rays.svg",
+   "colors": {
+    "c": "#FFD43B"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "bolt",
+   "name_key": "sticker.bolt",
+   "cat": "comic",
+   "file": "bolt.svg",
+   "colors": {
+    "c": "#FFD43B",
+    "c2": "#1A1A1A"
+   },
+   "size": 90,
+   "fixed_colors": false
+  },
+  {
+   "id": "sweat",
+   "name_key": "sticker.sweat",
+   "cat": "comic",
+   "file": "sweat.svg",
+   "colors": {
+    "c": "#4FB8F0"
+   },
+   "size": 70,
+   "fixed_colors": true
+  },
+  {
+   "id": "speech",
+   "name_key": "sticker.speech",
+   "cat": "comic",
+   "file": "speech.svg",
+   "colors": {
+    "c": "#FFFFFF",
+    "c2": "#1A1A1A"
+   },
+   "size": 100,
+   "fixed_colors": false
+  },
+  {
+   "id": "smile",
+   "name_key": "sticker.smile",
+   "cat": "comic",
+   "file": "smile.svg",
+   "colors": {
+    "c": "#FFC93C",
+    "c2": "#7A4A10"
+   },
+   "size": 80,
+   "fixed_colors": true
+  },
+  {
+   "id": "fire",
+   "name_key": "sticker.fire",
+   "cat": "comic",
+   "file": "fire.svg",
+   "colors": {
+    "c": "#FF5A1F",
+    "c2": "#FFE066"
+   },
+   "size": 90,
+   "fixed_colors": false
+  },
+  {
+   "id": "heart",
+   "name_key": "sticker.heart",
+   "cat": "symbol",
+   "file": "heart.svg",
+   "colors": {
+    "c": "#FF3D6E"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "star",
+   "name_key": "sticker.star",
+   "cat": "symbol",
+   "file": "star.svg",
+   "colors": {
+    "c": "#FFD43B"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "sparkle",
+   "name_key": "sticker.sparkle",
+   "cat": "symbol",
+   "file": "sparkle.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 60,
+   "fixed_colors": false
+  },
+  {
+   "id": "sparkles",
+   "name_key": "sticker.sparkles",
+   "cat": "symbol",
+   "file": "sparkles.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 90,
+   "fixed_colors": false
+  },
+  {
+   "id": "dot",
+   "name_key": "sticker.dot",
+   "cat": "symbol",
+   "file": "dot.svg",
+   "colors": {
+    "c": "#A070F0"
+   },
+   "size": 24,
+   "fixed_colors": false
+  },
+  {
+   "id": "confetti",
+   "name_key": "sticker.confetti",
+   "cat": "symbol",
+   "file": "confetti.svg",
+   "colors": {
+    "c": "#FF5EA8",
+    "c2": "#4FB8F0"
+   },
+   "size": 110,
+   "fixed_colors": false
+  },
+  {
+   "id": "check",
+   "name_key": "sticker.check",
+   "cat": "symbol",
+   "file": "check.svg",
+   "colors": {
+    "c": "#2ECC71"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "crown",
+   "name_key": "sticker.crown",
+   "cat": "symbol",
+   "file": "crown.svg",
+   "colors": {
+    "c": "#FFC83D",
+    "c2": "#7A4E0A"
+   },
+   "size": 90,
+   "fixed_colors": false
+  },
+  {
+   "id": "note",
+   "name_key": "sticker.note",
+   "cat": "symbol",
+   "file": "note.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "bell",
+   "name_key": "sticker.bell",
+   "cat": "symbol",
+   "file": "bell.svg",
+   "colors": {
+    "c": "#FFC83D"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "pixel_heart",
+   "name_key": "sticker.pixel_heart",
+   "cat": "symbol",
+   "file": "pixel_heart.svg",
+   "colors": {
+    "c": "#FF3D6E"
+   },
+   "size": 60,
+   "fixed_colors": false
+  },
+  {
+   "id": "rivet",
+   "name_key": "sticker.rivet",
+   "cat": "symbol",
+   "file": "rivet.svg",
+   "colors": {
+    "c": "#E9C77A",
+    "c2": "#8A6A2A"
+   },
+   "size": 20,
+   "fixed_colors": false
+  },
+  {
+   "id": "arrow_straight",
+   "name_key": "sticker.arrow_straight",
+   "cat": "arrow",
+   "file": "arrow_straight.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 90,
+   "fixed_colors": false
+  },
+  {
+   "id": "arrow_curve",
+   "name_key": "sticker.arrow_curve",
+   "cat": "arrow",
+   "file": "arrow_curve.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 90,
+   "fixed_colors": false
+  },
+  {
+   "id": "arrow_hand",
+   "name_key": "sticker.arrow_hand",
+   "cat": "arrow",
+   "file": "arrow_hand.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 100,
+   "fixed_colors": false
+  },
+  {
+   "id": "tape",
+   "name_key": "sticker.tape",
+   "cat": "paper",
+   "file": "tape.svg",
+   "colors": {
+    "c": "#CBC1A8"
+   },
+   "size": 120,
+   "fixed_colors": false
+  },
+  {
+   "id": "tape_stripe",
+   "name_key": "sticker.tape_stripe",
+   "cat": "paper",
+   "file": "tape_stripe.svg",
+   "colors": {
+    "c": "#FF8FB1",
+    "c2": "#FFFFFF"
+   },
+   "size": 120,
+   "fixed_colors": false
+  },
+  {
+   "id": "doodle_line",
+   "name_key": "sticker.doodle_line",
+   "cat": "paper",
+   "file": "doodle_line.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 110,
+   "fixed_colors": false
+  },
+  {
+   "id": "doodle_swirl",
+   "name_key": "sticker.doodle_swirl",
+   "cat": "paper",
+   "file": "doodle_swirl.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "underline_scribble",
+   "name_key": "sticker.underline_scribble",
+   "cat": "paper",
+   "file": "underline_scribble.svg",
+   "colors": {
+    "c": "#FF3D6E"
+   },
+   "size": 120,
+   "fixed_colors": false
+  },
+  {
+   "id": "quote_open",
+   "name_key": "sticker.quote_open",
+   "cat": "paper",
+   "file": "quote_open.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 60,
+   "fixed_colors": false
+  },
+  {
+   "id": "quote_close",
+   "name_key": "sticker.quote_close",
+   "cat": "paper",
+   "file": "quote_close.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 60,
+   "fixed_colors": false
+  },
+  {
+   "id": "sprig",
+   "name_key": "sticker.sprig",
+   "cat": "nature",
+   "file": "sprig.svg",
+   "colors": {
+    "c": "#8E8B6C"
+   },
+   "size": 170,
+   "fixed_colors": false
+  },
+  {
+   "id": "branch",
+   "name_key": "sticker.branch",
+   "cat": "nature",
+   "file": "branch.svg",
+   "colors": {
+    "c": "#8E8B6C"
+   },
+   "size": 170,
+   "fixed_colors": false
+  },
+  {
+   "id": "leaf",
+   "name_key": "sticker.leaf",
+   "cat": "nature",
+   "file": "leaf.svg",
+   "colors": {
+    "c": "#6F9E66",
+    "c2": "#FFFFFF"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "leaves",
+   "name_key": "sticker.leaves",
+   "cat": "nature",
+   "file": "leaves.svg",
+   "colors": {
+    "c": "#6F9E66"
+   },
+   "size": 90,
+   "fixed_colors": false
+  },
+  {
+   "id": "thumb",
+   "name_key": "sticker.thumb",
+   "cat": "media",
+   "file": "thumb.svg",
+   "colors": {
+    "c": "#FFC93C",
+    "c2": "#4A6FA5"
+   },
+   "size": 90,
+   "fixed_colors": true
+  },
+  {
+   "id": "camera",
+   "name_key": "sticker.camera",
+   "cat": "media",
+   "file": "camera.svg",
+   "colors": {
+    "c": "#FFFFFF",
+    "c2": "#1A1A1A"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "play",
+   "name_key": "sticker.play",
+   "cat": "media",
+   "file": "play.svg",
+   "colors": {
+    "c": "#FFFFFF"
+   },
+   "size": 80,
+   "fixed_colors": false
+  },
+  {
+   "id": "rocket",
+   "name_key": "sticker.rocket",
+   "cat": "media",
+   "file": "rocket.svg",
+   "colors": {
+    "c": "#E23B3B",
+    "c2": "#FF8A1F"
+   },
+   "size": 80,
+   "fixed_colors": true
+  },
+  {
+   "id": "monster_horn",
+   "name_key": "sticker.monster_horn",
+   "cat": "char",
+   "file": "monster_horn.svg",
+   "colors": {
+    "c": "#8EE0B8",
+    "c2": "#6FD3A8"
+   },
+   "size": 110,
+   "fixed_colors": true
+  },
+  {
+   "id": "monster_blob",
+   "name_key": "sticker.monster_blob",
+   "cat": "char",
+   "file": "monster_blob.svg",
+   "colors": {
+    "c": "#B38CF0",
+    "c2": "#FFD43B"
+   },
+   "size": 110,
+   "fixed_colors": true
+  }
+ ]
+}

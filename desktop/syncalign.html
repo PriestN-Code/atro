@@ -1,0 +1,236 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title>對齊攝影機與錄音機</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="theme.css">
+<style>
+:root { --fs: 14px; --fs-s: 13px; --r: 6px; --sans: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; --mono: "IBM Plex Mono", Consolas, monospace; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: var(--fs)/1.5 var(--sans); }
+body { display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; overflow: hidden; }
+input { -webkit-user-select: text; user-select: text; }
+svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.bar { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--line); min-height: 56px; }
+.bar .t { min-width: 0; flex: 1 1 auto; } .bar h1 { font-size: 16px; font-weight: 600; margin: 0; letter-spacing: .04em; }
+.bar .sub { color: var(--mute); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; flex: none; border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: var(--r); padding: 0 12px; min-height: 36px; min-width: 36px; font: var(--fs-s)/1 var(--sans); cursor: pointer; }
+.btn:hover { border-color: var(--accent); background: var(--panel); } .btn:focus-visible, .ib:focus-visible, .ruler:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; } .lane canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.btn:active { background: var(--act-bg); color: var(--act-fg); }
+.btn.ol { border-color: var(--line2); }
+.btn.pri { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); font-weight: 600; } .btn.pri:hover { border-color: var(--on-accent); background: var(--accent-fill); }
+.btn[aria-pressed=true] { background: var(--act-bg); color: var(--act-fg); border-color: var(--act-bg); }
+.btn:disabled { opacity: .45; cursor: default; }
+.ib { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--text2); cursor: pointer; padding: 0; flex: none; }
+.ib:hover { border-color: var(--accent); color: var(--ink); background: var(--panel); } .ib[aria-pressed=true] { background: var(--act-bg); color: var(--act-fg); } .ib:disabled { opacity: .45; cursor: default; }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 14px 18px 12px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.grp { display: inline-flex; align-items: center; gap: 4px; }
+.grp .lab { color: var(--text2); font-size: var(--fs-s); margin-inline-end: 4px; white-space: nowrap; }
+input[type=text], input[type=number] { min-height: 36px; padding: 0 8px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--field); color: var(--ink); font: var(--fs-s) var(--mono); font-variant-numeric: tabular-nums; }
+input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+#tstart { width: 84px; text-align: center; } #off { width: 112px; text-align: end; }
+.zl { min-width: 5.5em; text-align: center; color: var(--text2); font: var(--fs-s) var(--mono); font-variant-numeric: tabular-nums; }
+.lanes { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); overflow: hidden; }
+.ruler { height: 26px; border-bottom: 1px solid var(--line); display: block; width: 100%; }
+.lane { flex: 1; min-height: 96px; display: grid; grid-template-columns: 188px minmax(0, 1fr); border-bottom: 1px solid var(--line); } .lane:last-child { border-bottom: 0; }
+.lh { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 6px 8px 6px 14px; border-inline-end: 1px solid var(--line); }
+.lh .nm { display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); font-weight: 600; min-width: 0; } .lh .nm span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lh .fn { color: var(--mute); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lh .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; } .lane.ref .sw { background: var(--accent); } .lane.cam .sw { background: var(--cam-3); }
+.lh .ib { margin-inline-start: auto; width: 32px; height: 32px; }
+.lane .cv { position: relative; min-width: 0; } .lane canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.lane.cam canvas { cursor: ew-resize; } .lane.ref canvas { cursor: grab; }
+.bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.read { font-size: 15px; font-weight: 600; min-width: 0; } .read small { display: block; color: var(--mute); font-weight: 400; font-size: 12px; }
+.st { min-height: 20px; color: var(--text2); font-size: var(--fs-s); } .st.bad { color: var(--warn); } .st.ok { color: var(--ok); }
+.sp { flex: 1; }
+</style></head><body>
+<header class="bar"><div class="t"><h1 id="ttl"></h1><div class="sub" id="sub"></div></div>
+  <button class="ib" id="bHelp" type="button"></button>
+  <button class="btn ol" id="bCancel" type="button"></button><button class="btn pri" id="bOk" type="button"></button></header>
+<main>
+  <div class="tools" role="toolbar" id="tools">
+    <span class="grp" role="group" id="gNav"><button class="ib" id="bPrev" type="button"></button><input type="text" id="tstart" inputmode="numeric" autocomplete="off" spellcheck="false"><button class="ib" id="bNext" type="button"></button></span>
+    <span class="grp" role="group" id="gZoom"><button class="ib" id="bZout" type="button"></button><span class="zl" id="zl"></span><button class="ib" id="bZin" type="button"></button></span>
+    <span class="grp" role="group"><button class="btn ol" id="bClap" type="button"></button><button class="btn ol" id="bPlay" type="button"></button></span>
+  </div>
+  <div class="lanes" id="lanes">
+    <canvas class="ruler" id="ruler" tabindex="-1" aria-hidden="true"></canvas>
+    <div class="lane ref"><div class="lh"><div class="nm"><i class="sw"></i><span id="refNm"></span><button class="ib" id="bMuteRef" type="button" aria-pressed="false"></button></div><div class="fn" id="refFn"></div></div><div class="cv"><canvas id="cvRef" role="img"></canvas></div></div>
+    <div class="lane cam"><div class="lh"><div class="nm"><i class="sw"></i><span id="camNm"></span><button class="ib" id="bMuteCam" type="button" aria-pressed="false"></button></div><div class="fn" id="camFn"></div></div><div class="cv"><canvas id="cvCam" tabindex="0" role="slider"></canvas></div></div>
+  </div>
+  <div class="bottom">
+    <div class="read" id="read" aria-live="polite"></div>
+    <span class="sp"></span>
+    <span class="grp" role="group" id="gNudge"></span>
+    <span class="grp"><label class="lab" for="off" id="offLab"></label><input type="number" id="off" step="0.001"><button class="ib" id="bReset" type="button"></button></span>
+  </div>
+  <div class="st" id="st" role="status" aria-live="polite"></div>
+</main>
+<script src="syncalign.js"></script>
+<script>
+const LC = (window.APP && window.APP.locale) || { t: k => k };
+const SA = window.SYNCALIGN, BIN = 0.005, RATE = 16000;
+const IC = {
+  prev: '<path d="m10 4-5 4 5 4M14 4l-5 4 5 4" transform="translate(-1 0)"/>', next: '<path d="m6 4 5 4-5 4M2 4l5 4-5 4" transform="translate(1 0)"/>',
+  zin: '<circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.3 3.3M5 7h4M7 5v4"/>', zout: '<circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.3 3.3M5 7h4"/>',
+  clap: '<circle cx="8" cy="8" r="4.6"/><circle cx="8" cy="8" r="1.2"/><path d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2"/>',
+  play: '<path d="M5 3.2v9.6l8-4.8z"/>', stop: '<rect x="4" y="4" width="8" height="8" rx="1.2"/>',
+  vol: '<path d="M2.5 6.2h2.4L8 3.6v8.8L4.9 9.8H2.5z"/><path d="M10.4 5.6a3.4 3.4 0 0 1 0 4.8M12.2 4a5.8 5.8 0 0 1 0 8"/>', mute: '<path d="M2.5 6.2h2.4L8 3.6v8.8L4.9 9.8H2.5z"/><path d="m10.6 6 3.4 4M14 6l-3.4 4"/>',
+  reset: '<path d="M13 3.2V6.6H9.6"/><path d="M12.7 6.6A5 5 0 1 0 13 9"/>', info: '<circle cx="8" cy="8" r="5.8"/><path d="M8 7.2v3.6M8 5v.1"/>', x: '<path d="m4 4 8 8M12 4l-8 8"/>', ok: '<path d="m3 8.5 3.2 3.2L13 4.8"/>'
+};
+const ic = n => '<svg viewBox="0 0 16 16" aria-hidden="true">' + (IC[n] || '') + '</svg>';
+const $ = id => document.getElementById(id);
+const ZOOMS = [60, 30, 10, 3, 1, 0.3];
+const S = { off: 0, off0: 0, view0: 0, zi: 2, ph: 0, cur: null, ref: null, cam: null, mute: { ref: false, cam: false }, mark: null, busy: 0, info: null, dirty: false };
+function S_VIEW() { return ZOOMS[S.zi]; }
+const parseT = v => { v = String(v).trim().replace('：', ':'); if (!v) return NaN; const p = v.split(':'); if (p.length > 3) return NaN; let t = 0; for (const x of p) { if (!/^\d+(\.\d+)?$/.test(x.trim())) return NaN; t = t * 60 + Number(x); } return t; };
+const f3 = x => (Math.round(x * 1000) / 1000).toFixed(3);
+const say = (m, cls) => { const e = $('st'); e.textContent = m || ''; e.className = 'st' + (cls ? ' ' + cls : ''); };
+
+/* ---- 讀聲音：主程序切一小段（16 kHz 單聲道）→ 這裡轉成取樣與包絡 ---- */
+const b64ToI16 = b64 => { const bin = atob(b64), n = bin.length >> 1, o = new Int16Array(n); for (let i = 0; i < n; i++) o[i] = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); return o; };
+async function load(side, from, dur) {
+  const j = await APP.call('sa_pcm', { side, from, dur }); if (!j || j.error) throw new Error((j && j.error) || '?');
+  const samples = b64ToI16(j.b64), d = { from: j.from, rate: j.rate, samples, env: SA.envelope(samples, j.rate, BIN), len: samples.length / j.rate, eof: samples.length / j.rate < dur - 1.5, buf: null };
+  let m = 0; for (let i = 0; i < d.env.length; i++) if (d.env[i] > m) m = d.env[i]; d.gmax = Math.max(m, 0.02); return d;
+}
+const covered = (d, a, b) => !!d && d.from <= Math.max(0, a) + 0.002 && (d.from + d.len >= b - 0.002 || d.eof);
+let ensureTok = 0;
+async function ensure(force) {
+  const tok = ++ensureTok, v0 = S.view0, v1 = v0 + S_VIEW(), need = [];
+  if (!covered(S.ref, v0, v1)) need.push('ref'); if (!covered(S.cam, v0 + S.off, v1 + S.off)) need.push('cam');
+  if (!need.length) return; S.busy++; say(LC.t('sa.loading'));
+  try {
+    const out = await Promise.all(need.map(s => s === 'ref' ? load('ref', Math.max(0, v0 - 10), S_VIEW() + 70) : load('cam', Math.max(0, v0 + S.off - 30), S_VIEW() + 90)));
+    need.forEach((s, i) => { S[s] = out[i]; });
+  } catch (e) { say(LC.t('sa.readFail'), 'bad'); } finally { S.busy--; }
+  if (tok === ensureTok && !S.busy) say(''); draw();
+}
+/* ---- 畫面 ---- */
+let CV = {};
+function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888'; }
+function fit(c) { const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g, w: r.width, h: r.height }; }
+function lane(c, d, shift, color) {
+  const { g, w, h } = fit(c), mid = h / 2, pps = w / S_VIEW(); g.clearRect(0, 0, w, h);
+  g.fillStyle = css('--line'); g.fillRect(0, Math.round(mid), w, 1);
+  if (!d) return; const raw = S_VIEW() <= 1, amp = Math.max(1, mid - 4); g.fillStyle = color;
+  for (let x = 0; x < w; x++) {
+    const t0 = S.view0 + x / pps + shift, t1 = t0 + 1 / pps; let lo = 0, hi = 0;
+    if (raw) { const i0 = Math.floor((t0 - d.from) * d.rate), i1 = Math.max(i0 + 1, Math.ceil((t1 - d.from) * d.rate)); if (i1 < 0 || i0 >= d.samples.length) continue; for (let i = Math.max(0, i0); i < Math.min(d.samples.length, i1); i++) { const v = d.samples[i] / 32768 / d.gmax; if (v < lo) lo = v; if (v > hi) hi = v; } lo = -Math.sqrt(-lo); hi = Math.sqrt(hi); }
+    else { const i0 = Math.floor((t0 - d.from) / BIN), i1 = Math.max(i0 + 1, Math.ceil((t1 - d.from) / BIN)); if (i1 < 0 || i0 >= d.env.length) continue; let m = 0; for (let i = Math.max(0, i0); i < Math.min(d.env.length, i1); i++) if (d.env[i] > m) m = d.env[i]; hi = Math.sqrt(Math.min(1, m / d.gmax)); lo = -hi; }
+    const y0 = mid - hi * amp, y1 = mid - lo * amp; g.fillRect(x, y0, 1, Math.max(1, y1 - y0));
+  }
+}
+function ruler() {
+  const { g, w, h } = fit($('ruler')), pps = w / S_VIEW(); g.clearRect(0, 0, w, h);
+  const steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 30, 60], st = steps.find(s => s * pps >= 70) || 60, first = Math.ceil(S.view0 / st) * st;
+  g.fillStyle = css('--mute'); g.strokeStyle = css('--line2'); g.font = '11px ' + css('--mono'); g.textBaseline = 'middle'; g.lineWidth = 1;
+  const dec = st >= 1 ? 0 : st >= 0.1 ? 1 : 2;
+  for (let t = first; t < S.view0 + S_VIEW() + st; t += st) { const x = Math.round((t - S.view0) * pps) + .5; g.beginPath(); g.moveTo(x, h - 6); g.lineTo(x, h); g.stroke(); const m = Math.floor(t / 60), s = t - m * 60; g.fillText(m + ':' + (s < 10 ? '0' : '') + s.toFixed(dec), x + 4, h / 2 - 1); }
+}
+function draw() {
+  ruler(); lane($('cvRef'), S.ref, 0, css('--accent')); lane($('cvCam'), S.cam, S.off, css('--cam-3'));
+  overlayAll(); readout(); $('zl').textContent = LC.t('sa.zoomLabel', { s: String(S_VIEW()) }); $('tstart').value = fmtClock(S.view0);
+  const sl = $('cvCam'); sl.setAttribute('aria-valuenow', f3(S.off)); sl.setAttribute('aria-valuetext', LC.t('sa.camAria', { v: f3(S.off) })); sl.setAttribute('aria-label', LC.t('sa.camAria', { v: f3(S.off) }));
+  $('bZout').disabled = S.zi === 0; $('bZin').disabled = S.zi === ZOOMS.length - 1;
+}
+function overlayAll() { /* 兩條共用同一條線：畫在各自 canvas 上層（用第二層 canvas 太重，直接疊在波形後面重畫即可） */
+  for (const id of ['cvRef', 'cvCam']) { const c = $(id), { g, w, h } = fit(c); /* 波形已畫在 fit 之後；這裡只加線，不清除 */ const pps = w / S_VIEW(), xs = t => (t - S.view0) * pps;
+    const line = (t, col, dash) => { const x = Math.round(xs(t)) + .5; if (x < 0 || x > w) return; g.save(); g.strokeStyle = col; g.lineWidth = 1; g.setLineDash(dash || []); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.restore(); };
+    if (S.mark != null) line(S.mark, css('--ink'), [4, 3]); line(S.cur != null ? S.cur : S.ph, css('--ok')); }
+}
+const fmtClock = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+function readout() {
+  const d = SA.describe(S.off), key = d.dir === 'early' ? 'sa.readEarly' : d.dir === 'late' ? 'sa.readLate' : 'sa.readSame';
+  $('read').innerHTML = ''; const a = document.createElement('div'); a.textContent = LC.t(key, { s: f3(d.s) }); $('read').append(a);
+  if (S.info && S.info.saved != null && Math.abs(S.info.saved - S.off) > 0.0005 && S.dirty) { const s = document.createElement('small'); s.textContent = LC.t('sa.wasValue', { v: f3(S.off0) }); $('read').append(s); }
+  const inp = $('off'); if (document.activeElement !== inp) inp.value = f3(S.off);
+}
+/* ---- 偏移與視窗 ---- */
+let ensureT = 0;
+function setOff(v, keepMark) {
+  v = Math.max(-36000, Math.min(36000, Math.round(v * 1000) / 1000)); if (!isFinite(v)) return; if (v !== S.off) S.dirty = true; S.off = v; if (!keepMark) S.mark = null; draw(); clearTimeout(ensureT); ensureT = setTimeout(() => ensure(), 180); replay();
+}
+function setView(v0) { S.view0 = Math.max(0, v0); draw(); clearTimeout(ensureT); ensureT = setTimeout(() => ensure(), 120); }
+function zoom(d, center) { const nz = Math.max(0, Math.min(ZOOMS.length - 1, S.zi + d)); if (nz === S.zi) return; const c = center != null ? center : S.view0 + S_VIEW() / 2; S.zi = nz; S.view0 = Math.max(0, c - S_VIEW() / 2); draw(); ensure(); }
+/* ---- 找拍手聲 ---- */
+async function snap() {
+  const b = $('bClap'); b.disabled = true; say(LC.t('sa.loading'));
+  try {
+    const rf = await load('ref', Math.max(0, S.view0 - 5), 70), cm = await load('cam', Math.max(0, S.view0 + S.off - 60), 180); S.ref = rf; S.cam = cm;
+    const r = SA.snapClap(rf, cm, BIN, {});
+    if (!r.ok) { say(r.why === 'ref' ? LC.t('sa.clapNoRef') : r.why === 'cam' ? LC.t('sa.clapNoCam') : LC.t('sa.clapNoPair', { c: String(Math.round((r.corr || 0) * 100) / 100) }), 'bad'); draw(); return; }
+    S.cur = null;
+    if (r.how === 'clap') { S.zi = ZOOMS.indexOf(1); S.view0 = Math.max(0, r.refT - 0.5); S.ph = r.refT - 0.3; setOff(r.offset_s, true); S.mark = r.refT; draw(); say(LC.t('sa.clapOk', { c: String(r.corr), v: f3(r.offset_s) }), 'ok'); }
+    else { setOff(r.offset_s); say(LC.t('sa.speechOk', { c: String(r.corr), v: f3(r.offset_s) }), 'ok'); }
+  } catch (e) { say(LC.t('sa.readFail'), 'bad'); } finally { b.disabled = false; }
+}
+/* ---- 試聽：兩邊同時播（照目前偏移對齊），可各自靜音 ---- */
+let AC = null, PL = null;
+function bufOf(d) { if (!d.buf) { const f = new Float32Array(d.samples.length); for (let i = 0; i < f.length; i++) f[i] = d.samples[i] / 32768; d.buf = AC.createBuffer(1, f.length, d.rate); d.buf.copyToChannel(f, 0); } return d.buf; }
+function play(from) {
+  stop(true); if (!S.ref || !S.cam) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  const t0 = from != null ? from : S.ph, D = 8, now = AC.currentTime + 0.05, nodes = {};
+  for (const [k, d, shift] of [['ref', S.ref, 0], ['cam', S.cam, S.off]]) {
+    const src = AC.createBufferSource(), gn = AC.createGain(); src.buffer = bufOf(d); gn.gain.value = S.mute[k] ? 0 : 1; src.connect(gn); gn.connect(AC.destination);
+    const o = t0 + shift - d.from; src.start(o < 0 ? now - o : now, Math.max(0, o), D); nodes[k] = gn;
+  }
+  PL = { t0, at: now, nodes }; $('bPlay').innerHTML = ic('stop') + '<span>' + esc(LC.t('sa.stop')) + '</span>'; $('bPlay').setAttribute('aria-label', LC.t('sa.stop')); tick();
+}
+function stop(quiet) {
+  if (!PL) return; try { for (const g of Object.values(PL.nodes)) g.disconnect(); } catch (e) {} const p = PL; PL = null; if (AC && AC.state !== 'closed') { try { AC.close(); } catch (e) {} AC = null; if (S.ref) S.ref.buf = null; if (S.cam) S.cam.buf = null; } S.cur = null;
+  if (!quiet) draw(); playBtn();
+}
+function playBtn() { $('bPlay').innerHTML = ic('play') + '<span>' + esc(LC.t('sa.play')) + '</span>'; $('bPlay').setAttribute('aria-label', LC.t('sa.playTip')); }
+function tick() { if (!PL) return; const t = PL.t0 + Math.max(0, AC.currentTime - PL.at); if (t - PL.t0 >= 8) { stop(); return; } S.cur = t; draw(); requestAnimationFrame(tick); }
+let replayT = 0; function replay() { if (!PL) return; const at = S.cur != null ? S.cur : PL.t0; clearTimeout(replayT); replayT = setTimeout(() => PL && play(at), 120); }
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* ---- 操作 ---- */
+function drag(c, onMove, onClick) {
+  c.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return; c.setPointerCapture(e.pointerId); const x0 = e.clientX, base = { off: S.off, view0: S.view0 }; let moved = false; const pps = () => c.getBoundingClientRect().width / S_VIEW();
+    const mv = ev => { const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 3) return; moved = true; onMove(dx / pps(), base); };
+    const up = ev => { c.removeEventListener('pointermove', mv); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); if (!moved) onClick(S.view0 + (ev.clientX - c.getBoundingClientRect().left) / pps()); else { clearTimeout(ensureT); ensure(); } };
+    c.addEventListener('pointermove', mv); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  });
+}
+function wire() {
+  drag($('cvCam'), (dt, b) => { S.dirty = true; S.off = Math.round((b.off - dt) * 1000) / 1000; S.mark = null; draw(); }, t => { S.ph = Math.max(0, t); if (PL) play(S.ph); else draw(); $('cvCam').focus(); });
+  drag($('cvRef'), (dt, b) => { S.view0 = Math.max(0, b.view0 - dt); draw(); }, t => { S.ph = Math.max(0, t); if (PL) play(S.ph); else draw(); });
+  for (const id of ['cvRef', 'cvCam']) $(id).addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || e.metaKey) { const r = e.currentTarget.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1 : -1, S.view0 + (e.clientX - r.left) / r.width * S_VIEW()); return; } const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; setView(S.view0 + d / 900 * S_VIEW()); }, { passive: false });
+  $('cvCam').addEventListener('keydown', e => {
+    const k = e.key, st = e.ctrlKey || e.metaKey ? 1 : e.shiftKey ? 0.1 : e.altKey ? 0.001 : 0.01;
+    if (k === 'ArrowLeft') { e.preventDefault(); setOff(S.off + st); } else if (k === 'ArrowRight') { e.preventDefault(); setOff(S.off - st); }   /* 往右＝波形往右＝偏移變小 */
+  });
+  $('bPrev').onclick = () => setView(S.view0 - 30); $('bNext').onclick = () => setView(S.view0 + 30);
+  $('tstart').onchange = e => { const t = parseT(e.target.value); if (isFinite(t)) setView(t); else draw(); };
+  $('bZin').onclick = () => zoom(1); $('bZout').onclick = () => zoom(-1);
+  $('bClap').onclick = snap; $('bPlay').onclick = () => PL ? stop() : play(S.ph);
+  for (const k of ['ref', 'cam']) { const b = $(k === 'ref' ? 'bMuteRef' : 'bMuteCam'); b.onclick = () => { S.mute[k] = !S.mute[k]; muteUi(); if (PL) PL.nodes[k].gain.value = S.mute[k] ? 0 : 1; }; }
+  $('off').onchange = e => { const v = Number(e.target.value); if (e.target.value !== '' && isFinite(v)) setOff(v); else readout(); };
+  $('off').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change')); } });
+  $('bReset').onclick = () => { S.dirty = false; setOff(S.off0); };
+  $('bCancel').onclick = () => APP.call('sa_cancel'); $('bOk').onclick = () => { stop(true); APP.call('sa_done', { offset_s: S.off }); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { APP.call('sa_cancel'); } else if (e.key === ' ' && !/^(INPUT|BUTTON)$/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); PL ? stop() : play(S.ph); } });
+  window.addEventListener('resize', () => draw());
+}
+function muteUi() { for (const k of ['ref', 'cam']) { const b = $(k === 'ref' ? 'bMuteRef' : 'bMuteCam'), on = S.mute[k], t = LC.t('sa.mute', { n: k === 'ref' ? LC.t(S.info && !S.info.refMain ? 'sa.laneRefTrack' : 'sa.laneRef') : LC.t('sa.laneCam', { name: S.info ? S.info.name : '' }) }); b.innerHTML = ic(on ? 'mute' : 'vol'); b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', String(on)); } }
+function setTheme(d) { document.documentElement.dataset.theme = typeof d === 'string' && /^(dark|black|bluegray)$/.test(d) ? d : d === true ? 'black' : 'dark'; draw(); }
+async function boot() {
+  document.title = LC.t('sa.title'); $('ttl').textContent = LC.t('sa.title');
+  const set = (id, icon, tip, label) => { const b = $(id); b.innerHTML = ic(icon); b.title = tip; b.setAttribute('aria-label', label || tip); };
+  set('bPrev', 'prev', LC.t('sa.prev')); set('bNext', 'next', LC.t('sa.next')); set('bZin', 'zin', LC.t('sa.zoomIn')); set('bZout', 'zout', LC.t('sa.zoomOut')); set('bReset', 'reset', LC.t('sa.reset')); set('bHelp', 'info', LC.t('sa.help'));
+  $('bClap').innerHTML = ic('clap') + '<span>' + esc(LC.t('sa.clap')) + '</span>'; $('bClap').title = LC.t('sa.clapTip'); playBtn(); $('bPlay').title = LC.t('sa.playTip');
+  $('bCancel').innerHTML = ic('x') + '<span>' + esc(LC.t('sa.cancel')) + '</span>'; $('bOk').innerHTML = ic('ok') + '<span>' + esc(LC.t('sa.apply')) + '</span>'; $('bOk').title = LC.t('sa.applyTip');
+  $('tstart').title = LC.t('sa.start'); $('tstart').setAttribute('aria-label', LC.t('sa.start')); $('offLab').textContent = LC.t('sa.offset'); $('gNav').setAttribute('aria-label', LC.t('sa.start')); $('gZoom').setAttribute('aria-label', LC.t('sa.zoomIn')); $('tools').setAttribute('aria-label', LC.t('sa.title'));
+  $('cvRef').setAttribute('aria-label', LC.t('sa.refAria')); $('cvCam').setAttribute('aria-orientation', 'horizontal'); $('cvCam').title = LC.t('sa.camDrag'); $('cvRef').title = LC.t('sa.refDrag');
+  const nu = $('gNudge'); for (const d of [-1, -0.1, -0.01, 0.01, 0.1, 1]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ol'; b.dataset.d = d; b.textContent = (d > 0 ? '+' : '−') + Math.abs(d); b.style.fontFamily = 'var(--mono)'; b.setAttribute('aria-label', LC.t('sa.nudge', { d: (d > 0 ? '+' : '−') + Math.abs(d) })); b.title = LC.t('sa.nudge', { d: (d > 0 ? '+' : '−') + Math.abs(d) }); b.onclick = () => setOff(S.off + d); nu.append(b); }
+  wire();
+  const I = await APP.call('sa_get'); if (!I || I.error) { say((I && I.error) || '', 'bad'); return; } S.info = I;
+  $('sub').textContent = LC.t('sa.sub', { name: I.name, ref: I.refName }); $('sub').title = I.camName + ' / ' + I.refName;
+  $('refNm').textContent = LC.t(I.refMain ? 'sa.laneRef' : 'sa.laneRefTrack'); $('camNm').textContent = LC.t('sa.laneCam', { name: I.name }); $('refFn').textContent = I.refName; $('camFn').textContent = I.camName;
+  muteUi(); S.off = S.off0 = I.start != null ? I.start : I.tc != null ? I.tc : I.saved != null ? I.saved : 0; draw(); await ensure();
+}
+APP.on && APP.on('theme', setTheme);
+boot();
+window.__sa = { S, snap, setOff, ensure, zoom, setView, play: () => play(S.ph), stop, ok: () => $('bOk').click(), state: () => ({ off: S.off, view0: S.view0, zoom: S_VIEW(), ref: !!S.ref, cam: !!S.cam, mark: S.mark, playing: !!PL, st: $('st').textContent, read: $('read').textContent }) };
+</script></body></html>

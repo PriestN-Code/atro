@@ -1,0 +1,58 @@
+{
+ "_comment": "輸出平台規格單一參數表（exp12，作者 2026-11-30 同意新增）。Python（reel_text／reel_render／reel_data／export_info／export_mp4）直接讀；頁面不碰檔案，由 reel_data／export_info 帶給前端。平台數字只用來提醒，不截斷、不擋。座標一律 1080×1920 基準。改平台數字只改這裡（tests/test_export_exp12.py 掃其他檔不得再寫一份）。",
+ "version": 1,
+ "verified": "2026-12-01",
+ "reel": ["ig", "tiktok", "shorts", "fb"],
+ "talk": ["youtube"],
+ "targets": {
+  "ig": {
+   "name": "IG Reels", "icon": "ig",
+   "video": {"w": 1080, "h": 1920, "codec": "h264", "mbps": {"30": 8, "60": 12}},
+   "audio": {"kbps": 256, "lufs": -14, "tp": -1.5},
+   "limits": {"rec_s": 180, "max_s": 1200},
+   "safe": {"top": 250, "bot": 1250, "l": 60, "r": 1020, "rc": 880, "rcTop": 1100},
+   "under": {"top": 1262, "bot": 1480, "cy": 1340},
+   "upload_url": "https://www.instagram.com/",
+   "source": "https://help.instagram.com/225190788256708（超過 3 分鐘不推薦給新觀眾、App 內最長 20 分鐘；搜尋摘要）"
+  },
+  "tiktok": {
+   "name": "TikTok", "icon": "tiktok",
+   "video": {"w": 1080, "h": 1920, "codec": "h264", "mbps": {"30": 8, "60": 12}},
+   "audio": {"kbps": 256, "lufs": -14, "tp": -1.5},
+   "limits": {"rec_s": 600, "max_s": null},
+   "safe": {"top": 210, "bot": 1440, "l": 40, "r": 1040, "rc": 860, "rcTop": 900},
+   "under": {"top": 1452, "bot": 1528, "cy": 1490},
+   "upload_url": "https://www.tiktok.com/upload",
+   "source": "https://support.tiktok.com/de/using-tiktok/creating-videos/making-a-post（官方頁沒有給長度數字；600 秒＝App 內拍攝上限，沿用）"
+  },
+  "shorts": {
+   "name": "YouTube Shorts", "icon": "shorts",
+   "video": {"w": 1080, "h": 1920, "codec": "h264", "mbps": {"30": 8, "60": 12}},
+   "audio": {"kbps": 256, "lufs": -14, "tp": -1.5},
+   "limits": {"rec_s": null, "max_s": 180},
+   "safe": {"top": 250, "bot": 1250, "l": 60, "r": 1020, "rc": 880, "rcTop": 1100},
+   "under": {"top": 1262, "bot": 1480, "cy": 1340},
+   "upload_url": "https://www.youtube.com/upload",
+   "source": "https://support.google.com/youtube/answer/15424877（3 分鐘內算 Shorts）；碼率 https://support.google.com/youtube/answer/1722171"
+  },
+  "fb": {
+   "name": "Facebook Reels", "icon": "fb",
+   "video": {"w": 1080, "h": 1920, "codec": "h264", "mbps": {"30": 8, "60": 12}},
+   "audio": {"kbps": 256, "lufs": -14, "tp": -1.5},
+   "limits": {"rec_s": 90, "max_s": null},
+   "safe": {"top": 250, "bot": 1250, "l": 60, "r": 1020, "rc": 880, "rcTop": 1100},
+   "under": {"top": 1262, "bot": 1480, "cy": 1340},
+   "upload_url": "https://www.facebook.com/reels/create",
+   "source": "https://developers.facebook.com/documentation/video-api/guides/reels-publishing（9:16、1080×1920、24–60fps、H.264、AAC 48 kHz、3–90 秒）；https://creators.facebook.com/tools/reels（至少 3 秒、沒有上限）；安全框 Meta 沒給數字，沿用 IG"
+  },
+  "youtube": {
+   "name": "YouTube", "icon": "youtube",
+   "video": {"codec": "h264", "mbps_by_h": {"1080": {"30": 8, "60": 12}, "1440": {"30": 16, "60": 24}, "2160": {"30": 40, "60": 60}}},
+   "audio": {"label": "AAC 320k", "lufs": -14, "tp": -1.0},
+   "limits": {"rec_s": null, "max_s": 43200},
+   "captions": "sidecar_srt",
+   "upload_url": "https://www.youtube.com/upload",
+   "source": "https://support.google.com/youtube/answer/1722171（1080p SDR 8／12 Mbps、H.264 High、AAC-LC 48 kHz、BT.709；1440p／2160p 數字未在頁面摘要核到，沿用計畫）"
+  }
+ }
+}

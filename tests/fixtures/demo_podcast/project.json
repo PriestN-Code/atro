@@ -1,0 +1,91 @@
+{
+ "name": "Podcast 切換機位測試（合成素材）",
+ "updated": "2026-10-30",
+ "language": "zh",
+ "purpose": "驗證 core/speaker_switch.py：依分軌聲音辨識講話者並切換機位。素材為合成（有標準答案），不是真實節目。（回歸夾具：tests/fixtures/demo_podcast；media.dir 由測試在暫存副本裡填入）",
+ "output": {
+  "width": 1280,
+  "height": 720,
+  "fps_num": 30,
+  "fps_den": 1,
+  "target_seconds": 240.0,
+  "duration_tolerance_s": 0.2,
+  "file": "preview.mp4"
+ },
+ "pacing": {
+  "max_clip_s_soft": 14.0,
+  "max_clip_s_hard": 20.0,
+  "soft_over_ratio_max": 0.2,
+  "avg_clip_s_target": 6.0,
+  "avg_clip_s_tolerance": 4.0
+ },
+ "media": {
+  "dir": "",
+  "glob": "*.mp4"
+ },
+ "black_frame_min_yavg": 15,
+ "podcast": {
+  "speakers": [
+   {
+    "name": "A",
+    "audio": {
+     "file": "tracks_ab.wav",
+     "channel": 0
+    },
+    "camera": "cam_a.mp4",
+    "camera_offset_s": 0.0
+   },
+   {
+    "name": "B",
+    "audio": {
+     "file": "tracks_ab.wav",
+     "channel": 1
+    },
+    "camera": "cam_b.mp4",
+    "camera_offset_s": 0.5
+   },
+   {
+    "name": "C",
+    "audio": {
+     "file": "track_c.wav"
+    },
+    "camera": "cam_c.mp4",
+    "camera_offset_s": -0.3
+   }
+  ],
+  "wide": {
+   "camera": "cam_wide.mp4",
+   "offset_s": 0.0
+  },
+  "vad": {
+   "floor_db": -62.0,
+   "snr_db": 12.0,
+   "dominance_db": 8.0,
+   "smooth_ms": 100,
+   "hangover_ms": 400,
+   "min_speech_ms": 250,
+   "noise_percentile": 10,
+   "overlap_window_ms": 1000,
+   "overlap_density": 0.5,
+   "co_rel_db": -12.0
+  },
+  "switch": {
+   "min_shot_s": 4.0,
+   "max_shot_s": 8.0,
+   "close_ideal_max_s": 6.0,
+   "cutaway_s": 6.0,
+   "wide_max_s": 15.0,
+   "prelap_s": 0.15,
+   "ignore_backchannel_s": 4.0,
+   "silence_hold_s": 1.5,
+   "overlap_min_s": 1.5,
+   "overlap_to_wide": true,
+   "silence_to_wide": true,
+   "bridge_via_wide": true,
+   "bridge_wide_s": 4.0,
+   "snap_to_pause": true,
+   "snap_window_s": 1.5,
+   "silence_mark_s": 3.0
+  }
+ }
+}

@@ -1,0 +1,1040 @@
+{
+ "_comment": "內建字卡樣板 v2（分類：徽章）。schema 見 README.md。名稱／欄位標籤／範例文字都是 key，中文在 strings.zh-TW.json。",
+ "v": 2,
+ "cat": "badge",
+ "name_key": "card.cat.badge",
+ "templates": [
+  {
+   "key": "badge_challenge",
+   "name_key": "tpl.badge_challenge.name",
+   "cat": "badge",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.badge_challenge.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 16,
+     "sample_key": "tpl.badge_challenge.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFB21A",
+     "#C81E1E",
+     "#1A1208"
+    ],
+    [
+     "#2F80ED",
+     "#0B3C8C",
+     "#0A1630"
+    ],
+    [
+     "#FF4D6D",
+     "#8A1030",
+     "#2A0A12"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 16,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "para",
+     "p": {
+      "skew": 0.2
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       64,
+       22
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "long",
+       "len": 16,
+       "angle": 60,
+       "paint": "$p2"
+      },
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "$p1"
+      },
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         180,
+         [
+          [
+           0.0,
+           "#FFE45C"
+          ],
+          [
+           1.0,
+           "$p0"
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chiron-hei-hk-h",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "$p1"
+      },
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "skew": -10
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 42,
+     "track": 2,
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "upper": true,
+     "skew": -10
+    },
+    {
+     "id": "burst",
+     "type": "sticker",
+     "src": "b:burst",
+     "size": 110,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.97,
+       0.02
+      ]
+     },
+     "rot": 10
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:1,1",
+    "r1:2,1",
+    "r1:3,1",
+    "r1:4,1",
+    "r1:5,1"
+   ]
+  },
+  {
+   "key": "badge_warning",
+   "name_key": "tpl.badge_warning.name",
+   "cat": "badge",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.badge_warning.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.badge_warning.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#E5262E",
+     "#FFD43B",
+     "#1A0A0A"
+    ],
+    [
+     "#FF8A00",
+     "#FFFFFF",
+     "#2A1200"
+    ],
+    [
+     "#111111",
+     "#FFD43B",
+     "#000000"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 14,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "para",
+     "p": {
+      "skew": 0.2
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       70,
+       22
+      ],
+      "min": [
+       320,
+       0
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "long",
+       "len": 14,
+       "angle": 60,
+       "paint": "$p2"
+      },
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "#FFFFFF"
+      },
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         180,
+         [
+          [
+           0.0,
+           "#FF6A5E"
+          ],
+          [
+           1.0,
+           "$p0"
+          ]
+         ]
+        ]
+       }
+      }
+     ],
+     "x": -34
+    },
+    {
+     "id": "exclaim",
+     "type": "sticker",
+     "src": "b:exclaim",
+     "size": 104,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.0,
+       0.5
+      ],
+      "d": [
+       62,
+       0
+      ]
+     },
+     "colors": {
+      "c": "$p1",
+      "c2": "$p2"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chiron-hei-hk-h",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "skew": -10,
+     "x": 36
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 42,
+     "track": 2,
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 4,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "upper": true,
+     "skew": -10,
+     "x": 36
+    },
+    {
+     "id": "burst_tr",
+     "type": "sticker",
+     "src": "b:burst",
+     "size": 80,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.98,
+       0.0
+      ]
+     },
+     "rot": -12
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:1,2",
+    "r1:2,2",
+    "r1:4,4",
+    "r1:4,5",
+    "r1:5,3"
+   ]
+  },
+  {
+   "key": "badge_follow",
+   "name_key": "tpl.badge_follow.name",
+   "cat": "badge",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.badge_follow.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.badge_follow.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFC93C",
+     "#E5262E",
+     "#1A1208"
+    ],
+    [
+     "#2F80ED",
+     "#FF3D6E",
+     "#0A1630"
+    ],
+    [
+     "#FFFFFF",
+     "#FF3D6E",
+     "#222222"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 12,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 18
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       64,
+       18
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 10,
+       "paint": "#000000",
+       "alpha": 0.4
+      },
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "$p1"
+      },
+      {
+       "t": "stroke",
+       "w": 4,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         180,
+         [
+          [
+           0.0,
+           "#FFE98A"
+          ],
+          [
+           1.0,
+           "$p0"
+          ]
+         ]
+        ]
+       }
+      }
+     ],
+     "x": -34
+    },
+    {
+     "id": "heart",
+     "type": "sticker",
+     "src": "b:heart",
+     "size": 62,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.0,
+       0.5
+      ],
+      "d": [
+       56,
+       0
+      ]
+     },
+     "colors": {
+      "c": "$p1"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chiron-hei-hk-h",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "x": 40
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 38,
+     "track": 2,
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 4,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "upper": true,
+     "x": 40
+    },
+    {
+     "id": "sparkles",
+     "type": "sticker",
+     "src": "b:sparkles",
+     "size": 70,
+     "anchor": {
+      "to": "base",
+      "at": [
+       1.0,
+       0.0
+      ]
+     },
+     "colors": {
+      "c": "#FFFFFF"
+     }
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:1,3",
+    "r1:1,4",
+    "r1:2,3",
+    "r1:2,4",
+    "r1:3,4",
+    "r1:3,5",
+    "r1:6,3~",
+    "r1:6,4~"
+   ],
+   "_note": "「IG」等平台名稱可以打在字裡（描述性使用）；不內建平台標誌，角落用通用愛心／星光。"
+  },
+  {
+   "key": "badge_like",
+   "name_key": "tpl.badge_like.name",
+   "cat": "badge",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.badge_like.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 18,
+     "sample_key": "tpl.badge_like.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#2F7BFF",
+     "#FFFFFF",
+     "#0A1A40"
+    ],
+    [
+     "#E5262E",
+     "#FFFFFF",
+     "#2A0A0A"
+    ],
+    [
+     "#FFB21A",
+     "#FFFFFF",
+     "#1A1208"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 14,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "para",
+     "p": {
+      "skew": 0.16
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       60,
+       20
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "long",
+       "len": 12,
+       "angle": 60,
+       "paint": "$p2"
+      },
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "$p1"
+      },
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         180,
+         [
+          [
+           0.0,
+           "#6FA8FF"
+          ],
+          [
+           1.0,
+           "$p0"
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chiron-hei-hk-h",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "skew": -8
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 34,
+     "track": 2,
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 4,
+       "paint": "$p2"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "upper": true,
+     "skew": -8
+    },
+    {
+     "id": "thumb",
+     "type": "sticker",
+     "src": "b:thumb",
+     "size": 92,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.96,
+       0.0
+      ]
+     },
+     "rot": 8
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:3,2",
+    "r1:3,3",
+    "r1:4,2",
+    "r1:4,3",
+    "r1:1,5~",
+    "r1:2,5~",
+    "r1:5,2~",
+    "r1:5,4~",
+    "r1:5,5~"
+   ],
+   "_note": "讚手勢是通用手勢（黃手＋藍袖口），刻意不做成 Facebook 藍框讚、YouTube 紅鈕。"
+  },
+  {
+   "key": "badge_ribbon",
+   "name_key": "tpl.badge_ribbon.name",
+   "cat": "badge",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.badge_ribbon.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.badge_ribbon.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#F5B800",
+     "#E2A100",
+     "#9E7000"
+    ],
+    [
+     "#E5262E",
+     "#B5141B",
+     "#6E0A0E"
+    ],
+    [
+     "#2F80ED",
+     "#1C5BB8",
+     "#0E3270"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center",
+    "y": 8
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "ribbon",
+     "p": {
+      "arch": 14,
+      "tail": 88,
+      "drop": 30,
+      "notch": 26
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       54,
+       14
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 10,
+       "paint": "#000000",
+       "alpha": 0.3
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         180,
+         [
+          [
+           0.0,
+           "#FFE27A"
+          ],
+          [
+           1.0,
+           "$p0"
+          ]
+         ]
+        ]
+       }
+      }
+     ],
+     "roles": {
+      "back": "$p1",
+      "shade": "$p2"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#1B1B1F"
+      }
+     ],
+     "y": 6
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#1B1B1F"
+      }
+     ],
+     "upper": true,
+     "y": 6
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:17"
+   ]
+  },
+  {
+   "key": "badge_shield",
+   "name_key": "tpl.badge_shield.name",
+   "cat": "badge",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 4,
+     "sample_key": "tpl.badge_shield.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 10,
+     "sample_key": "tpl.badge_shield.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#A32029",
+     "#6C0E16",
+     "#E7C27A"
+    ],
+    [
+     "#1F4FA8",
+     "#0E2A63",
+     "#E7C27A"
+    ],
+    [
+     "#2B2B2B",
+     "#0E0E0E",
+     "#C9C9C9"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 8,
+    "align": "center",
+    "y": -14
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "shield",
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       0,
+       60
+      ],
+      "fixed": [
+       380,
+       null
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 8,
+       "blur": 14,
+       "paint": "#000000",
+       "alpha": 0.45
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         180,
+         [
+          [
+           0.0,
+           "$p0"
+          ],
+          [
+           1.0,
+           "$p1"
+          ]
+         ]
+        ]
+       }
+      }
+     ],
+     "inline": {
+      "inset": 12,
+      "lw": 3,
+      "paint": "$p2"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 3,
+       "blur": 6,
+       "paint": "#000000",
+       "alpha": 0.5
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ],
+     "upper": true
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:8"
+   ],
+   "_note": "盾牌不適合拉長：固定寬 380，字太長時渲染器要縮字。"
+  }
+ ]
+}

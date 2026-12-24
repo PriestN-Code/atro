@@ -1,0 +1,78 @@
+{
+ "_comment": "內建材質／遮罩（Kacha 程式產生，授權見 ../LICENSES.md）。全部 8-bit 灰階 PNG。kind=mask：白＝不透明，畫法＝遮罩 × 填色（source-in）。kind=tile：平鋪材質，用 blend 疊在形狀內。slice＝三段切的切點（來源像素，[起, 迄)）：head、tail 固定，mid 依寬度延伸（stretch）。gen:* 是渲染器內建的程序材質（格線、噪點），沒有檔案。樣板引用寫 \"src\": \"b:tex/<id>\"。",
+ "v": 1,
+ "textures": [
+  {
+   "id": "brush",
+   "name_key": "tex.brush",
+   "kind": "mask",
+   "file": "brush.png",
+   "size": [
+    1024,
+    288
+   ],
+   "slice": {
+    "head": [
+     0,
+     204
+    ],
+    "mid": [
+     204,
+     820
+    ],
+    "tail": [
+     820,
+     1024
+    ]
+   },
+   "caps": 0.199,
+   "mid_mode": "stretch",
+   "_note": "筆刷（含滴落）。中段只有水平刷紋，可任意拉長；滴落、乾刷空隙只在頭尾。高度等比縮放。"
+  },
+  {
+   "id": "paper",
+   "name_key": "tex.paper",
+   "kind": "tile",
+   "file": "paper.png",
+   "size": [
+    512,
+    512
+   ],
+   "blend": "multiply",
+   "_note": "紙紋（四邊無縫）。灰階 ≈ 0.85–1，multiply 只會微微壓暗。"
+  },
+  {
+   "id": "torn",
+   "name_key": "tex.torn",
+   "kind": "mask",
+   "file": "torn.png",
+   "size": [
+    512,
+    64
+   ],
+   "tile": "x",
+   "edge": "bottom",
+   "_note": "撕邊條（左右無縫）。貼在形狀下緣（或旋轉後貼其他邊）當遮罩；程式版 A 形狀 torn 是不用貼圖的替代。"
+  },
+  {
+   "id": "gen:grid",
+   "name_key": "tex.grid",
+   "kind": "gen",
+   "blend": "source-over",
+   "params": {
+    "cell": 22,
+    "alpha": 0.16
+   }
+  },
+  {
+   "id": "gen:noise",
+   "name_key": "tex.noise",
+   "kind": "gen",
+   "blend": "overlay",
+   "params": {
+    "size": 256,
+    "alpha": 22
+   }
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "name": "editdesk",
+ "version": "0.7.0-77",
+ "private": true,
+ "main": "main.js",
+ "dependencies": {
+  "@lydell/node-pty": "^1.2.0-beta.18",
+  "@xterm/xterm": "^6.0.0",
+  "koffi": "^2.16.3"
+ },
+ "devDependencies": {
+  "electron": "^45.5.0",
+  "electron-builder": "^26.18.0"
+ },
+ "description": "Atro 剪輯軟體",
+ "author": "the author",
+ "productName": "Atro",
+ "macosFloor": "15.0",
+ "scripts": {
+  "apply-brand": "node scripts/apply_brand.js",
+  "prebuild": "node scripts/apply_brand.js"
+ }
+}

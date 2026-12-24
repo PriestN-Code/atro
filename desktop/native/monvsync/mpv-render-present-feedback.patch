@@ -1,0 +1,224 @@
+diff --git a/include/mpv/render.h b/include/mpv/render.h
+index d55135a2c6..dc7a3c8118 100644
+--- a/include/mpv/render.h
++++ b/include/mpv/render.h
+@@ -565,6 +565,15 @@ typedef enum mpv_render_frame_info_flag {
+      * Implies MPV_RENDER_FRAME_INFO_PRESENT.
+      */
+     MPV_RENDER_FRAME_INFO_BLOCK_VSYNC     = 1 << 3,
++    /**
++     * Set if target_time is the display time of the vsync the frame is due
++     * on, as the VO placed it on the vsync grid of the display. This needs
++     * presentation feedback, see mpv_render_context_report_presented(). The
++     * frame should be presented to appear on exactly that vsync.
++     *
++     * Implies MPV_RENDER_FRAME_INFO_PRESENT.
++     */
++    MPV_RENDER_FRAME_INFO_VSYNC_DUE       = 1 << 4,
+ } mpv_render_frame_info_flag;
+ 
+ /**
+@@ -771,6 +780,29 @@ MPV_EXPORT int mpv_render_context_render(mpv_render_context *ctx, mpv_render_par
+  */
+ MPV_EXPORT void mpv_render_context_report_swap(mpv_render_context *ctx);
+ 
++/**
++ * Tell the player when a rendered frame actually appeared on the display
++ * (presentation feedback), e.g. from a compositor's "presented" callback.
++ * With this the VO keeps a vsync grid of the display and puts every frame
++ * on a vsync of it, which MPV_RENDER_FRAME_INFO_VSYNC_DUE then reports.
++ *
++ * Call it for frames that were rendered for display (not for redraws), at
++ * most once each, in any thread. Frames that never appeared are not
++ * reported.
++ *
++ * @param ctx a valid render context
++ * @param target_time the target_time MPV_RENDER_PARAM_NEXT_FRAME_INFO gave
++ *                    for the frame before it was rendered; identifies it
++ * @param display_time when the frame appeared, in the unit and base of
++ *                     mpv_get_time_ns()
++ * @param vsync_interval the display's refresh period in nanoseconds, 0 if
++ *                       unknown
++ */
++MPV_EXPORT void mpv_render_context_report_presented(mpv_render_context *ctx,
++                                                    int64_t target_time,
++                                                    int64_t display_time,
++                                                    int64_t vsync_interval);
++
+ /**
+  * Destroy the mpv renderer state.
+  *
+@@ -798,6 +830,8 @@ MPV_DEFINE_SYM_PTR(mpv_render_context_render)
+ #define mpv_render_context_render pfn_mpv_render_context_render
+ MPV_DEFINE_SYM_PTR(mpv_render_context_report_swap)
+ #define mpv_render_context_report_swap pfn_mpv_render_context_report_swap
++MPV_DEFINE_SYM_PTR(mpv_render_context_report_presented)
++#define mpv_render_context_report_presented pfn_mpv_render_context_report_presented
+ MPV_DEFINE_SYM_PTR(mpv_render_context_free)
+ #define mpv_render_context_free pfn_mpv_render_context_free
+ 
+diff --git a/player/scripting.c b/player/scripting.c
+index fef1138423..af72ce8496 100644
+--- a/player/scripting.c
++++ b/player/scripting.c
+@@ -375,6 +375,7 @@ static void init_sym_table(struct mp_script_args *args, void *lib) {
+     INIT_SYM(mpv_render_context_update);
+     INIT_SYM(mpv_render_context_render);
+     INIT_SYM(mpv_render_context_report_swap);
++    INIT_SYM(mpv_render_context_report_presented);
+     INIT_SYM(mpv_render_context_free);
+ 
+     INIT_SYM(mpv_stream_cb_add_ro);
+diff --git a/video/out/vo.c b/video/out/vo.c
+index 5ca16ce0e7..09f4cb7df1 100644
+--- a/video/out/vo.c
++++ b/video/out/vo.c
+@@ -1334,6 +1334,7 @@ static bool render_frame(struct vo *vo)
+ 
+         stats_time_start(in->stats, "video-draw");
+ 
++        frame->due = due;
+         in->visible = vo->driver->draw_frame(vo, frame);
+ 
+         stats_time_end(in->stats, "video-draw");
+diff --git a/video/out/vo.h b/video/out/vo.h
+index 1ad5d69c23..2f3276cc5d 100644
+--- a/video/out/vo.h
++++ b/video/out/vo.h
+@@ -233,6 +233,9 @@ struct vo_frame {
+     // If > 0, realtime when frame should be shown, in mp_time_ns() units.
+     // If 0, present immediately.
+     int64_t pts;
++    // If > 0, display time of the vsync the frame is due on, from the vsync
++    // grid (presentation feedback needed), in mp_time_ns() units.
++    int64_t due;
+     // Approximate frame duration, in ns.
+     double duration;
+     // Realtime of estimated distance between 2 vsync events.
+diff --git a/video/out/vo_libmpv.c b/video/out/vo_libmpv.c
+index 39fae2cfec..9c40b3d37f 100644
+--- a/video/out/vo_libmpv.c
++++ b/video/out/vo_libmpv.c
+@@ -103,6 +103,12 @@ struct mpv_render_context {
+     struct vo *vo;
+     uint64_t frame_id_offset;       // added to the frame IDs of the VO
+     uint64_t last_frame_id;         // highest ID a frame was passed on with
++    // Presentation feedback (mpv_render_context_report_presented()).
++    int64_t flips;                  // flip_page() calls, as the VO counts them
++    struct { int64_t key, flip; } keyed[VO_MAX_SWAPCHAIN_DEPTH + 2];
++    int64_t shown_key;              // the last frame reported as displayed
++    int64_t shown_time;
++    int64_t fb_vsync_interval;      // refresh period the API user reported
+ 
+     // --- Mostly immutable after init.
+     struct mp_hwdec_devices *hwdec_devs;
+@@ -451,6 +457,26 @@ void mpv_render_context_report_swap(mpv_render_context *ctx)
+     mp_mutex_unlock(&ctx->lock);
+ }
+ 
++void mpv_render_context_report_presented(mpv_render_context *ctx,
++                                         int64_t target_time,
++                                         int64_t display_time,
++                                         int64_t vsync_interval)
++{
++    if (target_time <= 0 || display_time <= 0)
++        return;
++    mp_mutex_lock(&ctx->lock);
++    ctx->shown_key = target_time;
++    ctx->shown_time = display_time;
++    // A different rate makes the VO ask for it again.
++    bool changed = vsync_interval > 0 &&
++        llabs(vsync_interval - ctx->fb_vsync_interval) > vsync_interval / 1000;
++    if (changed)
++        ctx->fb_vsync_interval = vsync_interval;
++    if (changed && ctx->vo)
++        vo_event(ctx->vo, VO_EVENT_WIN_STATE);
++    mp_mutex_unlock(&ctx->lock);
++}
++
+ uint64_t mpv_render_context_update(mpv_render_context *ctx)
+ {
+     uint64_t res = 0;
+@@ -487,8 +513,10 @@ int mpv_render_context_get_info(mpv_render_context *ctx,
+                 (frame->redraw ? MPV_RENDER_FRAME_INFO_REDRAW : 0) |
+                 (frame->repeat ? MPV_RENDER_FRAME_INFO_REPEAT : 0) |
+                 (frame->display_synced && !frame->redraw ?
+-                    MPV_RENDER_FRAME_INFO_BLOCK_VSYNC : 0);
+-            info->target_time = frame->pts;
++                    MPV_RENDER_FRAME_INFO_BLOCK_VSYNC : 0) |
++                (frame->due > 0 && !frame->redraw ?
++                    MPV_RENDER_FRAME_INFO_VSYNC_DUE : 0);
++            info->target_time = frame->due > 0 && !frame->redraw ? frame->due : frame->pts;
+         }
+         res = 0;
+         break;
+@@ -514,6 +542,9 @@ static bool draw_frame(struct vo *vo, struct vo_frame *frame)
+     }
+     ctx->expected_flip_count = ctx->flip_count + 1;
+     ctx->redrawing = frame->redraw || !frame->current;
++    int64_t key = ctx->redrawing ? 0 : frame->due > 0 ? frame->due : frame->pts;
++    ctx->keyed[ctx->flips % MP_ARRAY_SIZE(ctx->keyed)].key = key;
++    ctx->keyed[ctx->flips % MP_ARRAY_SIZE(ctx->keyed)].flip = ctx->flips;
+     mp_mutex_unlock(&ctx->lock);
+ 
+     update(ctx);
+@@ -570,6 +601,34 @@ done:
+         vo_increment_drop_count(vo, 1);
+     }
+ 
++    ctx->flips += 1;
++
++    mp_mutex_unlock(&ctx->lock);
++}
++
++// Presentation feedback: the last frame the API user reported as displayed,
++// as an age in flips before the one just done.
++static void get_vsync(struct vo *vo, struct vo_vsync_info *info)
++{
++    struct vo_priv *p = vo->priv;
++    struct mpv_render_context *ctx = p->ctx;
++
++    mp_mutex_lock(&ctx->lock);
++    if (ctx->fb_vsync_interval > 0 && ctx->shown_key > 0) {
++        for (int n = 0; n < MP_ARRAY_SIZE(ctx->keyed); n++) {
++            int64_t age = ctx->flips - 1 - ctx->keyed[n].flip;
++            if (ctx->keyed[n].key == ctx->shown_key && age >= 0 &&
++                age < MP_ARRAY_SIZE(ctx->keyed))
++            {
++                info->vsync_duration = ctx->fb_vsync_interval;
++                info->displayed_time = ctx->shown_time;
++                info->displayed_age = age;
++                // The API user times the presents on the vsyncs.
++                info->refresh_kind = VO_REFRESH_FIXED;
++                break;
++            }
++        }
++    }
+     mp_mutex_unlock(&ctx->lock);
+ }
+ 
+@@ -652,6 +711,16 @@ static int control(struct vo *vo, uint32_t request, void *data)
+         mp_mutex_unlock(&ctx->lock);
+         vo->want_redraw = true;
+         return VO_TRUE;
++    case VOCTRL_GET_DISPLAY_FPS: {
++        mp_mutex_lock(&ctx->lock);
++        int64_t interval = ctx->fb_vsync_interval;
++        mp_mutex_unlock(&ctx->lock);
++        if (interval > 0) {
++            *(double *)data = 1e9 / interval;
++            return VO_TRUE;
++        }
++        break;
++    }
+     }
+ 
+     // VOCTRLs to be run on the renderer thread (if possible at all).
+@@ -781,6 +850,7 @@ const struct vo_driver video_out_libmpv = {
+     .get_image_ts = get_image,
+     .draw_frame = draw_frame,
+     .flip_page = flip_page,
++    .get_vsync = get_vsync,
+     .uninit = uninit,
+     .priv_size = sizeof(struct vo_priv),
+ };

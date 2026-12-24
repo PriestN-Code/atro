@@ -1,0 +1,3 @@
+Nunito — The Nunito Project Authors（https://github.com/googlefonts/nunito），SIL OFL 1.1，無 Reserved Font Name。
+來源：Google Fonts 倉庫 ofl/nunito/Nunito[wght].ttf（commit 8c6a9bb）。
+本資料夾字檔由可變字型取 wght=900（Black）固定字重，內部名稱改為「Nunito Black」。

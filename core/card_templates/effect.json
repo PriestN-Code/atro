@@ -1,0 +1,848 @@
+{
+ "_comment": "內建字卡樣板 v2（分類：特效）。schema 見 README.md。名稱／欄位標籤／範例文字都是 key，中文在 strings.zh-TW.json。",
+ "v": 2,
+ "cat": "effect",
+ "name_key": "card.cat.effect",
+ "templates": [
+  {
+   "key": "effect_cyber",
+   "name_key": "tpl.effect_cyber.name",
+   "cat": "effect",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.effect_cyber.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 18,
+     "sample_key": "tpl.effect_cyber.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#00F0FF",
+     "#B84DFF",
+     "#00D9FF"
+    ],
+    [
+     "#7CFF4D",
+     "#00C2FF",
+     "#7CFF4D"
+    ],
+    [
+     "#FF2BD6",
+     "#FFD12B",
+     "#FF2BD6"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "glow",
+       "mode": "outer",
+       "r": 14,
+       "paint": "$p2",
+       "strength": 1
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         90,
+         [
+          [
+           0.0,
+           "$p0"
+          ],
+          [
+           1.0,
+           "$p1"
+          ]
+         ]
+        ]
+       }
+      },
+      {
+       "t": "glow",
+       "mode": "inner",
+       "r": 5,
+       "paint": "#FFFFFF",
+       "strength": 1.4
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 34,
+     "track": 2,
+     "fx": [
+      {
+       "t": "glow",
+       "mode": "outer",
+       "r": 8,
+       "paint": "$p1",
+       "strength": 1
+      },
+      {
+       "t": "fill",
+       "paint": "#E8DDFF"
+      }
+     ],
+     "upper": true
+    },
+    {
+     "id": "underline",
+     "type": "shape",
+     "shape": "speedLines",
+     "p": {
+      "n": 1,
+      "y": 64,
+      "x0": 0.0,
+      "x1": 1.0,
+      "lw": 3
+     },
+     "box": {
+      "to": "title",
+      "rect": [
+       0,
+       1,
+       1,
+       0
+      ]
+     },
+     "fx": [],
+     "roles": {
+      "line": "$p0"
+     },
+     "alpha": 0.8
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:6,6",
+    "r1:7,6",
+    "r1:8,6"
+   ]
+  },
+  {
+   "key": "effect_glitch",
+   "name_key": "tpl.effect_glitch.name",
+   "cat": "effect",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.effect_glitch.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#00E5FF",
+     "#FF2BD6",
+     "#F4F4F4"
+    ],
+    [
+     "#7CFF4D",
+     "#FF3D3D",
+     "#FFFFFF"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 104,
+     "track": 2,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": -5,
+       "dy": 0,
+       "paint": "$p0",
+       "alpha": 0.85
+      },
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 5,
+       "dy": 2,
+       "paint": "$p1",
+       "alpha": 0.85
+      },
+      {
+       "t": "chroma",
+       "dx": 2,
+       "a": "$p0",
+       "b": "$p1"
+      },
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ]
+    },
+    {
+     "id": "scan1",
+     "type": "shape",
+     "shape": "speedLines",
+     "p": {
+      "n": 1,
+      "y": 30,
+      "x0": -0.06,
+      "x1": 0.3,
+      "lw": 3
+     },
+     "box": {
+      "to": "title",
+      "rect": [
+       0,
+       0,
+       1,
+       1
+      ]
+     },
+     "fx": [],
+     "roles": {
+      "line": "$p0"
+     },
+     "alpha": 0.8
+    },
+    {
+     "id": "scan2",
+     "type": "shape",
+     "shape": "speedLines",
+     "p": {
+      "n": 1,
+      "y": 82,
+      "x0": 0.7,
+      "x1": 1.06,
+      "lw": 3
+     },
+     "box": {
+      "to": "title",
+      "rect": [
+       0,
+       0,
+       1,
+       1
+      ]
+     },
+     "fx": [],
+     "roles": {
+      "line": "$p1"
+     },
+     "alpha": 0.8
+    }
+   ],
+   "fx": {
+    "in": "fade",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:6,7",
+    "r1:7,7",
+    "r1:8,7",
+    "r1:9,6",
+    "r1:8,6~"
+   ],
+   "_note": "第一期是靜態錯位；動態切片（第三期）。"
+  },
+  {
+   "key": "effect_pixel",
+   "name_key": "tpl.effect_pixel.name",
+   "cat": "effect",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.effect_pixel.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 12,
+     "sample_key": "tpl.effect_pixel.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#111111",
+     "#FF3D6E"
+    ],
+    [
+     "#0A1A2A",
+     "#3DF2FF",
+     "#7CFF4D"
+    ],
+    [
+     "#1A0A2A",
+     "#FF5EDB",
+     "#FFD12B"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "pixel",
+     "p": {
+      "px": 8,
+      "n": 2,
+      "tail": {
+       "pos": 0.27,
+       "n": 3,
+       "px": 12
+      }
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       54,
+       26
+      ]
+     },
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "$p1"
+      },
+      {
+       "t": "fill",
+       "paint": "$p0"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "cubic-11",
+     "size": 92,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "cubic-11",
+     "size": 38,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ],
+     "upper": true
+    },
+    {
+     "id": "pixel_heart",
+     "type": "sticker",
+     "src": "b:pixel_heart",
+     "size": 48,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.96,
+       0.04
+      ]
+     },
+     "colors": {
+      "c": "$p2"
+     }
+    }
+   ],
+   "fx": {
+    "in": "type",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:11",
+    "r1:6,8~",
+    "r1:7,8~",
+    "r1:8,8~",
+    "r1:9,7~"
+   ],
+   "_note": "palette 2／3 是深底＋霓虹線，接近 ref100 X8 像素風。"
+  },
+  {
+   "key": "effect_variety",
+   "name_key": "tpl.effect_variety.name",
+   "cat": "effect",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.effect_variety.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#6A2BD6",
+     "#FF3D6E",
+     "#2B0F4A"
+    ],
+    [
+     "#E5262E",
+     "#FFB21A",
+     "#3A0A0A"
+    ],
+    [
+     "#0F7BFF",
+     "#3DF2FF",
+     "#0A1A40"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "capsule",
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       40,
+       14
+      ]
+     },
+     "fx": [
+      {
+       "t": "glow",
+       "mode": "outer",
+       "r": 10,
+       "paint": "$p1",
+       "strength": 1
+      },
+      {
+       "t": "stroke",
+       "w": 3,
+       "paint": "$p1",
+       "pos": "center"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 7,
+       "dy": 8,
+       "paint": "$p2",
+       "alpha": 1
+      },
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "#FFFFFF"
+      },
+      {
+       "t": "stroke",
+       "w": 7,
+       "paint": "$p0"
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         180,
+         [
+          [
+           0.0,
+           "#FFE45C"
+          ],
+          [
+           0.5,
+           "#FF8A3D"
+          ],
+          [
+           1.0,
+           "$p1"
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:7,9",
+    "r1:9,9",
+    "r1:10,6"
+   ]
+  },
+  {
+   "key": "effect_gold",
+   "name_key": "tpl.effect_gold.name",
+   "cat": "effect",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.effect_gold.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 12,
+     "sample_key": "tpl.effect_gold.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#F3D58E",
+     "#C99A3E",
+     "#6E5016",
+     "#2A1C08"
+    ],
+    [
+     "#E6E8EC",
+     "#9EA3AB",
+     "#4A4F57",
+     "#1A1C20"
+    ],
+    [
+     "#F2B8A0",
+     "#B8735A",
+     "#6A3A28",
+     "#2A140C"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 4,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "plaque",
+     "p": {
+      "r": 20,
+      "inset": 9
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       70,
+       26
+      ]
+     },
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "soft",
+       "dx": 0,
+       "dy": 6,
+       "blur": 12,
+       "paint": "#000000",
+       "alpha": 0.45
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         160,
+         [
+          [
+           0.0,
+           "$p0"
+          ],
+          [
+           0.333,
+           "$p1"
+          ],
+          [
+           0.667,
+           "$p0"
+          ],
+          [
+           1.0,
+           "$p1"
+          ]
+         ]
+        ]
+       }
+      }
+     ],
+     "roles": {
+      "line": "$p2"
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p3"
+      },
+      {
+       "t": "bevel",
+       "d": 1.5,
+       "blur": 1
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p3"
+      }
+     ],
+     "upper": true
+    },
+    {
+     "id": "rivet_l",
+     "type": "sticker",
+     "src": "b:rivet",
+     "size": 22,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.04,
+       0.5
+      ]
+     },
+     "colors": {
+      "c": "$p0",
+      "c2": "$p2"
+     }
+    },
+    {
+     "id": "rivet_r",
+     "type": "sticker",
+     "src": "b:rivet",
+     "size": 22,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.96,
+       0.5
+      ]
+     },
+     "colors": {
+      "c": "$p0",
+      "c2": "$p2"
+     }
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:22"
+   ]
+  },
+  {
+   "key": "effect_hud",
+   "name_key": "tpl.effect_hud.name",
+   "cat": "effect",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.effect_hud.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.effect_hud.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#163058",
+     "#9CC8FF"
+    ],
+    [
+     "#0E2A1E",
+     "#7CFFB0"
+    ],
+    [
+     "#2A0E2A",
+     "#FF9CF0"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "hud",
+     "p": {
+      "c": 22,
+      "br": 54
+     },
+     "fit": {
+      "to": [
+       "title",
+       "sub"
+      ],
+      "pad": [
+       56,
+       34
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "$p0",
+       "alpha": 0.92
+      }
+     ],
+     "roles": {
+      "line": "$p1"
+     },
+     "tex": {
+      "src": "gen:grid",
+      "blend": "source-over",
+      "alpha": 1
+     }
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "noto-sans-tc-black",
+     "size": 96,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 40,
+     "track": 2,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ],
+     "upper": true
+    }
+   ],
+   "fx": {
+    "in": "fade",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r2:6",
+    "r1:5,6~",
+    "r1:3,6~"
+   ]
+  }
+ ]
+}

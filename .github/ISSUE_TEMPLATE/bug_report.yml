@@ -1,0 +1,37 @@
+name: 回報問題 Bug report
+description: Atro 壞掉、當機或結果不對。Something is broken or wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ **這裡是公開的。請不要貼隱私、個資或素材**：影片／音檔／逐字稿內容、客戶或來賓姓名、信箱、帳號、金鑰、完整個人路徑（貼記錄檔前請先刪掉使用者名稱與素材路徑）。
+        ⚠️ **This is public. Do not paste private data or media** — no footage/audio/transcripts, names, emails, tokens or full personal paths. Redact logs first.
+        資安問題請看 SECURITY.md，不要開 Issue。Security issues: see SECURITY.md, do not file here.
+  - type: input
+    id: version
+    attributes:
+      label: Atro 版本 Version
+      description: 「關於」畫面裡的版本號。 Shown in the About screen.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 作業系統 OS
+      placeholder: macOS 15 / Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 發生什麼事 What happened
+      description: 你做了什麼、預期什麼、實際看到什麼。 Steps, expected, actual.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 錯誤訊息（選填）Error text (optional)
+      description: 只貼相關幾行，並先刪掉個人資訊。 Only the relevant lines, redacted.
+      render: text

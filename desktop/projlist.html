@@ -1,0 +1,94 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="theme.css">
+<style>
+/* 專案清單（projswitch D，2026-12-18）：「專案 › 關閉專案」蓋滿視窗的一層；專案其實還掛著，Esc／左上箭頭回去。
+   顏色全用 theme.css token；文字全在語言檔（plist.*）；按鈕 icon 優先、說明收進小問號。 */
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; font-size: 14px; line-height: 1.5; overflow: hidden; }
+body { -webkit-user-select: none; user-select: none; }
+.wrap { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 28px 24px 20px; gap: 14px; }
+.bar { width: min(760px, 100%); display: flex; align-items: center; gap: 8px; }
+.bar h1 { margin: 0 4px 0 0; font-size: 18px; font-weight: 600; letter-spacing: .04em; flex: none; }
+.ib { flex: none; position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--text2); background: transparent; border: 1px solid var(--line2); border-radius: 6px; cursor: pointer; }
+.ib:hover { color: var(--ink); border-color: var(--accent); }
+.ib:focus-visible, .row:focus-visible, #q:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ib svg { width: 16px; height: 16px; }
+#q { flex: 1 1 auto; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 10px; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line2); border-radius: 6px; -webkit-user-select: text; user-select: text; }
+.qm { position: relative; }
+.qm .qt { position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-tooltip); width: max-content; max-width: 280px; padding: 8px 10px; font-size: 13.5px; line-height: 1.5; text-align: left; white-space: normal; color: var(--ink); background: var(--pop); border: 1px solid var(--line2); border-radius: 6px; }
+.qm .qt[hidden] { display: none; }
+#list { width: min(760px, 100%); flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; padding: 10px 14px; text-align: left; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.row:hover, .row.on { border-color: var(--accent); }
+.row .nm { font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .sub { grid-column: 1; font-size: 12.5px; color: var(--text2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .tags { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text2); }
+.tag { padding: 1px 8px; border: 1px solid var(--line2); border-radius: 10px; white-space: nowrap; }
+.tag.cur { color: var(--accent); border-color: var(--accent); }
+.tag.run { color: var(--ink); }
+.row.miss { opacity: .6; }
+.msg { padding: 28px 0; text-align: center; color: var(--text2); }
+</style></head>
+<body>
+<div class="wrap" data-layer="modal">
+  <div class="bar">
+    <button type="button" class="ib" id="back"></button>
+    <h1 id="ttl"></h1>
+    <input id="q" type="search" autocomplete="off" spellcheck="false">
+    <button type="button" class="ib" id="fold"></button>
+    <button type="button" class="ib" id="nw"></button>
+    <span class="qm"><button type="button" class="ib" id="hq"></button><span class="qt" id="ht" role="tooltip" hidden></span></span>
+  </div>
+  <div id="list" role="listbox"></div>
+</div>
+<script>
+const LANG = (() => { try { const v = localStorage.getItem('kiri-lang'); const U = (window.APP && window.APP.locale && window.APP.locale.user) || []; return v === 'en' || v === 'ja' || U.includes(v) ? v : 'zh'; } catch (e) { return 'zh'; } })();
+const LC0 = (window.APP && window.APP.locale) || { t: k => k };
+const t = (k, p) => LC0.t(k, p, LANG);
+const SV = inner => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + inner + '</svg>';
+const IC = { back: SV('<path d="M10 3 5 8l5 5"/>'), fold: SV('<path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/>'), nw: SV('<path d="M8 3v10M3 8h10"/>'), help: SV('<circle cx="8" cy="8" r="6"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.3-.8.6-.8 1.2M8 11.4v.2"/>') };
+const $ = id => document.getElementById(id), LAY = { talk: 'bootpage.talk.nm', reel: 'bootpage.reel.nm', sub: 'bootpage.sub.nm' };
+let data = { items: [], current: '' }, flow = '', sel = -1, shown = [];
+function fmt(s) { return s ? String(s).slice(0, 10) : ''; }
+function paint() {
+  const q = $('q').value.trim().toLowerCase(), L = $('list'); L.textContent = '';
+  shown = (data.items || []).filter(i => !q || (i.name + ' ' + i.folder + ' ' + i.path).toLowerCase().includes(q));
+  if (!shown.length) { const d = document.createElement('div'); d.className = 'msg'; d.textContent = q ? t('plist.noMatch', { q: $('q').value.trim() }) : t('plist.empty'); L.appendChild(d); return; }
+  shown.forEach((i, n) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'row' + (i.missing || (!i.updated && !i.layout) ? ' miss' : '') + (n === sel ? ' on' : ''); b.dataset.p = i.path; b.setAttribute('role', 'option');
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = i.name; nm.title = i.path;
+    const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = [i.layout && LAY[i.layout] ? t(LAY[i.layout]) : '', i.folder, fmt(i.updated || i.opened)].filter(Boolean).join(' · ');
+    const tg = document.createElement('span'); tg.className = 'tags';
+    if (i.current) { const c = document.createElement('span'); c.className = 'tag cur'; c.textContent = t('plist.current'); tg.appendChild(c); if (flow) { const r = document.createElement('span'); r.className = 'tag run'; r.textContent = t('plist.analyzing'); tg.appendChild(r); } }
+    b.append(nm, sub, tg); b.addEventListener('click', () => open(i)); L.appendChild(b);
+  });
+}
+function open(i) { if (i.current) { APP.call('plist_close'); return; } APP.call('plist_open', { path: i.path }); }
+async function load() { try { const r = await APP.call('plist_data'); data = r || data; flow = (r && r.flow) || ''; } catch (e) {} paint(); }
+function init() {
+  $('ttl').textContent = t('plist.title'); $('q').placeholder = t('plist.search'); $('q').setAttribute('aria-label', t('plist.search'));
+  const lab = (id, ic, key) => { const b = $(id); b.innerHTML = ic; b.setAttribute('aria-label', key); b.title = key; };
+  lab('back', IC.back, t('plist.backAria')); lab('fold', IC.fold, t('plist.openFolder')); lab('nw', IC.nw, t('plist.new')); lab('hq', IC.help, t('plist.helpAria'));
+  $('ht').textContent = t('plist.help');
+  $('back').addEventListener('click', () => APP.call('plist_close'));
+  $('fold').addEventListener('click', () => APP.call('plist_folder'));
+  $('nw').addEventListener('click', () => APP.call('plist_new'));
+  const h = v => { $('ht').hidden = !v; }; $('hq').addEventListener('mouseenter', () => h(true)); $('hq').addEventListener('mouseleave', () => h(false)); $('hq').addEventListener('focus', () => h(true)); $('hq').addEventListener('blur', () => h(false));
+  $('q').addEventListener('input', () => { sel = -1; paint(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); APP.call('plist_close'); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!shown.length) return; sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length; paint(); const r = document.querySelector('.row.on'); if (r) r.scrollIntoView({ block: 'nearest' }); return; }
+    if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); open(shown[sel]); }
+  });
+  APP.on('theme', d => { document.documentElement.dataset.theme = /^(dark|black|bluegray)$/.test(d) ? d : d === true ? 'black' : 'dark'; });
+  APP.on('plist_show', () => { $('q').value = ''; sel = -1; load().then(() => APP.call('plist_ready')); $('q').focus(); });
+  window.__plist = { rows: () => shown.map(i => i.name), open: p => { const i = shown.find(x => x.path === p) || data.items.find(x => x.path === p); if (i) open(i); }, state: () => ({ n: shown.length, flow, cur: data.current }) };
+}
+(async () => {
+  let th = 'dark'; try { th = (await APP.call('plist_data')).dark; } catch (e) {}
+  document.documentElement.dataset.theme = /^(dark|black|bluegray)$/.test(th) ? th : th === true ? 'black' : 'dark';
+  init(); await load(); $('q').focus();
+  APP.call('plist_ready').catch(() => {});
+})();
+</script>
+</body></html>

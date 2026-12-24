@@ -1,0 +1,13 @@
+{
+ "_說明": "AI 找素材（aifetch，2026-12-01 作者批准）：免費素材站白名單（WebFetch 直接放行、抓素材不用另外問）與下載上限。網域＝主機名稱本身或它的子網域都算；Claude Code 的 WebFetch(domain:…) 規則逐一列 hosts。改這一份就好（desktop/webfetch.js 讀）。",
+ "sites": [
+  { "name": "Unsplash", "hosts": ["unsplash.com", "images.unsplash.com", "plus.unsplash.com"] },
+  { "name": "Pexels", "hosts": ["pexels.com", "www.pexels.com", "images.pexels.com", "videos.pexels.com"] },
+  { "name": "Pixabay", "hosts": ["pixabay.com", "cdn.pixabay.com"] },
+  { "name": "Wikimedia Commons", "hosts": ["commons.wikimedia.org", "upload.wikimedia.org"] },
+  { "name": "Openverse", "hosts": ["openverse.org", "api.openverse.org", "openverse.engineering"] },
+  { "name": "Freesound", "hosts": ["freesound.org", "cdn.freesound.org"] },
+  { "name": "NASA", "hosts": ["nasa.gov", "www.nasa.gov", "images.nasa.gov", "images-assets.nasa.gov", "svs.gsfc.nasa.gov"] }
+ ],
+ "limits": { "file_mb": 200, "session_mb": 1024, "redirects": 5, "timeout_s": 120 }
+}

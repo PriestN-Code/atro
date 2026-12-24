@@ -1,0 +1,375 @@
+以下為非單純 MIT／Apache-2.0 授權相依的授權檔（取自各 crate 原始碼套件）。BSD 條款要求二進位散布時文件中重現版權聲明。
+
+
+======== ogg 0.8.0（BSD-3-Clause）— LICENSE ========
+NOTE:
+The full list of contributors can be obtained by looking
+at the VCS log (originally, this crate was git versioned,
+there you can do "git shortlog -sn" for this task).
+
+License text
+------------
+Copyright (c) 2016-2017 est31 <MTest31@outlook.com> and contributors
+Copyright (c) 2002-2015 Xiph.org Foundation
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+- Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+- Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+- Neither the name of the Xiph.org Foundation nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE FOUNDATION
+OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+======== tiny-keccak 2.0.2（CC0-1.0）— LICENSE ========
+Creative Commons Legal Code
+
+CC0 1.0 Universal
+
+    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
+    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
+    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS
+    INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES
+    REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS
+    PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM
+    THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED
+    HEREUNDER.
+
+Statement of Purpose
+
+The laws of most jurisdictions throughout the world automatically confer
+exclusive Copyright and Related Rights (defined below) upon the creator
+and subsequent owner(s) (each and all, an "owner") of an original work of
+authorship and/or a database (each, a "Work").
+
+Certain owners wish to permanently relinquish those rights to a Work for
+the purpose of contributing to a commons of creative, cultural and
+scientific works ("Commons") that the public can reliably and without fear
+of later claims of infringement build upon, modify, incorporate in other
+works, reuse and redistribute as freely as possible in any form whatsoever
+and for any purposes, including without limitation commercial purposes.
+These owners may contribute to the Commons to promote the ideal of a free
+culture and the further production of creative, cultural and scientific
+works, or to gain reputation or greater distribution for their Work in
+part through the use and efforts of others.
+
+For these and/or other purposes and motivations, and without any
+expectation of additional consideration or compensation, the person
+associating CC0 with a Work (the "Affirmer"), to the extent that he or she
+is an owner of Copyright and Related Rights in the Work, voluntarily
+elects to apply CC0 to the Work and publicly distribute the Work under its
+terms, with knowledge of his or her Copyright and Related Rights in the
+Work and the meaning and intended legal effect of CC0 on those rights.
+
+1. Copyright and Related Rights. A Work made available under CC0 may be
+protected by copyright and related or neighboring rights ("Copyright and
+Related Rights"). Copyright and Related Rights include, but are not
+limited to, the following:
+
+  i. the right to reproduce, adapt, distribute, perform, display,
+     communicate, and translate a Work;
+ ii. moral rights retained by the original author(s) and/or performer(s);
+iii. publicity and privacy rights pertaining to a person's image or
+     likeness depicted in a Work;
+ iv. rights protecting against unfair competition in regards to a Work,
+     subject to the limitations in paragraph 4(a), below;
+  v. rights protecting the extraction, dissemination, use and reuse of data
+     in a Work;
+ vi. database rights (such as those arising under Directive 96/9/EC of the
+     European Parliament and of the Council of 11 March 1996 on the legal
+     protection of databases, and under any national implementation
+     thereof, including any amended or successor version of such
+     directive); and
+vii. other similar, equivalent or corresponding rights throughout the
+     world based on applicable law or treaty, and any national
+     implementations thereof.
+
+2. Waiver. To the greatest extent permitted by, but not in contravention
+of, applicable law, Affirmer hereby overtly, fully, permanently,
+irrevocably and unconditionally waives, abandons, and surrenders all of
+Affirmer's Copyright and Related Rights and associated claims and causes
+of action, whether now known or unknown (including existing as well as
+future claims and causes of action), in the Work (i) in all territories
+worldwide, (ii) for the maximum duration provided by applicable law or
+treaty (including future time extensions), (iii) in any current or future
+medium and for any number of copies, and (iv) for any purpose whatsoever,
+including without limitation commercial, advertising or promotional
+purposes (the "Waiver"). Affirmer makes the Waiver for the benefit of each
+member of the public at large and to the detriment of Affirmer's heirs and
+successors, fully intending that such Waiver shall not be subject to
+revocation, rescission, cancellation, termination, or any other legal or
+equitable action to disrupt the quiet enjoyment of the Work by the public
+as contemplated by Affirmer's express Statement of Purpose.
+
+3. Public License Fallback. Should any part of the Waiver for any reason
+be judged legally invalid or ineffective under applicable law, then the
+Waiver shall be preserved to the maximum extent permitted taking into
+account Affirmer's express Statement of Purpose. In addition, to the
+extent the Waiver is so judged Affirmer hereby grants to each affected
+person a royalty-free, non transferable, non sublicensable, non exclusive,
+irrevocable and unconditional license to exercise Affirmer's Copyright and
+Related Rights in the Work (i) in all territories worldwide, (ii) for the
+maximum duration provided by applicable law or treaty (including future
+time extensions), (iii) in any current or future medium and for any number
+of copies, and (iv) for any purpose whatsoever, including without
+limitation commercial, advertising or promotional purposes (the
+"License"). The License shall be deemed effective as of the date CC0 was
+applied by Affirmer to the Work. Should any part of the License for any
+reason be judged legally invalid or ineffective under applicable law, such
+partial invalidity or ineffectiveness shall not invalidate the remainder
+of the License, and in such case Affirmer hereby affirms that he or she
+will not (i) exercise any of his or her remaining Copyright and Related
+Rights in the Work or (ii) assert any associated claims and causes of
+action with respect to the Work, in either case contrary to Affirmer's
+express Statement of Purpose.
+
+4. Limitations and Disclaimers.
+
+ a. No trademark or patent rights held by Affirmer are waived, abandoned,
+    surrendered, licensed or otherwise affected by this document.
+ b. Affirmer offers the Work as-is and makes no representations or
+    warranties of any kind concerning the Work, express, implied,
+    statutory or otherwise, including without limitation warranties of
+    title, merchantability, fitness for a particular purpose, non
+    infringement, or the absence of latent or other defects, accuracy, or
+    the present or absence of errors, whether or not discoverable, all to
+    the greatest extent permissible under applicable law.
+ c. Affirmer disclaims responsibility for clearing rights of other persons
+    that may apply to the Work or any use thereof, including without
+    limitation any person's Copyright and Related Rights in the Work.
+    Further, Affirmer disclaims responsibility for obtaining any necessary
+    consents, permissions or other rights required for any use of the
+    Work.
+ d. Affirmer understands and acknowledges that Creative Commons is not a
+    party to this document and has no duty or obligation with respect to
+    this CC0 or use of the Work.
+
+
+======== unicode-ident 1.0.12（(MIT OR Apache-2.0) AND Unicode-DFS-2016）— LICENSE-UNICODE ========
+UNICODE, INC. LICENSE AGREEMENT - DATA FILES AND SOFTWARE
+
+See Terms of Use <https://www.unicode.org/copyright.html>
+for definitions of Unicode Inc.’s Data Files and Software.
+
+NOTICE TO USER: Carefully read the following legal agreement.
+BY DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING UNICODE INC.'S
+DATA FILES ("DATA FILES"), AND/OR SOFTWARE ("SOFTWARE"),
+YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT.
+IF YOU DO NOT AGREE, DO NOT DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE
+THE DATA FILES OR SOFTWARE.
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2022 Unicode, Inc. All rights reserved.
+Distributed under the Terms of Use in https://www.unicode.org/copyright.html.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Unicode data files and any associated documentation
+(the "Data Files") or Unicode software and any associated documentation
+(the "Software") to deal in the Data Files or Software
+without restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, and/or sell copies of
+the Data Files or Software, and to permit persons to whom the Data Files
+or Software are furnished to do so, provided that either
+(a) this copyright and permission notice appear with all copies
+of the Data Files or Software, or
+(b) this copyright and permission notice appear in associated
+Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT OF THIRD PARTY RIGHTS.
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS
+NOTICE BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL
+DAMAGES, OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,
+DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THE DATA FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder
+shall not be used in advertising or otherwise to promote the sale,
+use or other dealings in these Data Files or Software without prior
+written authorization of the copyright holder.
+
+
+======== zerocopy 0.7.33（BSD-2-Clause OR Apache-2.0 OR MIT）— LICENSE-BSD ========
+Copyright 2019 The Fuchsia Authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+======== 各相依的版權行（MIT／Apache-2.0 等寬鬆授權要求保留；2026-12-09 自各 crate 原始碼套件的授權檔抽出）========
+授權條款全文：MIT 見 LICENSE-MIT、Apache-2.0 見 LICENSE-APACHE（條文相同，只有版權人不同）。
+
+- addr2line-0.21.0：Copyright (c) 2016-2018 The gimli Developers
+- adler-1.0.2：Copyright (C) Jonas Schievink <jonasschievink@gmail.com>
+- ahash-0.8.11：Copyright (c) 2018 Tom Kaitchuck
+- aho-corasick-1.1.3：Copyright (c) 2015 Andrew Gallant
+- anstream-0.6.14：Copyright (c) Individual contributors
+- anstyle-1.0.7：Copyright (c) 2022 The rust-cli Developers
+- anstyle-parse-0.2.4：Copyright (c) 2016 Joe Wilm and individual contributors
+- anstyle-query-1.0.3：Copyright (c) Individual contributors
+- anstyle-wincon-3.0.3：Copyright (c) 2015 Josh Triplett, 2022 The rust-cli Developers
+- backtrace-0.3.71：Copyright (c) 2014 Alex Crichton
+- bit-set-0.5.3：Copyright (c) 2016 The Rust Project Developers
+- bit-vec-0.6.3：Copyright (c) 2015 The Rust Project Developers
+- bitflags-2.13.2：Copyright (c) 2014 The Rust Project Developers
+- byteorder-1.5.0：Copyright (c) 2015 Andrew Gallant
+- bytes-1.6.0：Copyright (c) 2018 Carl Lerche
+- cfg-if-1.0.0：Copyright (c) 2014 Alex Crichton
+- clap-4.5.4：Copyright (c) Individual contributors
+- clap_builder-4.5.2：Copyright (c) 2015-2022 Kevin B. Knapp and Clap Contributors
+- clap_derive-4.5.4：Copyright (c) 2015-2022 Kevin B. Knapp and Clap Contributors
+- clap_lex-0.7.0：Copyright (c) 2015-2022 Kevin B. Knapp and Clap Contributors
+- colorchoice-1.0.1：Copyright (c) Individual contributors
+- const-random-0.1.18：Copyright (c) 2016 Amanieu d'Antras
+- const-random-macro-0.1.16：Copyright (c) 2016 Amanieu d'Antras
+- crc32fast-1.4.0：Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
+- crossbeam-channel-0.5.12：Copyright (c) 2019 The Crossbeam Project Developers；COPYRIGHT AND/OR OTHER APPLICABLE LAW. ANY USE OF THE WORK OTHER THAN AS；copyright protection under copyright law or other applicable laws.；Copyright (c) 2009 The Go Authors. All rights reserved.
+- crossbeam-utils-0.8.19：Copyright (c) 2019 The Crossbeam Project Developers
+- ctrlc-3.4.4：Copyright 2017 CtrlC developers
+- derive-new-0.5.9：Copyright (c) 2017-2021 nrc (Nick Cameron) and the derive-new contributors
+- dlv-list-0.5.2：Copyright (c) 2022 Scott Godwin
+- downcast-rs-1.2.1：Copyright (c) 2020 Ashish Myles and contributors
+- either-1.11.0：Copyright (c) 2015
+- env_filter-0.1.0：Copyright (c) Individual contributors
+- env_logger-0.11.3：Copyright (c) Individual contributors
+- errno-0.3.15：Copyright (c) 2014 Chris Wong
+- filetime-0.2.23：Copyright (c) 2014 Alex Crichton
+- flate2-1.0.30：Copyright (c) 2014 Alex Crichton
+- getrandom-0.2.14：Copyright (c) 2018-2024 The rust-random Project Developers；Copyright (c) 2014 The Rust Project Developers
+- gimli-0.28.1：Copyright (c) 2015 The Rust Project Developers
+- hashbrown-0.14.5：Copyright (c) 2016 Amanieu d'Antras
+- heck-0.5.0：Copyright (c) 2015 The Rust Project Developers
+- humantime-2.1.0：Copyright (c) 2016 The humantime Developers；Copyright (c) 2016 Pyfisch；Copyright © 2005-2013 Rich Felker
+- is_terminal_polyfill-1.70.0：Copyright (c) Individual contributors
+- itertools-0.10.5：Copyright (c) 2015
+- itertools-0.12.1：Copyright (c) 2015
+- lazy_static-1.4.0：Copyright (c) 2010 The Rust Project Developers
+- lewton-0.10.2：Copyright (c) 2016 est31 <MTest31@outlook.com> and contributors
+- libc-0.2.191：Copyright (c) The Rust Project Developers
+- libm-0.2.8：Copyright (c) 2018 Jorge Aparicio
+- log-0.4.21：Copyright (c) 2014 The Rust Project Developers
+- maplit-1.0.2：Copyright (c) 2015
+- matrixmultiply-0.3.8：Copyright (c) 2016 - 2023 Ulrik Sverdrup "bluss"；Copyright (c) 2021 DutchGhost [constparse.rs]
+- memchr-2.7.2：Copyright (c) 2015 Andrew Gallant
+- memmap2-0.9.4：Copyright [2015] [Dan Burkert]；Copyright (c) 2020 Yevhenii Reizner；Copyright (c) 2015 Dan Burkert
+- minimal-lexical-0.2.1：Copyright (c) 2009 The Go Authors. All rights reserved.
+- miniz_oxide-0.7.2：Copyright (c) 2017 Frommi；Copyright (c) 2020 Frommi
+- ndarray-0.15.6：Copyright (c) 2015 - 2021 Ulrik Sverdrup "bluss",
+- ndarray-rand-0.14.0：Copyright (c) 2015 - 2018 Ulrik Sverdrup "bluss",
+- nix-0.28.0：Copyright (c) 2015 Carl Lerche + nix-rust Authors
+- nom-7.1.3：Copyright (c) 2014-2019 Geoffroy Couprie
+- num-complex-0.4.5：Copyright (c) 2014 The Rust Project Developers
+- num-integer-0.1.46：Copyright (c) 2014 The Rust Project Developers
+- num-traits-0.2.19：Copyright (c) 2014 The Rust Project Developers
+- object-0.32.2：Copyright (c) 2015 The Gimli Developers
+- ogg-0.8.0：Copyright (c) 2016-2017 est31 <MTest31@outlook.com> and contributors；Copyright (c) 2002-2015 Xiph.org Foundation
+- ordered-multimap-0.7.3：Copyright (c) 2018 sgodwincs
+- ppv-lite86-0.2.17：Copyright 2019 The CryptoCorrosion Contributors；Copyright (c) 2019 The CryptoCorrosion Contributors
+- primal-check-0.3.3：Copyright (c) 2014 Huon Wilson
+- rand-0.8.5：Copyrights in the Rand project are retained by their contributors. No；copyright assignment is required to contribute to the Rand project.；Copyright 2018 Developers of the Rand project；Copyright (c) 2014 The Rust Project Developers
+- rand_chacha-0.3.1：Copyrights in the Rand project are retained by their contributors. No；copyright assignment is required to contribute to the Rand project.；Copyright 2018 Developers of the Rand project；Copyright (c) 2014 The Rust Project Developers
+- rand_core-0.6.4：Copyrights in the Rand project are retained by their contributors. No；copyright assignment is required to contribute to the Rand project.；Copyright 2018 Developers of the Rand project；Copyright (c) 2014 The Rust Project Developers
+- rand_distr-0.4.3：Copyrights in the Rand project are retained by their contributors. No；copyright assignment is required to contribute to the Rand project.；Copyright 2018 Developers of the Rand project
+- rawpointer-0.2.1：Copyright (c) 2015
+- regex-1.10.4：Copyright (c) 2014 The Rust Project Developers
+- regex-automata-0.4.6：Copyright (c) 2014 The Rust Project Developers
+- regex-syntax-0.8.3：Copyright (c) 2014 The Rust Project Developers
+- rubato-0.14.1：Copyright (c) 2020 Henrik Enquist
+- rust-ini-0.21.0：Copyright (c) 2014 Y. T. CHUNG
+- rustc-demangle-0.1.23：Copyright (c) 2014 Alex Crichton
+- rustfft-6.2.0：Copyright (c) 2015 The RustFFT Developers
+- rustix-0.38.34：Copyrights in the `rustix` project are retained by their contributors.
+- same-file-1.0.6：Copyright (c) 2017 Andrew Gallant
+- scan_fmt-0.2.6：Copyright (c) 2015 wlentz
+- smallvec-1.13.2：Copyright (c) 2018 The Servo Project Developers
+- strength_reduce-0.2.4：Copyright (c) 2015 The RustFFT Developers
+- string-interner-0.15.0：Copyright 2020 Robin Freyler；Copyright (c) 2020 by Robin Freyler
+- strsim-0.11.1：Copyright (c) 2015 Danny Guo；Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>；Copyright (c) 2018 Akash Kurdekar
+- tar-0.4.40：Copyright (c) 2014 Alex Crichton
+- tinyvec-1.6.0：Copyright (c) 2019 Daniel "Lokathor" Gee.
+- tinyvec_macros-0.1.1：Copyright 2020 Tomasz "Soveu" Marx；Copyright (c) 2020 Soveu；(C) 2020 Tomasz "Soveu" Marx
+- transpose-0.2.3：Copyright 2022 The transpose developers；Copyright (c) 2022 The transpose Developers
+- trim-in-place-0.1.7：Copyright (c) 2020 magiclen.org (Ron Li)
+- unicode-ident-1.0.12：COPYRIGHT AND PERMISSION NOTICE；Copyright © 1991-2022 Unicode, Inc. All rights reserved.
+- utf8parse-0.2.1：Copyright (c) 2016 Joe Wilm
+- walkdir-2.5.0：Copyright (c) 2015 Andrew Gallant
+- winapi-util-0.1.8：Copyright (c) 2017 Andrew Gallant
+- windows-sys-0.52.0：Copyright (c) Microsoft Corporation.
+- windows-targets-0.52.5：Copyright (c) Microsoft Corporation.
+- windows_x86_64_gnu-0.52.5：Copyright (c) Microsoft Corporation.
+- xattr-1.3.1：Copyright (c) 2015 Steven Allen
+- zerocopy-0.7.33：Copyright 2023 The Fuchsia Authors；Copyright 2019 The Fuchsia Authors.
+
+（以下 crate 的授權檔沒有寫具名版權行，依其 Cargo.toml authors 與 LICENSE 原文；授權條款全文見 LICENSE-MIT／LICENSE-APACHE）
+- anyhow-1.0.82（作者：David Tolnay）
+- claxon-0.4.3（作者：Ruud van Asseldonk）
+- crunchy-0.2.2（作者：Vurich）
+- dyn-clone-1.0.17（作者：David Tolnay）
+- half-2.4.1（作者：Kathryn Long）
+- hound-3.5.1（作者：Ruud van Asseldonk）
+- once_cell-1.19.0（作者：Aleksey Kladov）
+- paste-1.0.14（作者：David Tolnay）
+- proc-macro2-1.0.107（作者：David Tolnay、Alex Crichton）
+- prost-0.11.9（作者：Dan Burkert、Lucio Franco）
+- prost-derive-0.11.9（作者：Dan Burkert、Lucio Franco、Tokio Contributors）
+- quote-1.0.36（作者：David Tolnay）
+- realfft-3.3.0（作者：HEnquist）
+- serde-1.0.200（作者：Erick Tryzelaar、David Tolnay）
+- syn-1.0.109（作者：David Tolnay）
+- syn-2.0.60（作者：David Tolnay）
+- thiserror-1.0.59（作者：David Tolnay）
+- thiserror-impl-1.0.59（作者：David Tolnay）
+- tiny-keccak-2.0.2（作者：debris）
+- tract-core-0.21.4（作者：Mathieu Poumeyrol）
+- tract-data-0.21.4（作者：Mathieu Poumeyrol）
+- tract-hir-0.21.4（作者：Mathieu Poumeyrol）
+- tract-linalg-0.21.4（作者：Mathieu Poumeyrol）
+- tract-nnef-0.21.4（作者：Mathieu Poumeyrol）
+- tract-onnx-0.21.4（作者：Mathieu Poumeyrol）
+- tract-onnx-opl-0.21.4（作者：Mathieu Poumeyrol）
+- tract-pulse-0.21.4（作者：Mathieu Poumeyrol）
+- tract-pulse-opl-0.21.4（作者：Mathieu Poumeyrol）

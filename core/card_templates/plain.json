@@ -1,0 +1,1343 @@
+{
+ "_comment": "內建字卡樣板 v2（分類：純文字）。schema 見 README.md。名稱／欄位標籤／範例文字都是 key，中文在 strings.zh-TW.json。",
+ "v": 2,
+ "cat": "plain",
+ "name_key": "card.cat.plain",
+ "templates": [
+  {
+   "key": "plain_newvideo",
+   "name_key": "tpl.plain_newvideo.name",
+   "cat": "plain",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.plain_newvideo.title"
+    },
+    {
+     "key": "sub",
+     "label_key": "card.f.sub",
+     "max": 14,
+     "sample_key": "tpl.plain_newvideo.sub"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFB21A",
+     "#1A1208",
+     "#FFFFFF"
+    ],
+    [
+     "#FFFFFF",
+     "#111111",
+     "#FFE14D"
+    ],
+    [
+     "#FF5A8A",
+     "#2A0A12",
+     "#FFFFFF"
+    ]
+   ],
+   "stack": {
+    "items": [
+     "title",
+     "sub"
+    ],
+    "gap": 6,
+    "align": "center"
+   },
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chiron-hei-hk-h",
+     "size": 104,
+     "track": 2,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 0,
+       "dy": 6,
+       "paint": "$p1",
+       "alpha": 1
+      },
+      {
+       "t": "stroke",
+       "w": 7,
+       "paint": "$p1"
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         180,
+         [
+          [
+           0.0,
+           "#FFF27A"
+          ],
+          [
+           1.0,
+           "$p0"
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "sub",
+     "type": "text",
+     "field": "sub",
+     "font": "poppins-bold",
+     "size": 46,
+     "track": 2,
+     "fx": [
+      {
+       "t": "stroke",
+       "w": 5,
+       "paint": "$p1"
+      },
+      {
+       "t": "fill",
+       "paint": "$p2"
+      }
+     ],
+     "upper": true
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:6,1",
+    "r1:6,2",
+    "r1:8,1",
+    "r1:9,1",
+    "r1:10,1",
+    "r1:10,2",
+    "r1:10,3",
+    "r1:10,4",
+    "r1:10,5",
+    "r1:10,10",
+    "r1:9,2~",
+    "r1:8,2~"
+   ]
+  },
+  {
+   "key": "title",
+   "name_key": "tpl.title.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.title.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#1A1A1A"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "gensenrounded2-tw-h",
+     "size": 110,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 6.6,
+       "dy": 6.6,
+       "paint": "#000000",
+       "alpha": 0.5
+      },
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "#1A1A1A"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "gensenrounded2-tw-h",
+    "size": 110,
+    "color": "#FFFFFF",
+    "color2": "",
+    "bw": 6,
+    "bc": "#1A1A1A",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "soft"
+   }
+  },
+  {
+   "key": "variety",
+   "name_key": "tpl.variety.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.variety.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFA01E",
+     "#3A2216",
+     "#EE5418"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chiron-hei-hk-h",
+     "size": 120,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "long",
+       "len": 9.4,
+       "angle": 63,
+       "paint": "#3A2216"
+      },
+      {
+       "t": "stroke",
+       "w": 12,
+       "paint": "#3A2216"
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         168,
+         [
+          [
+           0,
+           "#FFA01E"
+          ],
+          [
+           0.5,
+           "#FFA01E"
+          ],
+          [
+           0.5,
+           "#EE5418"
+          ],
+          [
+           1,
+           "#EE5418"
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "chiron-hei-hk-h",
+    "size": 120,
+    "color": "#FFA01E",
+    "color2": "#EE5418",
+    "bw": 12,
+    "bc": "#3A2216",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "3d"
+   }
+  },
+  {
+   "key": "hand",
+   "name_key": "tpl.hand.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.hand.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#1A1A1A"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "jasonhandwriting3",
+     "size": 104,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 6.2,
+       "dy": 6.2,
+       "paint": "#000000",
+       "alpha": 0.5
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "type",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "jasonhandwriting3",
+    "size": 104,
+    "color": "#FFFFFF",
+    "color2": "",
+    "bw": 0,
+    "bc": "#1A1A1A",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "soft"
+   }
+  },
+  {
+   "key": "box",
+   "name_key": "tpl.box.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.box.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#111111",
+     "#1A1A1A",
+     "#FFFFFF"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 18
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       30.8,
+       10.6
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "gensekigothic2-tw-b",
+     "size": 88,
+     "track": 0,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#111111"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "fade",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "gensekigothic2-tw-b",
+    "size": 88,
+    "color": "#111111",
+    "color2": "",
+    "bw": 0,
+    "bc": "#1A1A1A",
+    "box": true,
+    "box_color": "#FFFFFF",
+    "box_alpha": 1,
+    "radius": 18,
+    "shadow": "none"
+   }
+  },
+  {
+   "key": "yellow",
+   "name_key": "tpl.yellow.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.yellow.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFDE00",
+     "#000000"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "gensekigothic2-tw-b",
+     "size": 100,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 6.0,
+       "dy": 6.0,
+       "paint": "#000000",
+       "alpha": 0.5
+      },
+      {
+       "t": "stroke",
+       "w": 7,
+       "paint": "#000000"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFDE00"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "zoom",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "gensekigothic2-tw-b",
+    "size": 100,
+    "color": "#FFDE00",
+    "color2": "",
+    "bw": 7,
+    "bc": "#000000",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "soft"
+   }
+  },
+  {
+   "key": "plain",
+   "name_key": "tpl.plain.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.plain.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#1A1A1A",
+     "#000000"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 12
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       28.0,
+       9.6
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#000000",
+       "alpha": 0.45
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "lxgw-neo-xihei",
+     "size": 80,
+     "track": 0,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "slide",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "lxgw-neo-xihei",
+    "size": 80,
+    "color": "#FFFFFF",
+    "color2": "",
+    "bw": 0,
+    "bc": "#1A1A1A",
+    "box": true,
+    "box_color": "#000000",
+    "box_alpha": 0.45,
+    "radius": 12,
+    "shadow": "none"
+   }
+  },
+  {
+   "key": "neon",
+   "name_key": "tpl.neon.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.neon.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#2BB8D6"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "yozai-medium",
+     "size": 100,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 6.0,
+       "dy": 6.0,
+       "paint": "#000000",
+       "alpha": 0.5
+      },
+      {
+       "t": "stroke",
+       "w": 4,
+       "paint": "#2BB8D6"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "fade",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "yozai-medium",
+    "size": 100,
+    "color": "#FFFFFF",
+    "color2": "",
+    "bw": 4,
+    "bc": "#2BB8D6",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "soft"
+   }
+  },
+  {
+   "key": "red",
+   "name_key": "tpl.red.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.red.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#1A1A1A",
+     "#D9342B"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 10
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       32.2,
+       11.0
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#D9342B"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "gensekigothic2-tw-b",
+     "size": 92,
+     "track": 0,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "gensekigothic2-tw-b",
+    "size": 92,
+    "color": "#FFFFFF",
+    "color2": "",
+    "bw": 0,
+    "bc": "#1A1A1A",
+    "box": true,
+    "box_color": "#D9342B",
+    "box_alpha": 1,
+    "radius": 10,
+    "shadow": "none"
+   }
+  },
+  {
+   "key": "blue",
+   "name_key": "tpl.blue.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.blue.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#2D6FD0"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chiron-hei-hk-h",
+     "size": 104,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "long",
+       "len": 8.1,
+       "angle": 63,
+       "paint": "#2D6FD0"
+      },
+      {
+       "t": "stroke",
+       "w": 10,
+       "paint": "#2D6FD0"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "zoom",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "chiron-hei-hk-h",
+    "size": 104,
+    "color": "#FFFFFF",
+    "color2": "",
+    "bw": 10,
+    "bc": "#2D6FD0",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "3d"
+   }
+  },
+  {
+   "key": "retro",
+   "name_key": "tpl.retro.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.retro.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#6B3B1D",
+     "#1A1A1A",
+     "#F6E3B4"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 8
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       33.6,
+       11.5
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#F6E3B4"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "chocolate-classical-sans",
+     "size": 96,
+     "track": 0,
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#6B3B1D"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "fade",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "chocolate-classical-sans",
+    "size": 96,
+    "color": "#6B3B1D",
+    "color2": "",
+    "bw": 0,
+    "bc": "#1A1A1A",
+    "box": true,
+    "box_color": "#F6E3B4",
+    "box_alpha": 1,
+    "radius": 8,
+    "shadow": "none"
+   }
+  },
+  {
+   "key": "sticker",
+   "name_key": "tpl.sticker.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.sticker.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#111111",
+     "#1A1A1A",
+     "#FFE14D"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 14
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       38.5,
+       13.2
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFE14D"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "lxgw-marker-gothic",
+     "size": 110,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 6.6,
+       "dy": 6.6,
+       "paint": "#000000",
+       "alpha": 0.5
+      },
+      {
+       "t": "fill",
+       "paint": "#111111"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "lxgw-marker-gothic",
+    "size": 110,
+    "color": "#111111",
+    "color2": "",
+    "bw": 0,
+    "bc": "#1A1A1A",
+    "box": true,
+    "box_color": "#FFE14D",
+    "box_alpha": 1,
+    "radius": 14,
+    "shadow": "soft"
+   }
+  },
+  {
+   "key": "grad",
+   "name_key": "tpl.grad.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.grad.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFD24D",
+     "#3A2216",
+     "#FF7A59"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "wdxl-lubrifont-tc",
+     "size": 112,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 6.7,
+       "dy": 6.7,
+       "paint": "#000000",
+       "alpha": 0.5
+      },
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "#3A2216"
+      },
+      {
+       "t": "fill",
+       "paint": {
+        "linear": [
+         168,
+         [
+          [
+           0,
+           "#FFD24D"
+          ],
+          [
+           0.5,
+           "#FFD24D"
+          ],
+          [
+           0.5,
+           "#FF7A59"
+          ],
+          [
+           1,
+           "#FF7A59"
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "slide",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "wdxl-lubrifont-tc",
+    "size": 112,
+    "color": "#FFD24D",
+    "color2": "#FF7A59",
+    "bw": 6,
+    "bc": "#3A2216",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "soft"
+   }
+  },
+  {
+   "key": "pixel",
+   "name_key": "tpl.pixel.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.pixel.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#7DFFB0",
+     "#0A4A2A"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "cubic-11",
+     "size": 96,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "long",
+       "len": 7.5,
+       "angle": 63,
+       "paint": "#0A4A2A"
+      },
+      {
+       "t": "stroke",
+       "w": 6,
+       "paint": "#0A4A2A"
+      },
+      {
+       "t": "fill",
+       "paint": "#7DFFB0"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "type",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "cubic-11",
+    "size": 96,
+    "color": "#7DFFB0",
+    "color2": "",
+    "bw": 6,
+    "bc": "#0A4A2A",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "3d"
+   }
+  },
+  {
+   "key": "heavy",
+   "name_key": "tpl.heavy.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.heavy.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FFFFFF",
+     "#111111"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "anton",
+     "size": 150,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "long",
+       "len": 11.7,
+       "angle": 63,
+       "paint": "#111111"
+      },
+      {
+       "t": "stroke",
+       "w": 8,
+       "paint": "#111111"
+      },
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "zoom",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "anton",
+    "size": 150,
+    "color": "#FFFFFF",
+    "color2": "",
+    "bw": 8,
+    "bc": "#111111",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "3d"
+   }
+  },
+  {
+   "key": "bubble",
+   "name_key": "tpl.bubble.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.bubble.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#222222",
+     "#1A1A1A",
+     "#FFFFFF"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 40
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       29.4,
+       10.1
+      ]
+     },
+     "fx": [
+      {
+       "t": "fill",
+       "paint": "#FFFFFF"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "gensenrounded2-tw-h",
+     "size": 84,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 5.0,
+       "dy": 5.0,
+       "paint": "#000000",
+       "alpha": 0.5
+      },
+      {
+       "t": "fill",
+       "paint": "#222222"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "gensenrounded2-tw-h",
+    "size": 84,
+    "color": "#222222",
+    "color2": "",
+    "bw": 0,
+    "bc": "#1A1A1A",
+    "box": true,
+    "box_color": "#FFFFFF",
+    "box_alpha": 1,
+    "radius": 40,
+    "shadow": "soft"
+   }
+  },
+  {
+   "key": "kai",
+   "name_key": "tpl.kai.name",
+   "cat": "plain",
+   "v": 2,
+   "legacy": true,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 12,
+     "sample_key": "tpl.kai.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#F4E9C8",
+     "#2A1C10"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "lxgw-wenkai-tc-bold",
+     "size": 100,
+     "track": 0,
+     "fx": [
+      {
+       "t": "shadow",
+       "kind": "hard",
+       "dx": 6.0,
+       "dy": 6.0,
+       "paint": "#000000",
+       "alpha": 0.5
+      },
+      {
+       "t": "stroke",
+       "w": 3,
+       "paint": "#2A1C10"
+      },
+      {
+       "t": "fill",
+       "paint": "#F4E9C8"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "fade",
+    "loop": "none",
+    "out": "fade"
+   },
+   "v1": {
+    "font": "lxgw-wenkai-tc-bold",
+    "size": 100,
+    "color": "#F4E9C8",
+    "color2": "",
+    "bw": 3,
+    "bc": "#2A1C10",
+    "box": false,
+    "box_color": "#000000",
+    "box_alpha": 0.6,
+    "radius": 16,
+    "shadow": "soft"
+   }
+  }
+ ]
+}

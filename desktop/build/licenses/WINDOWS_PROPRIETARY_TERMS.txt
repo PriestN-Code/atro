@@ -1,0 +1,35 @@
+﻿Windows 版內含的專有元件
+
+下列元件只在 Windows 全包版裡，是各公司的專有軟體。它們不屬於 Atro 的 GPLv3 授權範圍，也沒有原始碼，各依自己的授權條款（licenses/ 安裝後在 resources/licenses/，在原始碼倉庫是 desktop/build/licenses/）：
+
+- Intel OpenMP Runtime 2025.3.0：libiomp5md.dll（ctranslate2 套件附的）。授權全文：licenses/intel-openmp/LICENSE.txt、third-party-programs.txt
+- Intel oneMKL 2025.3.0：靜態連結在 ctranslate2.dll 裡。授權全文：licenses/intel-onemkl/LICENSE.txt
+- NVIDIA CUDA Runtime 12.8：靜態連結在 ctranslate2.dll 裡。授權全文：licenses/nvidia-cuda-runtime/License.txt
+
+使用或散布這些元件時：
+
+- 不得對這些元件做反向工程、反編譯或反組譯，也不得修改它們，或移除其中的著作權與專有聲明。
+- 這些元件照現狀提供。Intel、NVIDIA 和它們的供應商，依各自授權條款裡的免責與責任限制，不對你負擔賠償責任；這些限制對你同樣適用。
+- NVIDIA 的授權只涵蓋在有 NVIDIA 顯示卡的系統上使用。
+- 以上只適用於表列的元件，不限制你對 Atro 本身和其他開源元件依 GPL、LGPL 等授權享有的權利。
+
+ctranslate2.dll 本身是 MIT，裡面另外靜態連結 oneDNN 3.1.1（Apache-2.0，開源），授權在 licenses/ctranslate2/、licenses/onednn/。
+
+----------------------------------------
+
+Proprietary components in the Windows version
+
+The following components are included only in the Windows all-in-one package. They are proprietary software of their respective owners. They are not covered by Atro's GPLv3 license, and no source code is available for them. Each is under its own license (licenses/ is resources/licenses/ after installation and desktop/build/licenses/ in the source repository):
+
+- Intel OpenMP Runtime 2025.3.0: libiomp5md.dll (shipped with the ctranslate2 package). Full license: licenses/intel-openmp/LICENSE.txt, third-party-programs.txt
+- Intel oneMKL 2025.3.0: Statically linked into ctranslate2.dll. Full license: licenses/intel-onemkl/LICENSE.txt
+- NVIDIA CUDA Runtime 12.8: Statically linked into ctranslate2.dll. Full license: licenses/nvidia-cuda-runtime/License.txt
+
+When you use or redistribute these components:
+
+- You may not reverse engineer, decompile or disassemble them, modify them, or remove copyright or other proprietary notices from them.
+- They are provided "as is". The disclaimers and limitations of liability in the Intel and NVIDIA licenses, which protect Intel, NVIDIA and their suppliers, also apply to you.
+- NVIDIA's license covers use only in systems with NVIDIA GPUs.
+- These terms apply only to the components listed above. They do not limit your rights to Atro itself or to other open-source components under the GPL, LGPL or other licenses.
+
+ctranslate2.dll itself is under the MIT license. It also statically links oneDNN 3.1.1 (Apache-2.0, open source). See licenses/ctranslate2/ and licenses/onednn/.

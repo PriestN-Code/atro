@@ -1,0 +1,137 @@
+appId: tw.atro.app      # rename14（2026-12-01）：原 tw.nick.editdesk。Mac 的麥克風／相機權限會重新詢問一次；Windows 靠下方 nsis.guid 維持「覆蓋安裝升級」
+productName: Atro
+executableName: Atro
+artifactName: Atro-Setup-${version}.${ext}
+afterPack: scripts/after_pack.js        # macfloor：Mac 簽章前把 Info.plist LSMinimumSystemVersion 寫成 package.json 的 macosFloor，並掃全部 Mach-O，任何 minos 高於地板就中止打包（desktop/scripts/macos_floor.js）
+beforePack: scripts/before_pack.js      # RC0 前置：打包前自動跑 stage_alg（.sh／.ps1），編譯、查版號、放進 runtime/alg；失敗就中止打包
+directories:
+  output: "../dist/desktop-${version}"
+  buildResources: build
+files:
+  - main.js
+  - home_migrate.js           # rename14：App 資料夾改名 Atro 的自動搬移（main.js 一開始就 require，少了 App 開不起來；cli.js 也用）
+  - ai_chat.js                # AI 對話框＋主動建議（W12；main.js 一開始就 require，少了 App 開不起來）
+  - ai_replay.js              # AI 回合快照比對＋重播動作清單（main.js require）
+  - autosave.js               # 原子存檔／自動存檔／當機復原（main.js 一開始就 require，少了 App 開不起來）
+  - scan_rules.js            # flow92 素材掃描規則（讀 core/scan_rules.json；main.js 一開始就 require，少了 App 開不起來）
+  - commands.js               # 指令登錄表（preview.html <script src>）
+  - tlshared.js               # 訪談／短片共用時間軸元件（preview.html、reel.html <script src>；0.5.27 新增，少了兩個編輯頁都會壞）
+  - vofollow_host.js          # vf1：「跟著我講」辨識子程序管理（main.js 用到才 require；少了＝旁白面板跟著我講完全沒反應）
+  - vofollow_sidecar.js       # vf1：辨識子程序本體（vofollow_host fork，ELECTRON_RUN_AS_NODE；原生 .node／dylib 在 Resources/voice_follow，不在 asar）
+  - tasks.js                 # ux90 背景任務狀態（頂列任務區＋依賴功能等待中；preview.html、reel.html <script src>，少了兩個編輯頁的任務區不出現）
+  - cli.js                    # 指令列工具（呼叫 App 的 /cmd/）
+  - mcp_server.js             # Atro MCP：stdio MCP 伺服器（外部終端 AI 操作 Atro；用 ELECTRON_RUN_AS_NODE 跑 app.asar/mcp_server.js；少了＝外部 AI 連不上，App 本身不受影響）
+  - mcp_policy.js             # Atro MCP：指令風險分級（main.js 一開始就 require，少了 App 開不起來；mcp_server.js 也用）
+  - mcp_reg.js                # mcpauto：登記／移除 Claude Code、Codex 的 atro MCP＋啟動檔（main.js 一開始就 require，少了 App 開不起來）
+  - memory.js                 # AI 記憶第 1 期：「我的規則」存取與驗證（main.js 一開始就 require，少了 App 開不起來；cli.js memory 經 App 的 /cmd/memory 寫入）
+  - recent_videos.js          # onb2：空白專案「最近的影片」掃描與縮圖（main.js require，少了 App 開不起來）
+  - onboard_empty.js          # onb2：空白專案頁（preview.html、reel.html <script src>）
+  - alg_direct.js             # Rust 化 §2.2：main.js 一開始就 require，少了 App 開不起來
+  - syncalign.html            # syncwave：對齊工具視窗（對時失敗／手動調時；main.js loadFile）
+  - syncalign.js              # syncwave：對齊工具頁腳本（syncalign.html <script src>）
+  - ext_ai.js                 # Atro MCP：「外部 AI 操作中」徽章腳本（main.js 一開始就 require，少了 App 開不起來）
+  - plugins.js                # H2 外掛載入／執行（main.js 一開始就 require，少了 App 開不起來）
+  - plugin_panel.js           # H2 外掛面板（preview.html、reel.html <script src>）
+  - plugin_params.json        # H2 外掛參數白名單（plugins.js、面板共用）
+  - webfetch.js               # aifetch：AI 找素材「抓素材」指令的下載／檢查／素材出處（main.js 一開始就 require，少了 App 開不起來）
+  - web_sources.json          # aifetch：免費素材站白名單＋下載上限（webfetch.js、ai_chat.js 讀）
+  - plugins/**                # H2 官方示範外掛（唯讀，跟 App 一起出貨；含 L1 的 main.py，要 asarUnpack 才讀得到）
+  - preload.js
+  - panel-preload.js
+  - side.html
+  - assets/pay/**             # donate2：PayPal／歐付寶官方標誌檔（boot.html 起始畫面「支持 Atro」；來源見 THIRD_PARTY_NOTICES.md；少了按鈕只剩空白膠囊）
+  - aifull.html              # perm121：AI 專案授權確認框（自有視窗；少了會退回…打不開）
+  - cardask.html             # 小卡式確認框（交給影片剪輯／重交／切版面警告；少了這三個確認框打不開）
+  - relink.html              # N4 素材重新連結確認視窗（訪談＋子專案；少了〔重新連結…〕按下去打不開）
+  - theme.css                 # 共用顏色 token（暗色／接近黑），各頁 <link>；少了整個介面沒有顏色
+  - audit.js
+  - audit_console.js
+  - envcheck.html
+  - setup.html                # 安裝精靈頁（W9）
+  - repair.js                 # aifirst：AI 幫我修（診斷資料、唯讀修復工具、表單內容；main.js 一開始就 require，少了 App 開不起來；mcp_server.js --repair 也用）
+  - repair.html               # aifirst：AI 幫我修視窗（錯誤旁／環境檢查紅列／設定精靈失敗；main.js loadFile）
+  - setup_env.js              # 安裝精靈核心＋@app 路徑展開（main.js 一開始就 require，少了 App 開不起來）
+  - preview.html
+  - monout.html               # A2 監視器獨立視窗頁（Mac；少了＝彈出後控制列空白）
+  - keymap.js                 # 快捷鍵鍵位表（preview.html <script src>、main.js keymap_get 共用）
+  - reel.html                 # v0.3.3+ Reels 版面（reel/ 的模組一起帶，少了會變成佔位頁）
+  - reel/**
+  - "!reel/sample_data.json"      # 開發用 mock 資料（含個人暫存路徑）：正式版不帶；只有 file:// 開 reel.html 或 EDITDESK_REEL_SAMPLE 測試才讀，讀不到自動退回 shell.js 的 MOCK_DATA
+  - export.html               # 輸出視窗
+  - uitest.js
+  - reeltest.js
+  - flowtest.js
+  - trimtest.js
+  - check_template.js
+  - package.json
+  - node_modules/@xterm/**
+  - node_modules/@lydell/**
+  - node_modules/koffi/**
+  - "!node_modules/koffi/{src,vendor,doc,lib}/**"     # lib＝C 原始碼標頭，執行用不到
+asarUnpack: ["**/*.node", "reel/*.lua", "reel/*.glsl", "plugins/**"]      # reel/edlcrop.lua 給 mpv load-script 讀（mpv 讀不到 asar 裡面）
+extraResources:
+  - { from: ../core, to: workspace/core, filter: ["**/*", "!**/__pycache__/**", "!*.pyc", "!logic_console.template.html", "!logic_console.v2.template.html"] }
+  - { from: ../modules, to: workspace/modules, filter: ["**/*.py", "!**/__pycache__/**"] }      # 只收程式；gopro_garmin 的 csv／json／telemetry／thumbs／log 是作者的個人騎乘資料，不出貨
+  - { from: ../runtime/pylib, to: workspace/runtime/pylib, filter: ["**/*", "!**/__pycache__/**"] }
+  - { from: ../knowledge, to: workspace/knowledge, filter: ["rules.md", "gotchas.md", "AI操作指南.md", "AI教學卡.md", "外掛開發說明.md", "ffmpeg操作指南.md", "privacy.md", "本機AI安裝手冊.md", "presets/**"] }   # 只收執行時會讀的（專案設定記憶畫面、終端機 AI 提示、環境檢查）；定價／侵權盤點／交接／稽核等內部文件不出貨
+  - { from: ../runtime/fonts, to: fonts, filter: ["**/*", "!lxgw-neo-xihei", "!lxgw-neo-xihei/**", "!lxgw-neo-zhisong", "!lxgw-neo-zhisong/**", "!lxgw-wenkai-tc-light", "!lxgw-wenkai-tc-light/**", "!fonts", "!fonts/**", "!**/.DS_Store"] }      # 內建字體 37 套（一套一個子資料夾 <id>/）＋授權檔（約 290 MB，壓縮後約 +165 MB；打包前要在；core/fonts.json 是清單。filter 排掉下載制字型〔霞鶩新晰黑、新致宋、文楷細：使用時才下載，core/models.json font-*〕）→ Resources/fonts，main.js fontsDir()／環境變數 EDITDESK_FONTS 找它，字幕 mpv／ffmpeg／網頁都從這裡讀
+  - { from: ../runtime/models, to: models }      # 人臉模型 YuNet＋SFace（約 37 MB，runtime/models 不進 git，各台自己放，打包前要在）→ Resources/models，main.js modelsDir()／環境變數 EDITDESK_MODELS 找它（core/face_detect.py）；沒有就不偵測、不報錯
+  - { from: ../locales, to: workspace/locales, filter: ["*.json", "i18n.js"] }      # 語言檔（N3）：主程序、頁面（panel-preload）、指令台（core/build_logic_page.py 內嵌）共用；少了介面文字全空
+  - { from: build/licenses, to: licenses, filter: ["**/*", "!**/.DS_Store"] }      # F10：第三方授權全文（ffmpeg／mpv／x264／x265／rubberband／libplacebo／libass／MoltenVK／llama.cpp／模型／Python 套件…，來源網址見 THIRD_PARTY_NOTICES.md 第 8 節）→ Resources/licenses。GPL／LGPL 元件隨 App 散佈就必須附授權全文；全包版（electron-builder.allinone.yml extends 本檔）的頂層 extraResources 一樣會帶，mac 區塊另列的 extraResources 是追加，不會蓋掉這兩行
+  - { from: build/THIRD_PARTY_NOTICES.md, to: THIRD_PARTY_NOTICES.md }      # F10：元件／版本／授權／原始碼取得方式（含書面提供原始碼聲明）→ Resources/THIRD_PARTY_NOTICES.md；「說明 → 第三方授權」與專案設定「關於」的〔第三方授權〕開的就是它（main.js openNotices）
+  - { from: ../LICENSE, to: LICENSE }      # pubpack：Atro 本身的 GPLv3 全文（公開樹根目錄由 export --overlay 放；私有樹沒有這個檔，electron-builder 會略過）→ Resources/LICENSE；k2_check 打包版「必須存在」
+  - { from: ../LICENSING.md, to: LICENSING.md }      # pubpack：授權總說明（GPL 部分＋atro-alg 條款＋第三方）→ Resources/LICENSING.md；同上只在公開樹有
+  - { from: ../plugin_sdk, to: plugin_sdk, filter: ["*.py", "LICENSE"] }      # H2 外掛 SDK（MIT；L1 外掛 python 的 bootstrap 把這個資料夾放進 sys.path，裡面只有 plugin_sdk.py）→ Resources/plugin_sdk，main.js plg() 找它
+  - { from: ../brand.json, to: workspace/brand.json }
+  - { from: ../tools.json, to: workspace/tools.json }
+  - { from: ../README.md, to: workspace/README.md }
+  - { from: build/version.json, to: workspace/version.json }
+win:
+  target: [nsis]
+  signExecutable: false        # 不簽章但要讓 rcedit 寫入圖示／版本資訊（2026-11-05 加圖示）
+  files: ["!node_modules/koffi/build/koffi/!(win32_x64)/**", "!README.md", "!scripts/hb1124*", "!scripts/audit124*", "!reel/sample_data.json"]      # koffi 只留本平台的 .node
+  extraResources:
+    - { from: ../runtime/alg, to: alg, filter: ["atro-alg.exe", "LICENSE-atro-alg"] }     # winpack：Windows 版 atro-alg（打包前跑 desktop/scripts/stage_alg.ps1）→ Resources/alg/atro-alg.exe，main.js 設 EDITDESK_ALG_BIN
+    - { from: winraise.py, to: winraise.py }
+    - { from: ../runtime/bin_win, to: workspace/runtime/bin, filter: ["deep-filter.exe"] }     # dfn2 AI 降噪：DeepFilterNet deep-filter（Rust 單一執行檔，內嵌模型，約 27 MB；MIT／Apache-2.0，授權在 licenses/deepfilternet）→ Resources/workspace/runtime/bin，core/common.py dn_bin() 找它。runtime/bin_win 不進 git，各台自己放（Mac 交叉編的 gnu 版，**Windows 未驗**）；沒放＝降噪選單照出、狀態字寫「這個安裝沒有降噪元件」，不報錯。Mac 由 mac 區塊的 runtime/bin 整夾帶
+    - { from: ../runtime/mpv, to: mpv, filter: ["mpv.exe"] }     # win71：只帶 mpv.exe；d3dcompiler_43.dll 不再散布（Win10／11 內建 D3DCompiler 47，實測 mpv d3d11 正常改用系統那份；省掉 DirectX 再散布條款問題）
+    - { from: ../runtime, to: ., filter: ["voice_follow/**/*", "!voice_follow/node_modules/sherpa-onnx-darwin-arm64/**", "!voice_follow/**/test_wavs/**", "!**/.DS_Store"] }      # vf1：「跟著我講」語音元件（sherpa-onnx-node 2.0.3＋small-ctc-zh-int8 模型；版本與 sha256 見 desktop/build/voice_follow.json，取得腳本 desktop/scripts/fetch_voice_follow.sh；runtime/voice_follow 不進 git，打包前要在）→ Resources/voice_follow，vofollow_host.js 優先找它（from 要用 ../runtime 再濾 voice_follow/**：electron-builder 一定丟掉 from 根目錄下的 node_modules，多一層才帶得進去）；Windows 只收 win-x64 套件
+    - { from: ../runtime/mon_vsync, to: mon_vsync }     # wa1 Windows 監視器路 A（實驗開關 exp_mon_vsync）：mpvhost.exe＋自編 libmpv（mpv 1eab28e＋LuaJIT，GPL）＋相依 DLL（約 190 MB；runtime/mon_vsync 不進 git，打包前跑 desktop/native/mpvhost/build.bat；沒放＝開關開也照舊走 mpv.exe，log 一行）→ resources/mon_vsync，main.js monA()
+    # C4-8（2026-11-26，Windows 機驗過）：llama.cpp 官方預編譯 build b12726 的 Vulkan 版與 CPU 版各一份（清單、sha256、保留檔見 desktop/build/llama_bundle.json 的 win-vulkan-x64／win-cpu-x64）。
+    #   打包前把兩個 zip 解開放 runtime/llama-win/vulkan、runtime/llama-win/cpu（runtime/ 不進 git，各台自己放；zip 的 sha256 要對）；下面的 filter 只收 llama-server.exe＋它的 DLL（ggml-cpu-*.dll 是執行時依 CPU 挑的，要全帶），
+    #   其餘 llama-cli／bench／量化工具不帶（約 90＋47 MB 裝好後；沒放不報錯，App 退回 PATH 的 llama-server）。→ Resources/bundle/llama/vulkan｜cpu；tools.json 的 @bundle/llama/llama-server 依顯示卡偵測挑一個（main.js／setup_env.js／core/model_dl.py probe_llama）。CUDA 版不附（作者 2026-11-25：之後再說）。
+    - { from: ../runtime/llama-win/vulkan, to: bundle/llama/vulkan, filter: ["llama-server.exe", "llama-server-impl.dll", "llama-common.dll", "llama.dll", "mtmd.dll", "ggml*.dll", "libomp.dll", "LICENSE-LLVM-OpenMP", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"] }      # win71：VC++ 執行階段 app-local（build_bundle_win.ps1 第 3b 段放；乾淨 Windows 沒裝 VC++ 也起得來）
+    - { from: ../runtime/llama-win/cpu, to: bundle/llama/cpu, filter: ["llama-server.exe", "llama-server-impl.dll", "llama-common.dll", "llama.dll", "mtmd.dll", "ggml*.dll", "libomp.dll", "LICENSE-LLVM-OpenMP", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"] }
+    - { from: build/licenses/llama.cpp.LICENSE.txt, to: bundle/llama/LICENSE-llama.cpp.txt }      # MIT：隨附 llama.cpp 要附授權
+mac:
+  executableName: Atro      # dock91：Mac 的 .app 檔名＝執行檔名（electron-builder productFilename）；頂層 executableName: editdesk 會打出 editdesk.app → Dock／Finder 顯示 editdesk。Mac 改 Kacha（Kacha.app）；Windows 仍 editdesk.exe；bundle id、userData 位置不變
+  target: [{ target: dmg, arch: [arm64] }, { target: zip, arch: [arm64] }]
+  extraResources:
+    - { from: ../runtime/llama, to: bundle/llama }      # C4-2（作者 2026-11-25：一般版也帶）：llama.cpp 官方 macos-arm64 的 llama-server＋dylib（約 31 MB；清單與 sha256 見 desktop/build/llama_bundle.json；runtime/llama 不進 git，打包前要在）→ Resources/bundle/llama，tools.json 的 @bundle/llama/llama-server；沒放不報錯，退回 Homebrew／PATH
+    - { from: ../runtime, to: ., filter: ["voice_follow/**/*", "!voice_follow/node_modules/sherpa-onnx-win-x64/**", "!voice_follow/**/test_wavs/**", "!**/.DS_Store"] }      # vf1：同 win 區（一般版與全包版都帶）→ Resources/voice_follow，vofollow_host.js 優先找它（from 要用 ../runtime 再濾 voice_follow/**：electron-builder 一定丟掉 from 根目錄下的 node_modules，多一層才帶得進去）；Mac 只收 darwin-arm64 套件
+    - { from: ../runtime/alg, to: alg }     # Rust 化（計畫第 5 項，只有 Mac arm64）：閉源演算法執行檔 atro-alg（約 0.7 MB；打包前跑 desktop/scripts/stage_alg.sh 編譯、查版號、放進 runtime/alg，runtime/alg 不進 git）→ Resources/alg/atro-alg；main.js 啟動時設環境變數 EDITDESK_ALG_BIN 指到它，core/common.py alg_bin 與 desktop/alg_direct.js 都讀它。沒放不報錯（App 退回 Python 版，預設本來就是 Python）；注意：allinone.yml 的 mac.extraResources 會整個蓋掉這個清單，要在那邊也列一行
+    - { from: ../runtime/bin, to: workspace/runtime/bin }     # 臉部偵測 face_vision（Apple Vision，macOS 12+；沒裝 Xcode 命令列工具的 Mac 也能用）
+    - { from: ../runtime/mon_vsync, to: mon_vsync }     # swift2 監視器 vsync 送格（實驗開關 exp_mon_vsync）：自編 libmpv＋patch 過的 libplacebo＋MonVsync dylib＋兩個 patch 全文（約 6.5 MB；runtime/mon_vsync 不進 git，打包前跑 desktop/native/monvsync/build.sh；沒放＝開關開也照舊走 Homebrew libmpv，log 一行）→ Resources/mon_vsync，main.js monVsDir()
+    - { from: build/icon.png, to: icon.png }                  # Dock 圖示（main.js fixDockIcon：libmpv 會把 Dock 圖示換成 mpv 的）
+  artifactName: Atro-${version}-mac-${arch}.${ext}
+  # RC0（rc0pack 實測）：平台區塊的 files 只有 ! 時，electron-builder 會替它補一輪預設 **/*（＝整個 desktop/ 資料夾都進 app.asar，頂層 files 的 ! 管不到）；README／個人路徑腳本／開發 mock 資料要在這裡排除
+  files: ["!node_modules/koffi/build/koffi/!(darwin_arm64)/**", "!README.md", "!scripts/hb1124*", "!scripts/audit124*", "!reel/sample_data.json"]
+  category: public.app-category.video
+  identity: "-"             # ad-hoc 簽整個 App（null＝完全不簽，只剩連結器簽章，下載後 macOS 會說「已損毀」）；沒有 Developer ID，第一次開要到 系統設定 › 隱私權與安全性 按「強制打開」
+  hardenedRuntime: false
+  extendInfo:
+    # LSMinimumSystemVersion：不寫在這裡。macfloor 起由 afterPack（scripts/after_pack.js）照 package.json 的 macosFloor 寫入，同一個值也是打包閘門與安裝精靈的地板
+    NSMicrophoneUsageDescription: "Atro 錄旁白時需要使用麥克風。"   # W6（#4）：沒有這行 askForMediaAccess 直接當掉／拒絕
+    NSCameraUsageDescription: "Atro 錄影（口白加影像）時需要使用相機。"   # G3：跟麥克風一起；沒有這行 askForMediaAccess(camera) 會直接被系統擋
+    NSDownloadsFolderUsageDescription: "Atro 在空白專案列出「下載」裡最近的影片，讓你點一下就開始剪。"   # onb2：沒有這行系統詢問視窗沒有說明文字
+    NSDesktopFolderUsageDescription: "Atro 在空白專案列出「桌面」上最近的影片，讓你點一下就開始剪。"
+dmg:
+  title: Atro ${version}
+nsis:
+  guid: 02ec5c0d-b8fc-5092-8f8f-dd878b6245e3      # rename14：＝舊 appId tw.nick.editdesk 算出的安裝識別（解除安裝登錄機碼／升級覆蓋靠它）；appId 改了這個不能跟著變，否則舊版會變成另一個程式並存
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  shortcutName: Atro
+  installerLanguages: [zh_TW]
+  language: 1028

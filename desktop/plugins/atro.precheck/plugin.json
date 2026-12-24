@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "atro.precheck",
+  "version": "0.1.0",
+  "app": ">=0.5",
+  "name": {
+    "zh-TW": "輸出前檢查清單",
+    "en": "Pre-export checklist",
+    "ja": "書き出し前チェック"
+  },
+  "description": {
+    "zh-TW": "唯讀檢查：太短的片段、字幕超出安全框、片段間空白、音樂比影片短、響度設定。點一項就跳到那裡。",
+    "en": "Read-only checks: very short clips, captions outside the safe frame, gaps, music shorter than video, loudness. Click an item to jump there.",
+    "ja": "読み取り専用チェック。項目をクリックすると該当位置へ移動します。"
+  },
+  "level": 1,
+  "slot": "reel.features",
+  "icon": "check",
+  "panel": "panel.json",
+  "permissions": [
+    "project.read"
+  ],
+  "author": "atro",
+  "license": "MIT",
+  "command": {
+    "run": "main.py",
+    "runtime": "python",
+    "verbs": [
+      "check"
+    ],
+    "timeout_s": 30
+  }
+}

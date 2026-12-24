@@ -1,0 +1,66 @@
+{
+  "_note": "短片調色單一參數表（col1，2026-11-29 作者同意新增；計畫 內部計畫文件 §4.3）。Python（reel_text／reel_edit）、監視器與右欄（tlshared.colorParams）都讀這份；外掛白名單 desktop/plugin_params.json 的 clip.color.* 範圍由 tests/test_color_grade.py 核對要一樣。store＝存檔值（story[].color 欄位），ui＝介面顯示值（store 線性換算，sym＝負半邊與正半邊各自換算到 ±100）。名稱（label）不在這裡：介面文字在 locales 的 reel.insp.color.p.<鍵>。",
+  "ver": 1,
+  "presets": ["none", "warm", "cool", "vivid", "bw", "film"],
+  "groups": {
+    "basic": ["brightness", "contrast", "saturation", "temp"],
+    "light": ["exposure", "highlights", "shadows", "whites", "blacks"],
+    "tone": ["tint", "vibrance", "vignette"]
+  },
+  "params": {
+    "brightness": { "range": [-0.3, 0.3], "def": 0, "ui": [-100, 100], "old": true, "track": "bright" },
+    "contrast": { "range": [0.7, 1.5], "def": 1, "ui": [-100, 100], "sym": true, "old": true, "track": "contrast" },
+    "saturation": { "range": [0, 2], "def": 1, "ui": [-100, 100], "old": true, "track": "sat" },
+    "temp": { "range": [-1, 1], "def": 0, "ui": [-100, 100], "track": "temp" },
+    "tint": { "range": [-1, 1], "def": 0, "ui": [-100, 100], "track": "tint" },
+    "exposure": { "range": [-2, 2], "def": 0, "ui": [-2, 2], "dp": 1, "unit": "ev", "track": "expo" },
+    "highlights": { "range": [-1, 1], "def": 0, "ui": [-100, 100], "track": "hi" },
+    "shadows": { "range": [-1, 1], "def": 0, "ui": [-100, 100], "track": "sh" },
+    "whites": { "range": [-1, 1], "def": 0, "ui": [-100, 100], "track": "wh" },
+    "blacks": { "range": [-1, 1], "def": 0, "ui": [-100, 100], "track": "bk" },
+    "vibrance": { "range": [-1, 1], "def": 0, "ui": [-100, 100], "track": "vib" },
+    "vignette": { "range": [-1, 1], "def": 0, "ui": [-100, 100], "track": "vig", "stage": "canvas" }
+  },
+  "tracks": {
+    "_note": "右欄拉桿軌道的漸層（colui，2026-11-29）：軌道顏色＝這條參數的意義，只是介面提示，不參與任何算式（監視器／輸出不讀）。params.<鍵>.track 指到這裡的名字；沒寫 track＝一般灰軌道。每個軌道＝一層或多層，後面的層疊在前面的上面；stops＝由左到右的顏色（只收 #rrggbb／#rrggbbaa），band＝這層佔軌道高度的哪一段（0～1，沒寫＝整條）。TLSHARED.colorTrack(名字) 轉成 CSS background，樣式在 theme.css 的 .prr.trk。temp 冷→暖、tint 綠→洋紅、sat 灰→全彩、vib 灰→柔和的彩、bright／expo 暗→亮、contrast 上下兩條往右拉開（亮的更亮、暗的更暗）、hi／sh／wh／bk 各畫自己管的那一段明暗。",
+    "temp": [{ "stops": ["#3f86e0", "#9a9a9a", "#f0a03c"] }],
+    "tint": [{ "stops": ["#45b25d", "#9a9a9a", "#d455c4"] }],
+    "bright": [{ "stops": ["#262626", "#e6e6e6"] }],
+    "expo": [{ "stops": ["#000000", "#767676", "#ffffff"] }],
+    "contrast": [{ "stops": ["#808080", "#f2f2f2"], "band": [0, 0.5] }, { "stops": ["#808080", "#0c0c0c"], "band": [0.5, 1] }],
+    "sat": [{ "stops": ["#e0524d", "#e0a23c", "#5fbf6a", "#3fb3c9", "#4f7fe6", "#b65bd6", "#e0527f"] }, { "stops": ["#8c8c8c", "#8c8c8c00"] }],
+    "vib": [{ "stops": ["#e0524d", "#e0a23c", "#5fbf6a", "#3fb3c9", "#4f7fe6", "#b65bd6", "#e0527f"] }, { "stops": ["#8c8c8cf2", "#8c8c8c59"] }],
+    "hi": [{ "stops": ["#8a8a8a", "#ededed"] }],
+    "sh": [{ "stops": ["#141414", "#7a7a7a"] }],
+    "wh": [{ "stops": ["#c4c4c4", "#ffffff"] }],
+    "bk": [{ "stops": ["#000000", "#3c3c3c"] }],
+    "vig": [{ "stops": ["#0c0c0c", "#8a8a8a", "#f2f2f2"] }]
+  },
+  "look_mix": { "range": [0, 1], "def": 1, "ui": [0, 100] },
+  "coef": {
+    "_note": "新浮點 RGB 段（在 709 編碼 R'G'B' 0～1 上算，監視器 kgrot.glsl knSect＝輸出烘 cube 的 reel_text.kn_apply，同一組式子）。temp：R×(1+temp×k)、B×(1−temp×k)；tint：G×(1−tint×k)、R／B×(1+tint×k/2)；三個增益除以 709 亮度加權和（亮度不變），再乘 2^(exposure/gamma)（gamma 2.4＝BT.1886，線性光正好乘 2^EV）。whites／blacks：黑點→blacks×k_bk、白點→1+whites×k_wh 線性拉伸。shadows／highlights：亮度 y 加 s×k×y(1−y)³ 與 h×k×y³(1−y)（k≤1 保證單調），RGB 等比例縮放保色相。vibrance：飽和增益 1＋v×k×(1−(max−min))。校準（合成色卡）：temp +100＝中灰的 R/B 線性比 1.45（約 D65→5000K 的白平衡差）、tint ±100＝G 對 R／B ±8%（編碼值）；highlights／shadows ±100＝中心點（y 0.75／0.25）亮度 ±0.105（約 27 階）。",
+    "temp": 0.1,
+    "tint": 0.08,
+    "gamma": 2.4,
+    "blacks": 0.1,
+    "whites": 0.15,
+    "shadows": 1.0,
+    "highlights": 1.0,
+    "vibrance": 0.6
+  },
+  "vig": {
+    "_note": "暈影（color2，2026-11-30；stage canvas＝不是顏色轉換、不進 cube，畫在構圖／旋轉之後的 9:16 畫布上、字幕之前）。像素中心 (x+0.5, y+0.5) → u＝x/W×2−1、v＝y/H×2−1、r＝√((u²+v²)/2)（中心 0、四角 1）；m＝smoothstep(in, out, r)；a＝vignette。a<0：顏色 ×(1−dark×|a|×m)（＝疊黑、不透明度 dark×|a|×m）；a>0：往白混 light×a×m（＝疊白）。不透明度先量化成 8 位元（round×255）＝輸出那張 PNG 的 alpha。（係數不放 coef：coef 進 cube 簽章，改它會讓舊專案的 cube 快取全部重烘）監視器 kgrot.glsl kvAt＝reel_text.vig_alpha＝成片與交棒同一張 PNG（reel_text.vignette_png）。",
+    "in": 0.3,
+    "out": 1.0,
+    "dark": 0.8,
+    "light": 0.6
+  },
+  "lut": {
+    "_note": "使用者 LUT（Log 還原／風格）：支援 .cube（1D／3D）與 .3dl；格數 2～129；1D 轉成 3D。監視器把每顆 LUT 重取樣成 mon_size³ 疊成一張 3D 貼圖（kgrot.glsl 的 //@KL 段由 hdr_lut.py --color-glsl 產生）；輸出把 Log→新段→預設／eq→風格×強度 合成一顆 out_size³ 的 cube（只多一個 lut3d）。",
+    "exts": [".cube", ".3dl"],
+    "mon_size": 33,
+    "out_size": 65,
+    "new_size": 33,
+    "max_luts": 8
+  }
+}

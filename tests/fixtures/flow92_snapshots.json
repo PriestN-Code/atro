@@ -1,0 +1,425 @@
+{
+ "F11|talk|files": {
+  "hint": null,
+  "rows": [
+   [
+    "pick_1.mp4",
+    null,
+    "speaker",
+    true
+   ],
+   [
+    "pick_1.mp4",
+    null,
+    "wide",
+    true
+   ],
+   [
+    "pick_2.mp4",
+    null,
+    "close",
+    true
+   ],
+   [
+    "pick_2.mp4",
+    null,
+    "unused",
+    true
+   ]
+  ],
+  "unsupported": []
+ },
+ "F12/reel_like|reel": {
+  "hint": null,
+  "rows": [
+   [
+    "clip_1.mp4",
+    null,
+    "use",
+    false
+   ],
+   [
+    "clip_2.mp4",
+    null,
+    "use",
+    false
+   ],
+   [
+    "clip_3.mp4",
+    null,
+    "use",
+    false
+   ],
+   [
+    "clip_4.mp4",
+    null,
+    "use",
+    false
+   ]
+  ],
+  "unsupported": []
+ },
+ "F12/reel_like|talk": {
+  "hint": "reel",
+  "rows": [
+   [
+    "clip_1.mp4",
+    null,
+    "unused",
+    true
+   ],
+   [
+    "clip_2.mp4",
+    null,
+    "unused",
+    true
+   ],
+   [
+    "clip_3.mp4",
+    null,
+    "unused",
+    true
+   ],
+   [
+    "clip_4.mp4",
+    null,
+    "unused",
+    true
+   ]
+  ],
+  "unsupported": []
+ },
+ "F12/talk_like|reel": {
+  "hint": "talk",
+  "rows": [
+   [
+    "A.wav",
+    null,
+    "unused",
+    true
+   ],
+   [
+    "B.wav",
+    null,
+    "unused",
+    true
+   ],
+   [
+    "Mix.wav",
+    null,
+    "use",
+    false
+   ],
+   [
+    "close_a.mp4",
+    null,
+    "use",
+    false
+   ],
+   [
+    "close_b.mp4",
+    null,
+    "use",
+    false
+   ],
+   [
+    "wide.mp4",
+    null,
+    "use",
+    false
+   ]
+  ],
+  "unsupported": []
+ },
+ "F12/talk_like|talk": {
+  "hint": null,
+  "rows": [
+   [
+    "A.wav",
+    null,
+    "speaker",
+    false
+   ],
+   [
+    "B.wav",
+    null,
+    "speaker",
+    false
+   ],
+   [
+    "Mix.wav",
+    null,
+    "main",
+    false
+   ],
+   [
+    "close_a.mp4",
+    null,
+    "close",
+    true
+   ],
+   [
+    "close_b.mp4",
+    null,
+    "close",
+    true
+   ],
+   [
+    "wide.mp4",
+    null,
+    "wide",
+    false
+   ]
+  ],
+  "unsupported": []
+ },
+ "F1|talk": {
+  "hint": null,
+  "rows": [
+   [
+    "A.wav",
+    null,
+    "speaker",
+    false
+   ],
+   [
+    "B.wav",
+    null,
+    "speaker",
+    false
+   ],
+   [
+    "Mix.wav",
+    null,
+    "main",
+    false
+   ],
+   [
+    "close_a.mp4",
+    null,
+    "close",
+    true
+   ],
+   [
+    "close_b.mp4",
+    null,
+    "close",
+    true
+   ],
+   [
+    "wide.mp4",
+    null,
+    "wide",
+    false
+   ]
+  ],
+  "unsupported": []
+ },
+ "F2|talk": {
+  "hint": null,
+  "rows": [
+   [
+    "A001_4K.mov",
+    null,
+    "wide",
+    true
+   ],
+   [
+    "Microphone 1.wav",
+    null,
+    "speaker",
+    false
+   ],
+   [
+    "Microphone 2.wav",
+    null,
+    "speaker",
+    false
+   ],
+   [
+    "Mix.wav",
+    null,
+    "main",
+    false
+   ],
+   [
+    "cam_right.mp4",
+    null,
+    "close",
+    true
+   ],
+   [
+    "night_A.mp4",
+    null,
+    "close",
+    true
+   ]
+  ],
+  "unsupported": []
+ },
+ "F3|talk": {
+  "hint": null,
+  "rows": [
+   [
+    "261120_001.WAV",
+    0,
+    "speaker",
+    false
+   ],
+   [
+    "261120_001.WAV",
+    1,
+    "speaker",
+    false
+   ],
+   [
+    "261120_001.WAV",
+    2,
+    "speaker",
+    false
+   ],
+   [
+    "261120_001.WAV",
+    3,
+    "speaker",
+    false
+   ],
+   [
+    "261120_001.WAV",
+    4,
+    "unused",
+    false
+   ],
+   [
+    "261120_001.WAV",
+    5,
+    "unused",
+    false
+   ],
+   [
+    "261120_001.WAV",
+    6,
+    "unused",
+    false
+   ],
+   [
+    "261120_001.WAV",
+    7,
+    "unused",
+    false
+   ],
+   [
+    "wide.mp4",
+    null,
+    "wide",
+    false
+   ]
+  ],
+  "unsupported": []
+ },
+ "F7|talk": {
+  "hint": null,
+  "rows": [
+   [
+    "ok.mp4",
+    null,
+    "speaker",
+    true
+   ],
+   [
+    "ok.mp4",
+    null,
+    "wide",
+    true
+   ]
+  ],
+  "unsupported": [
+   "360.insv",
+   "shot.braw"
+  ]
+ },
+ "F8|reel": {
+  "hint": null,
+  "rows": [
+   [
+    "CARD/DCIM/100MSDCF/DSC00001.MP4",
+    null,
+    "use",
+    false
+   ],
+   [
+    "CARD/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS",
+    null,
+    "use",
+    false
+   ],
+   [
+    "CARD/PRIVATE/M4ROOT/CLIP/C0001.MP4",
+    null,
+    "use",
+    false
+   ],
+   [
+    "top.mp4",
+    null,
+    "use",
+    false
+   ]
+  ],
+  "unsupported": []
+ },
+ "F8|talk": {
+  "hint": null,
+  "rows": [
+   [
+    "CARD/DCIM/100MSDCF/DSC00001.MP4",
+    null,
+    "close",
+    true
+   ],
+   [
+    "CARD/DCIM/100MSDCF/DSC00001.MP4",
+    null,
+    "unused",
+    true
+   ],
+   [
+    "CARD/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS",
+    null,
+    "speaker",
+    true
+   ],
+   [
+    "CARD/PRIVATE/AVCHD/BDMV/STREAM/00000.MTS",
+    null,
+    "wide",
+    true
+   ],
+   [
+    "CARD/PRIVATE/M4ROOT/CLIP/C0001.MP4",
+    null,
+    "close",
+    true
+   ],
+   [
+    "CARD/PRIVATE/M4ROOT/CLIP/C0001.MP4",
+    null,
+    "unused",
+    true
+   ],
+   [
+    "top.mp4",
+    null,
+    "close",
+    true
+   ],
+   [
+    "top.mp4",
+    null,
+    "unused",
+    true
+   ]
+  ],
+  "unsupported": []
+ }
+}

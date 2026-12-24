@@ -1,0 +1,337 @@
+{
+ "_comment": "內建字卡樣板 v2（分類：霓虹）。schema 見 README.md。名稱／欄位標籤／範例文字都是 key，中文在 strings.zh-TW.json。",
+ "v": 2,
+ "cat": "neon",
+ "name_key": "card.cat.neon",
+ "templates": [
+  {
+   "key": "neon_sign",
+   "name_key": "tpl.neon_sign.name",
+   "cat": "neon",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.neon_sign.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FF2BD6",
+     "#FF7BE6",
+     "#FFE9FB"
+    ],
+    [
+     "#22E6FF",
+     "#7BF3FF",
+     "#E6FCFF"
+    ],
+    [
+     "#FFD12B",
+     "#FFE27B",
+     "#FFF9E6"
+    ],
+    [
+     "#7CFF4D",
+     "#B5FF9A",
+     "#F0FFE8"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "gensenrounded2-tw-h",
+     "size": 110,
+     "track": 2,
+     "fx": [
+      {
+       "t": "glow",
+       "mode": "outer",
+       "r": 18,
+       "paint": "$p0",
+       "strength": 2
+      },
+      {
+       "t": "glow",
+       "mode": "outer",
+       "r": 6,
+       "paint": "$p1",
+       "strength": 1
+      },
+      {
+       "t": "fill",
+       "paint": "$p2"
+      },
+      {
+       "t": "stroke",
+       "w": 2,
+       "paint": "$p1",
+       "pos": "center"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "fade",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:6,9",
+    "r1:8,9",
+    "r1:9,8",
+    "r1:9,10~"
+   ],
+   "_note": "閃爍是循環動畫（第二期 fx.loop＝flicker）。"
+  },
+  {
+   "key": "neon_frame",
+   "name_key": "tpl.neon_frame.name",
+   "cat": "neon",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 6,
+     "sample_key": "tpl.neon_frame.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FF2BD6",
+     "#FFE9FB"
+    ],
+    [
+     "#22E6FF",
+     "#E6FCFF"
+    ],
+    [
+     "#B84DFF",
+     "#F3E6FF"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "rect",
+     "p": {
+      "r": 14
+     },
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       46,
+       20
+      ]
+     },
+     "fx": [
+      {
+       "t": "glow",
+       "mode": "outer",
+       "r": 14,
+       "paint": "$p0",
+       "strength": 2
+      },
+      {
+       "t": "stroke",
+       "w": 4,
+       "paint": "$p0",
+       "pos": "center"
+      },
+      {
+       "t": "stroke",
+       "w": 1.5,
+       "paint": "$p1",
+       "pos": "center"
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "gensenrounded2-tw-h",
+     "size": 100,
+     "track": 2,
+     "fx": [
+      {
+       "t": "glow",
+       "mode": "outer",
+       "r": 12,
+       "paint": "$p0",
+       "strength": 2
+      },
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ]
+    }
+   ],
+   "fx": {
+    "in": "fade",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:10,7",
+    "r1:10,8",
+    "r1:7,8~",
+    "r1:8,9~"
+   ]
+  },
+  {
+   "key": "neon_cute",
+   "name_key": "tpl.neon_cute.name",
+   "cat": "neon",
+   "v": 2,
+   "fields": [
+    {
+     "key": "title",
+     "label_key": "card.f.title",
+     "max": 8,
+     "sample_key": "tpl.neon_cute.title"
+    }
+   ],
+   "palettes": [
+    [
+     "#FF5EA8",
+     "#FFFFFF",
+     "#FFE3F1"
+    ],
+    [
+     "#7B8CFF",
+     "#FFFFFF",
+     "#E8EBFF"
+    ],
+    [
+     "#33D1C0",
+     "#FFFFFF",
+     "#E0FFFB"
+    ]
+   ],
+   "layers": [
+    {
+     "id": "base",
+     "type": "shape",
+     "shape": "capsule",
+     "fit": {
+      "to": [
+       "title"
+      ],
+      "pad": [
+       44,
+       14
+      ]
+     },
+     "fx": [
+      {
+       "t": "glow",
+       "mode": "outer",
+       "r": 10,
+       "paint": "$p0",
+       "strength": 1
+      },
+      {
+       "t": "stroke",
+       "w": 3,
+       "paint": "$p0",
+       "pos": "center"
+      },
+      {
+       "t": "fill",
+       "paint": "$p0",
+       "alpha": 0.12
+      }
+     ]
+    },
+    {
+     "id": "title",
+     "type": "text",
+     "field": "title",
+     "font": "lineseed-tw-eb",
+     "size": 80,
+     "track": 2,
+     "fx": [
+      {
+       "t": "glow",
+       "mode": "outer",
+       "r": 8,
+       "paint": "$p0",
+       "strength": 1
+      },
+      {
+       "t": "stroke",
+       "w": 3,
+       "paint": "$p0"
+      },
+      {
+       "t": "fill",
+       "paint": "$p1"
+      }
+     ]
+    },
+    {
+     "id": "sp1",
+     "type": "sticker",
+     "src": "b:sparkle",
+     "size": 40,
+     "anchor": {
+      "to": "base",
+      "at": [
+       0.0,
+       0.0
+      ],
+      "d": [
+       -6,
+       -6
+      ]
+     },
+     "colors": {
+      "c": "$p2"
+     }
+    },
+    {
+     "id": "sp2",
+     "type": "sticker",
+     "src": "b:sparkle",
+     "size": 30,
+     "anchor": {
+      "to": "base",
+      "at": [
+       1.0,
+       1.0
+      ],
+      "d": [
+       4,
+       4
+      ]
+     },
+     "colors": {
+      "c": "$p2"
+     }
+    }
+   ],
+   "fx": {
+    "in": "pop",
+    "loop": "none",
+    "out": "fade"
+   },
+   "refs": [
+    "r1:6,10",
+    "r1:7,10",
+    "r1:8,10",
+    "r1:9,10",
+    "r1:10,9"
+   ]
+  }
+ ]
+}

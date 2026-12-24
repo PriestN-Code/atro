@@ -1,0 +1,48 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' data: blob: file:; font-src 'self' data: file:; connect-src 'self' file: data: blob: http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"><title></title>
+<link rel="stylesheet" href="theme.css">
+<style>
+/* perm121：AI「專案完全授權」確認框（獨立無邊框小視窗，不被 mpv 監視器蓋住）。deslopfix：三張卡改成一份緊湊清單（左欄分類、右欄內容），路徑與去哪裡收回收進「?」。顏色全用 theme token；文字由 main.js 字串表 AIFULL_TX 傳入 */
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none; }
+body { border: 1px solid var(--line2); box-sizing: border-box; }
+.afdlg { padding: 22px 24px 18px; display: flex; flex-direction: column; }
+.hd { display: flex; align-items: center; gap: 4px; margin: 0 0 12px; }
+h1 { font-size: 18px; line-height: 1.4; font-weight: 600; margin: 0; flex: 1; min-width: 0; }
+.q { position: relative; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--mute); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.q::after { content: ""; position: absolute; inset: -6px; }
+.q:hover, .q[aria-expanded="true"] { color: var(--ink); }
+.q svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.help { margin: 0 0 12px; padding: 0 0 0 12px; border-left: 2px solid var(--line2); color: var(--text2); font-size: 13.5px; line-height: 1.6; }
+.help .afpath { display: block; margin-top: 4px; color: var(--mute); user-select: text; word-break: break-all; }
+dl { margin: 0 0 14px; display: grid; grid-template-columns: max-content 1fr; }
+dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.55; }
+dt:first-of-type, dt:first-of-type + dd { border-top: 0; }
+dt { color: var(--text2); padding-right: 20px; } dd { color: var(--ink); }
+.afbtns { display: flex; justify-content: flex-end; gap: 6px; }
+button.b { font: inherit; font-size: 14px; min-height: 36px; padding: 6px 16px; border-radius: 8px; cursor: pointer; white-space: nowrap; border: 1px solid transparent; background: transparent; color: var(--ink); }
+button.b:hover { background: var(--panel2); border-color: var(--line2); }
+button.pri { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); font-weight: 600; }
+button.pri:hover { filter: brightness(1.1); background: var(--accent-fill); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-color: var(--line2); }
+</style></head><body>
+<div class="afdlg" id="dlg">
+  <div class="hd"><h1 id="t"></h1><button class="q" id="q" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button></div>
+  <p class="help" id="help" hidden><span id="u"></span><span class="afpath" id="p"></span></p>
+  <dl><dt id="g1t"></dt><dd id="g1"></dd><dt id="g2t"></dt><dd id="g2"></dd><dt id="g3t"></dt><dd id="g3"></dd></dl>
+  <div class="afbtns"><button class="b" id="ask"></button><button class="b pri" id="allow" autofocus></button></div>
+</div>
+<script>
+const $ = id => document.getElementById(id), done = v => window.APP.call('aifull_pick', { v });
+window.APP.call('aifull_info').then(d => {
+  const x = d.tx; document.documentElement.dataset.theme = d.theme;
+  document.title = x.title; $('t').textContent = x.title; $('q').title = x.helpTip; $('q').setAttribute('aria-label', x.helpTip);
+  $('g1t').textContent = x.go_t; $('g1').textContent = x.go; $('g2t').textContent = x.guard_t; $('g2').textContent = x.guard; $('g3t').textContent = x.ask_t; $('g3').textContent = x.ask_d;
+  $('p').textContent = x.proj + '：' + d.path; $('p').title = d.path; $('u').textContent = x.undo;
+  $('q').onclick = () => { const h = $('help'); h.hidden = !h.hidden; $('q').setAttribute('aria-expanded', String(!h.hidden)); fit(); };
+  $('ask').textContent = x.btn_ask; $('allow').textContent = x.btn_allow;
+  $('ask').onclick = () => done('ask'); $('allow').onclick = () => done('allow'); $('allow').focus();
+  setTimeout(fit, 120);
+});
+function fit() { window.APP.call('aifull_fit', { h: Math.ceil($('dlg').offsetHeight) + 2 }); }
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); done('ask'); } else if (e.key === 'Enter' && document.activeElement === document.body) { e.preventDefault(); done('allow'); } });
+window.APP.on('aifull:theme', t => { document.documentElement.dataset.theme = t; });
+</script></body></html>

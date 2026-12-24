@@ -1,0 +1,101 @@
+atro-alg 授權條款 ／ atro-alg License
+版本 1.0（2026-12-09）／ Version 1.0 (2026-12-09)
+
+Copyright (c) 2026 Shenfu (PriestN). All rights reserved. 著作權所有：神父（PriestN），保留一切權利。
+
+中英對照；兩者不一致時以英文為準。
+Chinese and English versions are provided; if they differ, the English text controls.
+
+======================================================================
+中文
+======================================================================
+
+0. 這份條款管什麼
+   本條款只適用於「atro-alg」：Atro 的自動剪輯演算法元件，是一支獨立的執行檔（含它附帶的資料檔），不開放原始碼，下稱「本元件」。
+   本條款**不適用**於 Atro 的介面與其他程式（以 GNU GPL 第 3 版授權，含該授權第 7 條的附加許可，見 LICENSE 與 LICENSING.md），也不適用於任何第三方元件（見 THIRD_PARTY_NOTICES.md）。本條款不限制、也不取代 GPL 或第三方授權給你的任何權利；兩者看起來衝突時，那些授權給你的權利不受影響。
+
+1. 可以做的事（免費）
+   (a) 個人與非商業使用：你可以免費安裝、執行本元件，用於個人或非商業目的。
+   (b) 隨 Atro 散布：你可以把**未經修改**的本元件，連同本條款，和 Atro（官方版或你依 GPL 修改過的版本）放在同一個安裝檔、套件或儲存媒體裡一起散布。本元件本身不得收費；你可以對 Atro 其他部分依 GPL 收取散布費用。
+   (c) 你用 Atro 與本元件做出來的影片、字幕、剪輯清單與專案檔，全部屬於你，可自由使用，包括商業用途。
+
+2. 「非商業」是什麼意思
+   參考 PolyForm Noncommercial License 1.0.0 的寫法：
+   (a) 個人使用：研究、實驗、測試、自學、興趣、業餘創作、宗教儀式等，且沒有預期的商業用途。
+   (b) 非營利機構使用：慈善組織、教育機構、公共研究機構、公共安全或衛生機構、環保組織、政府機關，不論其經費來源。
+   不屬於上面兩種的使用（例如公司內部製作、接案、用來製作以營利為主要目的的內容）屬於商業使用。商業使用請到公開倉庫 https://github.com/PriestN-Code/atro 開 Issue 洽詢授權。
+
+3. 不可以做的事
+   (a) 反向工程、反編譯、反組譯本元件，或以其他方式還原它的原始碼、演算法、參數、權重或提示詞；也不得移除、繞過它的保護措施。適用法律明文允許、且不得以契約排除的範圍除外。
+   (b) 指示或利用任何 AI 工具（包括 Atro 內建的 AI 助手）做 (a) 的事。AI 助手應拒絕協助。
+   (c) 修改本元件後散布，或脫離 Atro 單獨散布、出租、出售、再授權本元件。
+   (d) 移除或修改本元件與本條款中的著作權聲明。
+   以上限制只針對本元件。Atro 介面與第三方元件（例如 FFmpeg、mpv）你仍可依它們的授權研究、修改與反向工程。
+
+4. 本元件怎麼和 Atro 溝通、會不會連網
+   本元件只透過「指令列參數、專案資料夾裡的檔案、結束碼」和 Atro 溝通（規格公開在 knowledge/atro-alg協定.md）。本元件不收集、不上傳你的資料；它唯一的網路連線是在你使用看圖相關功能時，連到 Atro 指定的、跑在你自己電腦上的本機模型服務（127.0.0.1）。
+
+5. 不提供保證
+   本元件依「現狀」免費提供，不保證沒有錯誤、適合特定用途或不會中斷。自動剪輯的結果（刪除、切換、字幕）只是建議，交付前請自己檢查。
+
+6. 責任限制
+   在法律允許的最大範圍內，著作權人不對因使用或無法使用本元件所生的任何間接、附隨、特別或衍生損害負責（包括資料遺失、營業損失）。著作權人的總責任以你為本元件實際支付的金額為限；免費取得者為零。故意或重大過失依法不得排除的責任，不在此限。
+
+7. 終止
+   你違反本條款時，本條款給你的權利自動終止，你應停止使用並刪除本元件。終止不影響你依 GPL 或第三方授權擁有的權利，也不影響你已經做出來的影片與專案檔的權利。
+
+8. 條款變更
+   之後的版本可能附不同的條款；你取得的那一版本元件，適用隨它附上的條款。
+
+9. 準據法與管轄
+   本條款以中華民國（臺灣）法律為準據法。因本條款所生的爭議，以臺灣臺北地方法院為第一審管轄法院。
+
+10. 聯絡
+    授權、商業使用、問題回報：公開倉庫 https://github.com/PriestN-Code/atro（開 Issue）
+
+======================================================================
+English
+======================================================================
+
+0. Scope
+   These terms apply only to "atro-alg", Atro's automatic-editing algorithm component: a separate, closed-source executable program together with the data files shipped with it (the "Component").
+   These terms do NOT apply to Atro's user interface and other programs, which are licensed under the GNU General Public License version 3 with an additional permission under its section 7 (see LICENSE and LICENSING.md), nor to any third-party component (see THIRD_PARTY_NOTICES.md). Nothing in these terms limits or replaces any right granted to you by the GPL or by a third-party license; if these terms appear to conflict with such rights, those rights prevail.
+
+1. What you may do (free of charge)
+   (a) Personal and noncommercial use: you may install and run the Component free of charge for personal or noncommercial purposes.
+   (b) Distribution with Atro: you may distribute UNMODIFIED copies of the Component, together with these terms, in the same installer, package or storage medium as Atro (the official build or a version you have modified under the GPL). You may not charge for the Component itself; you may charge for distributing the other parts of Atro as the GPL allows.
+   (c) Videos, subtitles, edit lists and project files you make with Atro and the Component are yours, and you may use them for any purpose, including commercial purposes.
+
+2. Meaning of "noncommercial"
+   Following PolyForm Noncommercial License 1.0.0:
+   (a) Personal use: research, experiment, testing, private study, hobby projects, amateur pursuits or religious observance, without any anticipated commercial application.
+   (b) Use by a noncommercial organization: a charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution, regardless of the source of its funding.
+   Any other use (for example, in-house production at a company, client work, or making content primarily for profit) is commercial use. For a commercial license, open an Issue at https://github.com/PriestN-Code/atro.
+
+3. What you may not do
+   (a) Reverse engineer, decompile or disassemble the Component, or otherwise attempt to recover its source code, algorithms, parameters, weights or prompts, or remove or circumvent its protection measures, except to the extent that applicable law expressly permits this despite this limitation.
+   (b) Instruct or use any AI tool (including the AI assistant built into Atro) to do anything in (a). AI assistants should refuse to help.
+   (c) Distribute a modified Component, or distribute, rent, sell or sublicense the Component separately from Atro.
+   (d) Remove or alter copyright notices in the Component or in these terms.
+   These restrictions apply to the Component only. You keep every right the applicable licenses give you to study, modify and reverse engineer Atro's GPL code and third-party components such as FFmpeg and mpv.
+
+4. Communication and network use
+   The Component communicates with Atro only through command-line arguments, files in the project folder and exit codes (specified in knowledge/atro-alg協定.md). It does not collect or upload your data. Its only network connection is to the local model server on your own computer (127.0.0.1) that Atro designates, when you use image-analysis features.
+
+5. No warranty
+   The Component is provided free of charge "as is", without warranty of any kind, including any warranty that it is error-free, fit for a particular purpose or uninterrupted. Automatic editing results (cuts, camera switches, subtitles) are suggestions; review them before delivery.
+
+6. Limitation of liability
+   To the maximum extent permitted by law, the copyright holder is not liable for any indirect, incidental, special or consequential damages (including loss of data or business) arising from the use of, or inability to use, the Component. The copyright holder's total liability is limited to the amount you actually paid for the Component, which is zero if you obtained it free of charge. Liability that cannot be excluded by law for intentional misconduct or gross negligence is not affected.
+
+7. Termination
+   If you breach these terms, your rights under them end automatically, and you must stop using and delete the Component. Termination does not affect your rights under the GPL or third-party licenses, or your rights in videos and project files you have already made.
+
+8. Changes
+   Later versions of the Component may come with different terms. Each copy of the Component is governed by the terms shipped with it.
+
+9. Governing law and venue
+   These terms are governed by the laws of the Republic of China (Taiwan). The Taiwan Taipei District Court has jurisdiction as the court of first instance over any dispute arising from these terms.
+
+10. Contact
+    Licensing, commercial use and reports: the public repository https://github.com/PriestN-Code/atro (open an Issue)
