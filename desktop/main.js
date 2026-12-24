@@ -5673,7 +5673,7 @@ function dropFiles(paths, dir) {
 }
 async function importDrop(paths) {                       // 拖進來：資料夾→用它開新專案；檔案→用它們的共同資料夾（只收拖進來的檔）
   try {
-    if (!paths.length) return { error: LOCUI.t('main.drop.none') };
+    paths = (paths || []).map(p => path.resolve(String(p))); if (!paths.length) return { error: LOCUI.t('main.drop.none') };
     if (SUBMODE) return await subDrop(paths);   /* subui1：字幕版面＝一支成片直接建字幕專案（不開確認素材對應） */
     let dir = paths.length === 1 && fs.statSync(paths[0]).isDirectory() ? paths[0] : null;
     const isDir = !!dir; let files = null;
@@ -6512,6 +6512,7 @@ ipcMain.handle('bridge', async (_e, cmd, a) => {
     if (AI.state !== 'idle' && AI_BLOCK.has(cmd) && !TUT.wait) return { error: LOCUI.t('main.x.aiBusyWait') };
     { const eb = expBlock(cmd, a); if (eb) return eb; }
     if (cmd === 'cmd_list' || cmd === 'cmd_run' || cmd === 'cmd_shot') return cmdDispatch(cmd, a);   // 指令登錄表（commands.js）
+    if (cmd === 'import_drop') return importDrop((a && a.paths) || []);   /* dropfix：專案設定頁拖入＝開新專案（以前只接在 app 通道，這頁放開沒反應） */
     if (cmd === 'uitrans') return utCmd(a);   // aitrans：系統設定「語言」卡片（AI 翻譯介面、匯出／匯入語言檔）
     if (/^keymap_/.test(cmd)) return keymapCmd(cmd, Object.assign({}, a, { _from: 'console' }));   /* 快捷鍵（含「我的」鍵位、匯入） */
     if (cmd === 'trim_swap_set') return trimSwapSet(a && a.on);

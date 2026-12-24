@@ -63,6 +63,27 @@ def realign(words, new):
     return res
 
 
+def typed(words, txt):
+    """整句改字：每個變了的詞，哪幾個字是使用者打的 → {第幾個詞: True｜[[起, 迄], …]}（同一個詞裡沒改的字，產字幕時照舊轉）"""
+    out = {}
+    for k, (w, t) in enumerate(zip(words, txt)):
+        if t == w[2]: continue
+        R = [[j1, j2] for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, w[2], t, autojunk=False).get_opcodes() if tag in ('replace', 'insert')]
+        if R: out[k] = True if R == [[0, len(t)]] else R
+    return out
+
+
+def put_back(seg, x):
+    """復原一段：字、詞跟「手動改過」的記號一起換回（舊版存的紀錄沒有 old_k：記號留著，字對不上的自然不算）"""
+    seg['w'] = x['old_w']; seg['t'] = x['old_t']
+    if 'old_k' in x:
+        if x['old_k']: seg['kept'] = x['old_k']
+        else: seg.pop('kept', None)
+
+
+def was(i, g): return {'i': i, 's': g['s'], 'old_w': [list(w) for w in g['w']], 'old_t': g.get('t', ''), 'old_k': g.get('kept')}
+
+
 req = common.load_json(opt('--file'))
 hist = common.load_json(HIST) if os.path.exists(HIST) else []
 
@@ -77,7 +98,7 @@ if req.get('op') == 'undo':
             for x in g['segs']:
                 i = find_seg(segs, float(x['s']), x.get('i'), used, x.get('old_w')); used.add(i)
                 if i is None: out({'error': common.msg('ex.204')})
-                segs[i]['w'] = x['old_w']; segs[i]['t'] = x['old_t']; out_segs.append({'speaker': g['speaker'], 's': x['s'], 'w': x['old_w'], 'text': x['old_t']})
+                put_back(segs[i], x); out_segs.append({'speaker': g['speaker'], 's': x['s'], 'w': x['old_w'], 'text': x['old_t']})
             b = (h.get('bak') or {}).get(g['speaker'])
             if b and os.path.exists(b) and common.load_json(b) == segs: shutil.copyfile(b, p)
             else: common.save_json(p, segs, ensure_ascii=False)
@@ -86,12 +107,12 @@ if req.get('op') == 'undo':
         common.save_json(HIST, hist, ensure_ascii=False)
         out({'ok': True, 'undo': True, 'proof': h.get('proof'), 'n': h.get('n', 0), 'speaker': h['speaker'], 's': h['s'], 'text': h['old_t'], 'w': h['old_w'], 'count': len(hist), 'segs': out_segs})
     p = tpath(h['speaker']); segs = common.load_json(p)
-    L = h.get('segs') or [{'s': h['s'], 'old_w': h['old_w'], 'old_t': h['old_t']}]     # cue 改字可能一次動好幾個 ASR 段
+    L = h.get('segs') or [{k: h[k] for k in ('s', 'old_w', 'old_t', 'old_k') if k in h}]     # cue 改字可能一次動好幾個 ASR 段
     used = set()
     for x in L:
         i = find_seg(segs, float(x['s']), x.get('i'), used, x.get('old_w'))
         if i is None: out({'error': common.msg('ex.204')})
-        used.add(i); segs[i]['w'] = x['old_w']; segs[i]['t'] = x['old_t']
+        used.add(i); put_back(segs[i], x)
     common.save_json(p, segs, ensure_ascii=False)
     common.save_json(HIST, hist, ensure_ascii=False)
     out({'ok': True, 'undo': True, 'speaker': h['speaker'], 's': h['s'], 'text': ''.join(w[2] for w in h['old_w']), 'w': h['old_w'], 'count': len(hist),
@@ -126,12 +147,13 @@ if req.get('op') == 'cue':
     if not os.path.exists(orig): shutil.copyfile(p, orig)
     touched = sorted({i for i, _ in loc})
     hist.append({'speaker': sp, 's': segs[touched[0]]['s'], 'old_w': [list(w) for w in segs[touched[0]]['w']], 'old_t': segs[touched[0]].get('t', ''),
-                 'segs': [{'i': i, 's': segs[i]['s'], 'old_w': [list(w) for w in segs[i]['w']], 'old_t': segs[i].get('t', '')} for i in touched]}); hist = hist[-200:]
+                 'segs': [was(i, segs[i]) for i in touched]}); hist = hist[-200:]
+    kept = {i: common.kept_words(segs[i]) for i in touched}   # 使用者改過的字原樣保留（重產字幕不再轉換）；r＝畫面上看到、改完的字，整個詞都算
     for (i, k), o, r in zip(loc, old, res):
         if r == o: continue
         w = segs[i]['w'][k]; m = re.match(r'^(\s*)(.*?)([，。、；：;,.:]*)$', str(w[2]), re.S)
-        segs[i]['w'][k] = [w[0], w[1], m.group(1) + r + m.group(3)]
-    for i in touched: segs[i]['t'] = ''.join(w[2] for w in segs[i]['w'])
+        segs[i]['w'][k] = [w[0], w[1], m.group(1) + r + m.group(3)]; kept[i][k] = True
+    for i in touched: segs[i]['t'] = ''.join(w[2] for w in segs[i]['w']); common.set_kept(segs[i], kept[i])
     common.save_json(p, segs, ensure_ascii=False)
     common.save_json(HIST, hist, ensure_ascii=False)
     out({'ok': True, 'speaker': sp, 'text': new, 'res': res, 'count': len(hist), 'segs': [{'s': segs[i]['s'], 'w': segs[i]['w'], 'text': segs[i]['t']} for i in touched]})
@@ -142,10 +164,11 @@ words = segs[i].get('w') or []
 if not words: out({'error': common.msg('ex.209')})
 if ''.join(w[2] for w in words) == new: out({'ok': True, 'speaker': sp, 's': segs[i]['s'], 'text': new, 'count': len(hist), 'same': True})
 if not os.path.exists(orig): shutil.copyfile(p, orig)
-hist.append({'speaker': sp, 'i': i, 's': segs[i]['s'], 'old_w': [list(w) for w in words], 'old_t': segs[i].get('t', '')}); hist = hist[-200:]
-txt = realign(words, new)
+hist.append(dict(was(i, segs[i]), speaker=sp)); hist = hist[-200:]
+txt = realign(words, new); kept = common.kept_words(segs[i])
+now = typed(words, txt); kept = {k: True if k in kept and txt[k] != words[k][2] else m for k, m in {**now, **kept}.items()}   # 同一個詞以前也改過＝整個詞都算使用者的
 segs[i]['w'] = [[w[0], w[1], t] for w, t in zip(words, txt)]
-segs[i]['t'] = new
+segs[i]['t'] = new; common.set_kept(segs[i], kept)
 common.save_json(p, segs, ensure_ascii=False)
 common.save_json(HIST, hist, ensure_ascii=False)
 out({'ok': True, 'speaker': sp, 's': segs[i]['s'], 'text': new, 'w': segs[i]['w'], 'count': len(hist)})

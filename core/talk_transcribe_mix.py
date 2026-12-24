@@ -549,7 +549,7 @@ def edited_n():
     who = [str(sp['name']) for sp in common.get_path(spec, 'podcast.speakers', []) or [] if common.get_path(sp, 'audio.file')]
     key = lambda g: (int(round(float(g.get('s') or 0) * 1000)), ''.join(str(w[2]) for w in g.get('w') or [])); base = rd('mix' if who else 'mix.orig')
     if base is None: return 0
-    base = {key(g) for g in base}; return sum(key(g) not in base for n in who or ['mix'] for g in rd(n) or [])
+    base = {key(g) for g in base}; return sum(bool(key(g) not in base or g.get('kept')) for n in who or ['mix'] for g in rd(n) or [])
 
 
 def fill_say(code, iv, *a):
@@ -1354,7 +1354,7 @@ def in_order(segs): return sorted(segs, key=lambda g: g['s'])
 def edited_at():
     """改過字的句子的開始時間（毫秒）"""
     k = lambda g: (g['s'], ''.join(w[2] for w in g.get('w') or [])); base = {k(g) for g in load_json_or(MIXP) or []}
-    return {ms(g) for n in names for g in load_json_or(os.path.join(T, 'transcript_%s.json' % n)) or [] if k(g) not in base}
+    return {ms(g) for n in names for g in load_json_or(os.path.join(T, 'transcript_%s.json' % n)) or [] if k(g) not in base or g.get('kept')}      # kept＝字跟原始辨識一樣、但使用者手動指定要這樣寫
 
 
 def ms(g): return int(round(g['s'] * 1000))
@@ -1568,7 +1568,7 @@ if RE and not FORCE and KEPT is None:
             r2 = []
             for g in own[n]:
                 o = _old.get(_seg_key(g))
-                if o is not None and (o.get('w') != g.get('w') or o.get('t') != g.get('t')): r2.append(json.loads(json.dumps(o))); KEEP_N += 1
+                if o is not None and (o.get('w') != g.get('w') or o.get('t') != g.get('t') or o.get('kept')): r2.append(json.loads(json.dumps(o))); KEEP_N += 1
                 else: r2.append(g)
             own[n] = r2
     if KEEP_N: print('重新分字：保留改過的字 %d 句' % KEEP_N)

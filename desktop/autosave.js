@@ -215,7 +215,7 @@ function txEdited(proj) {
   const names = ((((readJson(path.join(proj, 'project.json')) || {}).podcast || {}).speakers) || []).filter(s => s && s.audio && s.audio.file).map(s => String(s.name));
   const key = g => Math.round(Number(g.s) * 1000) + '|' + (g.w || []).map(w => w[2]).join(''), base = rd(names.length ? 'mix' : 'mix.orig'); if (!base) return 0;
   const S0 = new Set(base.map(key)); let n = 0;
-  for (const x of names.length ? names : ['mix']) for (const g of rd(x) || []) if (!S0.has(key(g))) n++;
+  for (const x of names.length ? names : ['mix']) for (const g of rd(x) || []) if (!S0.has(key(g)) || (g.kept || []).length) n++;   /* kept＝使用者手動指定的字（common.py kept_words），字可能跟原始辨識一樣 */
   return n;
 }
 function heal(proj) {                                  // 回 { restored: [{ rel, label }], lost: [rel], kept: [檔名], blocked: [rel], resetRun, fatal }；沒事＝全空

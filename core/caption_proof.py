@@ -793,19 +793,19 @@ def apply(proj, req):
         p = os.path.join(T, 'transcript_%s.json' % who); bak[who] = os.path.join(bk, os.path.basename(p)); shutil.copyfile(p, bak[who])
         orig = os.path.join(T, 'transcript_%s.orig.json' % who)
         if not os.path.exists(orig): shutil.copyfile(p, orig)
-    touched = {w: set() for w in who_set}; old_seg = {w: {} for w in who_set}; gone = []
+    touched = {w: set() for w in who_set}; old_seg = {w: {} for w in who_set}; gone = []; kept = {w: {} for w in who_set}
     for it, who, wl, olds, tgt in todo:
         S = segs_of[who]
         for i, _ in wl:
-            if i not in old_seg[who]: old_seg[who][i] = {'i': i, 's': S[i]['s'], 'old_w': [list(w) for w in S[i]['w']], 'old_t': S[i].get('t', '')}
+            if i not in old_seg[who]: old_seg[who][i] = {'i': i, 's': S[i]['s'], 'old_w': [list(w) for w in S[i]['w']], 'old_t': S[i].get('t', ''), 'old_k': S[i].get('kept')}; kept[who][i] = common.kept_words(S[i])
         res = realign(olds, tgt)
         for (i, k), o, r in zip(wl, olds, res):
             if r == o: continue
             w = S[i]['w'][k]; m = _WRAP.match(str(w[2]))
-            S[i]['w'][k] = [w[0], w[1], m.group(1) + r + m.group(3)]; touched[who].add(i)
+            S[i]['w'][k] = [w[0], w[1], m.group(1) + r + m.group(3)]; touched[who].add(i); kept[who][i][k] = True   # 採用的字原樣保留（同改字）
             if not r: gone.append((who, ms(w[0])))
     for who in who_set:
-        for i in touched[who]: segs_of[who][i]['t'] = ''.join(w[2] for w in segs_of[who][i]['w'])
+        for i in touched[who]: segs_of[who][i]['t'] = ''.join(w[2] for w in segs_of[who][i]['w']); common.set_kept(segs_of[who][i], kept[who][i])
     aux = {}
     if gone:
         words_by = {w: [(x[0], x[2]) for g in segs_of[w] for x in g['w']] for w in who_set}

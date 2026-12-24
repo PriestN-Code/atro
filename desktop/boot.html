@@ -154,6 +154,7 @@ const TX = {
   paused: LC.t('bootpage.paused'),
   choose: LC.t('bootpage.choose'),
   keys: LC.t('bootpage.keys'),
+  dropPick: LC.t('bootpage.dropPick'),   /* dropfix：這頁不收檔案，拖進來時請他先選訪談 */
   entering: LC.t('bootpage.entering'),
   wait: LC.t('bootpage.wait'),
   dn: { title: LC.t('bootpage.donate.title'), paypal: LC.t('bootpage.donate.paypal'), opay: LC.t('bootpage.donate.opay'), paypalTip: LC.t('bootpage.donate.paypalTip'), opayTip: LC.t('bootpage.donate.opayTip'), help: LC.t('bootpage.donate.help'), more: LC.t('bootpage.donate.more'), helpAria: LC.t('bootpage.donate.helpAria') },
@@ -174,7 +175,7 @@ const ICON = {
 };
 const MODES = ['talk', 'reel', 'sub'], SECS_DEFAULT = 10;
 let locked = false, waitLeft = 0, waitSecs = 0, tipKey = '', tipLast = '', ad = null, donate = null, stepDone = {}, animDone = false, atroText = '';
-let def = '', sel = '', secs = SECS_DEFAULT, left = SECS_DEFAULT * 1000, hover = false, keyPaused = false, done = false, lastTs = 0, tmr = 0;
+let def = '', sel = '', secs = SECS_DEFAULT, left = SECS_DEFAULT * 1000, hover = false, keyPaused = false, done = false, lastTs = 0, tmr = 0, dropAsk = false;
 const $ = id => document.getElementById(id);
 let LP = null;   /* langpick：第一次啟動的選語言狀態；null＝不是第一次 */
 /* ---- boot3 起始標題區（v7）：全是裝飾、不擋點擊；右側步驟＝主程序真正的啟動標記（boot_init.steps＋boot_step 事件，值＝距 App 啟動毫秒） ----
@@ -311,11 +312,11 @@ function paint() {
   for (const b of document.querySelectorAll('.card')) { const on = b.dataset.m === sel; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.setAttribute('aria-disabled', locked ? 'true' : 'false'); b.classList.toggle('locked', locked); b.tabIndex = on ? 0 : -1; b.querySelector('.tag').hidden = b.dataset.m !== def; }
   const bar = document.querySelector('.card[aria-checked="true"] .bar i'); if (bar) bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left / (secs * 1000))) + ')';
   const nm = sel ? TX[sel].nm : '';
-  $('hint').textContent = done ? TX.entering : locked ? tf(TX.wait, { n: Math.max(1, Math.ceil(waitLeft / 1000)) }) : !sel ? TX.choose : (hover || keyPaused) ? tf(TX.paused, { name: nm }) : tf(TX.count, { n: Math.max(1, Math.ceil(left / 1000)), name: nm });
+  $('hint').textContent = done ? TX.entering : locked ? tf(TX.wait, { n: Math.max(1, Math.ceil(waitLeft / 1000)) }) : dropAsk ? TX.dropPick : !sel ? TX.choose : (hover || keyPaused) ? tf(TX.paused, { name: nm }) : tf(TX.count, { n: Math.max(1, Math.ceil(left / 1000)), name: nm });
   window.__boot_state = state();
 }
 function state() { return { sel, def, secs, left: Math.round(left), paused: hover || keyPaused, hover, keyPaused, done, hint: $('hint').textContent, cards: [...document.querySelectorAll('.card')].map(b => ({ m: b.dataset.m, on: b.getAttribute('aria-checked') === 'true', tag: !b.querySelector('.tag').hidden, name: b.querySelector('.nm').textContent, desc: b.querySelector('.ds').textContent, w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height), barOn: getComputedStyle(b.querySelector('.bar')).display !== 'none' })), sys: { atro: atroText, rows: HROWS.map(k => ({ k, done: k === 'ready' ? allDone() : !!stepDone[k], text: TX.log[k] + (secTxt(k) ? ' ' + secTxt(k) : '') })), animDone, h: Math.round($('hero').getBoundingClientRect().height), heroHidden: H.hide, heroScale: +H.s.toFixed(3), bigFs: Math.round(156 * H.s), nmFs: parseFloat(getComputedStyle(document.querySelector('.card .nm') || document.body).fontSize), tip: $('tip').hidden ? '' : $('tip').textContent, tipKey, tipLast, locked, waitLeft: Math.round(waitLeft), waitSecs }, sponsor: (() => { const r = $('sponsor').getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), text: $('sponsorBody').textContent }; })(), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, scrollbar: document.querySelector('.stage').scrollHeight > document.querySelector('.stage').clientHeight + 1 }; }
-function selectMode(m, fromFocus) { if (done || sel === m) return; sel = m; left = secs * 1000; if (!def) keyPaused = true; paint(); }   /* 第一次用：選了就不倒數（要按 Enter／點卡） */   /* 換張＝倒數重新開始（換成別張當預設進入對象） */
+function selectMode(m, fromFocus) { if (done || sel === m) return; dropAsk = false; sel = m; left = secs * 1000; if (!def) keyPaused = true; paint(); }   /* 第一次用：選了就不倒數（要按 Enter／點卡） */   /* 換張＝倒數重新開始（換成別張當預設進入對象） */
 function pick(m) { if (done || locked) return; done = true; sel = m; paint(); clearInterval(tmr); APP.call('boot_pick', { mode: m, auto: false }); }
 function tick() {
   const now = performance.now(), dt = lastTs ? now - lastTs : 100; lastTs = now;
@@ -331,6 +332,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); keyPaused = true; const i = MODES.indexOf(sel), n = MODES[(i + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? MODES.length - 1 : 1)) % MODES.length]; selectMode(n); const b = document.querySelector('.card[data-m="' + n + '"]'); if (b) b.focus({ preventScroll: true }); paint(); return; }
   if (e.key === 'Tab' || e.key === ' ' || e.key === 'Escape') { keyPaused = true; paint(); }   /* 按鍵＝暫停（讓人看清楚），不自動進入 */
 });
+/* dropfix：拖檔案到起始畫面＝不收，提示先選訪談；同時停止自動進入 */
+for (const t of ['dragover', 'drop']) window.addEventListener(t, e => { if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'none'; if (LP || done || dropAsk) return; dropAsk = true; keyPaused = true; paint(); });
 document.addEventListener('pointermove', () => { if (!hover) { hover = true; paint(); } }, { passive: true });
 /* U2：動過滑鼠或停在框上＝停止自動進入，離開視窗也不恢復（新手看字比倒數慢）；只剩 Enter／點卡進入 */
 document.documentElement.addEventListener('mouseenter', () => { hover = true; paint(); });

@@ -1404,10 +1404,11 @@ button.betatag:hover { color: var(--ink); }
     const st = document.createElement('style'); st.textContent = '.dropnew { display: none; position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: var(--z-popover); pointer-events: none; white-space: nowrap; padding: 8px 16px; border: 1px solid var(--accent); border-radius: var(--r); background: var(--panel); color: var(--ink); font: 14px/1.4 var(--sans); } body.dropnew-on .dropnew { display: block; }'; document.head.append(st);
     const msg = document.createElement('div'); msg.className = 'dropnew'; msg.setAttribute('role', 'status'); document.body.append(msg);
     const files = ev => ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes('Files');
-    window.addEventListener('dragover', ev => { if (!files(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; msg.textContent = T().dropNew; document.body.classList.add('dropnew-on'); });
+    let errT = 0; const fail = r => { const e = r && !r.canceled && r.error; if (!e) return; msg.textContent = String(e); document.body.classList.add('dropnew-on'); clearTimeout(errT); errT = setTimeout(() => document.body.classList.remove('dropnew-on'), 6000); };   /* dropfix：開不成就在同一個位置說原因 */
+    window.addEventListener('dragover', ev => { if (!files(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; clearTimeout(errT); msg.textContent = T().dropNew; document.body.classList.add('dropnew-on'); });
     window.addEventListener('dragleave', ev => { if (!ev.relatedTarget) document.body.classList.remove('dropnew-on'); });
     window.addEventListener('drop', ev => { if (!files(ev)) return; ev.preventDefault(); document.body.classList.remove('dropnew-on');
-      const ps = Array.from(ev.dataTransfer.files).map(f => window.WULING_BRIDGE.pathOf(f)).filter(Boolean); if (ps.length) Promise.resolve(Bridge.call('import_drop', { paths: ps })).catch(() => {}); });
+      const ps = Array.from(ev.dataTransfer.files).map(f => window.WULING_BRIDGE.pathOf(f)).filter(Boolean); if (ps.length) Promise.resolve(Bridge.call('import_drop', { paths: ps })).then(fail, e => fail({ error: String((e && e.message) || e) })); });
   })();
   /* 執行：本機模式直接叫 run_pipeline；網頁模式寫 run/current 等 Claude 接手 */
   /* fullgo（2026-12-02 作者）：訪談的〔全部執行〕與會刪內容的單步（贅字移除、修剪停頓）先列步驟＋再按一次才送出；〔繼續〕不問 */

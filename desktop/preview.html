@@ -4044,7 +4044,8 @@ tlc.addEventListener('mousedown', () => { if (document.activeElement !== tlc) tl
 async function obBinEmpty() { try { const ml = await window.APP.call('media_list'); return !(ml && ml.items && ml.items.length); } catch (e) { return false; } }
 async function obPick() { const r = await window.APP.call('pick_media', { video: true }); return (r && r.paths) || []; }
 async function obStart(paths) {   /* 只選 1 支＝講話者1 的攝影機＋主混音；選多支＝全部進素材庫、只排 1 支（找得到全景排全景軌＋主混音，找不到把第 1 支排成講話者1），其餘留在素材庫並提示拖到時間軸 */
-  const vids = paths.filter(p => kindOfPath(p) === 'video'); if (!vids.length) return { error: LC.t('main.drop.noMedia') };
+  if (paths.some(p => kindOfPath(p) !== 'video')) return window.APP.call('import_drop', { paths });   /* dropfix：有資料夾或錄音＝跟選單「開啟素材」一樣先確認素材對應、開新專案（以前資料夾被當成沒有影音檔、錄音被丟掉） */
+  const vids = paths; if (!vids.length) return { error: LC.t('main.drop.noMedia') };
   let j = await window.APP.call('cam_set', { add: vids }); if (!j || j.error || !j.ok) return { error: (j && j.error) || LC.t('prev.s.addMedia.02') };
   let wide = null; if (vids.length > 1) { try { const g = await window.APP.call('wide_guess', { paths: vids }); if (g && g.ok && g.wide) wide = g.wide; } catch (e) {} }
   if (wide) { j = await window.APP.call('cam_set', { track: { role: 'wide', file: wide, with_audio: true } }); if (!j || j.error || !j.ok) return { error: (j && j.error) || '' }; }

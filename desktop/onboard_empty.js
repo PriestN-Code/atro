@@ -139,6 +139,7 @@
       if (st.busy || !paths.length) return; st.warn = null; st.busy = true; st.err = ''; render();
       let r = null; try { r = await o.add(paths); } catch (e) { r = { error: String(e && e.message || e) }; }
       if (st.gone) return;
+      if (r && (r.canceled || r.busy)) { st.busy = false; render(); return; }   /* dropfix：確認素材對應按取消＝回到清單，不算失敗 */
       if (!r || r.error || r.ok === false) { st.busy = false; st.err = t('onboard.empty.fail', { msg: (r && r.error) || '' }); render(); }
     }
     async function load(ask) {

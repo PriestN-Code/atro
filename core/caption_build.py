@@ -130,6 +130,14 @@ def clean(w):
     return w
 
 
+def clean_word(w, kept):                               # kept＝使用者手動改過的詞（common.kept_words）：改過的字原樣，同一個詞裡沒改的字照舊轉
+    if not kept: return clean(w.strip())
+    if kept is True: return w.strip()
+    out = ''; p = 0
+    for a, b in kept: out += clean(w[p:a]) + w[a:b]; p = b
+    return (out + clean(w[p:])).strip()
+
+
 def _keep_conv(w):
     for k in S2T_KEEP:
         if k in w: return k.join(_keep_conv(x) for x in w.split(k))
@@ -253,24 +261,30 @@ if LANG == 'zh' and (cfg.get('term_cross') or common.exp_tw_hint()):
     XMAP = tw_hint.term_map(spec, common.exp_tw_hint())
 cues = []
 for who in names:
-    raw = []
+    raw = []; kept = []                                # kept＝跟 raw 對齊：這個詞使用者手動改過
     try:
         _segs = common.load_json(os.path.join(T, 'transcript_%s.json' % who))
         if not isinstance(_segs, list): raise ValueError
     except Exception: _stop('cutq.badTx', os.path.join(T, 'transcript_%s.json' % who))
     for si, sg in enumerate(_segs):
-        sg = dict(sg, w=[list(x[:3]) for x in (sg.get('w') or []) if isinstance(x, (list, tuple)) and len(x) >= 3]) if isinstance(sg, dict) else {'w': []}   # 沒有詞時間的句段＝沒有字可排（以前 KeyError）
+        _kw = common.kept_words(sg) if isinstance(sg, dict) and sg.get('kept') else {}
+        sg = dict(sg, w=[list(x[:3]) + [_kw.get(k)] for k, x in enumerate(sg.get('w') or []) if isinstance(x, (list, tuple)) and len(x) >= 3]) if isinstance(sg, dict) else {'w': []}   # 沒有詞時間的句段＝沒有字可排（以前 KeyError）
         wsty = any(str(x[2])[:1].isspace() for x in sg['w'])   # Whisper 式斷詞：這個句段有詞自帶前置空白＝新單字才帶空白，沒帶的是同一個單字的子詞（P｜rem｜iere）→ 不補空白；Qwen 的 token 一律沒前置空白，維持原規則（Final｜Cut 要補）
-        for a, b, w in sg['w']:
+        for a, b, w, kp in sg['w']:
             if a < START: continue
-            sp0 = w[:1].isspace(); w = clean(w.strip())
+            sp0 = w[:1].isspace(); w = clean_word(w, kp)
             if w:
                 sub = wsty and not sp0 and bool(raw) and raw[-1][4] == si and common.word_space(raw[-1][2], w)   # 同句段的子詞接續片段
                 far = bool(raw) and (sp0 or si != raw[-1][4])   # 辨識結果自帶空白，或換了辨識句段（句段第一個詞沒帶空白，改字加了標點就黏成「show!Today」）
                 if raw and ((common.word_space(raw[-1][2], w) and not sub) or (LANG == 'en' and (sp0 or (far and w[:1].isalnum()))) or (far and raw[-1][2][-1:] in '.?!,;:' and w[:1].isascii() and w[:1].isalpha())): w = ' ' + w     # 英文詞之間補空格（共用 common.word_space；英文另認辨識結果自帶的空白，逗號後面才不會黏住）
-                raw.append([a, b, w, mark(who, a), si, (LANG == 'en' and not sp0 and w[:1] != ' ' and bool(raw) and raw[-1][4] == si) or sub])   # 英文：沒有前置空白的接續片段（-known、'll）跟前一個詞黏住   # [起, 迄, 字, 手動斷點, ASR 段序, 跟前一個 token 同一個中文詞]
+                kept.append(bool(kp)); raw.append([a, b, w, mark(who, a), si, (LANG == 'en' and not sp0 and w[:1] != ' ' and bool(raw) and raw[-1][4] == si) or sub])   # 英文：沒有前置空白的接續片段（-known、'll）跟前一個詞黏住   # [起, 迄, 字, 手動斷點, ASR 段序, 跟前一個 token 同一個中文詞]
     if XMAP:                                           # Qwen 一個字一個 token：多字的對照要整位講者接起來找，換掉的字分回原本的 token（被吃掉的 token 丟掉）
-        for x, t in zip(raw, tw_hint.cross_apply([x[2] for x in raw], XMAP)): x[2] = t
+        k = 0
+        while k < len(raw):                            # 手動改過的詞不換，也不拿來湊鍵（在那裡斷開，前後各自找）
+            j = k
+            while j < len(raw) and not kept[j]: j += 1
+            for x, t in zip(raw[k:j], tw_hint.cross_apply([x[2] for x in raw[k:j]], XMAP)): x[2] = t
+            k = j + 1
         raw = [x for x in raw if x[2].strip()]
     GL = word_glue([''.join(x[2] for x in raw)])       # 整位講者一起切詞（跨 ASR 段也看詞界：段界常落在詞中間，小｜孩）
     if GL:

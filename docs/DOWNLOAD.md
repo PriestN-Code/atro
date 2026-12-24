@@ -54,11 +54,11 @@ xattr -dr com.apple.quarantine /Applications/Atro.app
 <!-- SHA256:BEGIN -->
 | 檔案 | SHA-256 |
 |---|---|
-| `Atro-0.7.0-77-allinone-mac-arm64.dmg` | `d08e353c958721612e3d5fa8fe3f3685cd37fd519ebe1ef8527e12c9e7d059fa` |
-| `Atro-allinone-mac-arm64.dmg` | `d08e353c958721612e3d5fa8fe3f3685cd37fd519ebe1ef8527e12c9e7d059fa` |
+| `Atro-0.7.0-78-allinone-mac-arm64.dmg` | `0fe2801e922ed1855ead9ca5a2988556f99d4eeff3f2680f0cda92b5d98d57b5` |
+| `Atro-allinone-mac-arm64.dmg` | `0fe2801e922ed1855ead9ca5a2988556f99d4eeff3f2680f0cda92b5d98d57b5` |
 | `atro-alg` | `39e1a6f2c704f9d4d32e97390d29af01a37b6df6086000ee80be3a333a4fb936` |
 | `LICENSE-atro-alg` | `0fd09f7d17a8d59236e75f3de18836a1fa9e605c956d4c643c03a59e3c76158d` |
-| `atro-0.7.0-77-third-party-source.tar.gz` | `37d0cedb07a129803effba1fbd10523a825718833f5f07cb07eda3e0bd10dc72` |
+| `atro-0.7.0-78-third-party-source.tar.gz` | `d06b90d58025a092af47cce630b26fab0618f352daaf3fa8894a3952333e06d6` |
 <!-- SHA256:END -->
 
 **macOS**（終端機）：

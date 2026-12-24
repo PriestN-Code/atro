@@ -1,6 +1,6 @@
 {
  "name": "editdesk",
- "version": "0.7.0-77",
+ "version": "0.7.0-78",
  "private": true,
  "main": "main.js",
  "dependencies": {

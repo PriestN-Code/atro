@@ -1,6 +1,6 @@
 # Atro — AI 開工須知（公開版）
 
-繁體中文為主，英文版在最後一節。This file is written for AI assistants (Claude Code, Codex, Gemini CLI, …) working in this repository: either helping a user install/run Atro, or helping a contributor. An English section is at the end.
+繁體中文為主，英文版在最後一節。This file is written for AI assistants (Claude Code, Codex, …) working in this repository: either helping a user install/run Atro, or helping a contributor. An English section is at the end.
 
 Atro 是免費開源的桌面剪輯輔助軟體，處理多機位訪談與 Podcast（對時、逐字稿、依講話者切機位、文字剪輯、字幕、輸出）。產出是可再編輯的「剪輯專案檔」（也可匯出 Final Cut Pro／Premiere／DaVinci Resolve 用的格式），不是攤平的 MP4。介面為 Electron 桌面版，背景流程用 Python，影音處理用 ffmpeg／mpv。
 

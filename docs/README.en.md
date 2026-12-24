@@ -43,7 +43,7 @@ The installer already contains ffmpeg, mpv and Python. You do not need to instal
 
 ![Six steps: footage, sync, transcript, auto edit, fine-tune, deliver](images/atro_flow.en.png)
 
-1. **Footage.** Put the video and audio from one session in a single folder. Choose Interview on the start screen, then choose Project > Open media or project folder… (⌘O) and select that folder. Atro sorts the files into close-up cameras, a wide camera, each speaker's microphone track and the recorder's main mix. Anything it is unsure about is marked yellow for you to confirm.
+1. **Footage.** Put the video and audio from one session in a single folder. Choose Interview on the start screen, then drag that folder into the empty project, or choose Project > Open media or project folder… (⌘O) and select it. Atro sorts the files into close-up cameras, a wide camera, each speaker's microphone track and the recorder's main mix. Anything it is unsure about is marked yellow for you to confirm.
 2. **Sync.** Atro compares the sound of each camera with the recorder and works out the time offsets. You do not need a clap or a slate.
 3. **Transcript.** Speech recognition runs on your computer. Each word is then assigned to a speaker using the level of each speaker's track.
 4. **Auto edit.** Atro switches cameras to follow the speaker, removes filler words and restarts, and trims pauses. Run each step on its own or queue several at once.
@@ -188,7 +188,7 @@ Download sizes: Electron about 130 MB; Python environment about 1.5 GB (about 35
 
 1. After the first launch, "Tools > Environment check..." lists what is missing. The Python packages (numpy, pillow, scipy and so on) and the speech-recognition packages can be installed in one go from "Tools > Setup wizard" into a dedicated virtual environment (Mac: `~/Library/Application Support/Atro/venv`; **your system Python is not touched**). The wizard builds it from a Python 3.10 to 3.13 on your machine; if it finds none, it asks you to run `brew install python@3.12`. Without Homebrew, install it from brew.sh first, or install Python 3.12 from python.org yourself.
 2. Put `atro-alg` in place (next section), then check the environment again.
-3. Choose Interview on the start screen, then choose "Project > Open media or project folder…" and select your footage folder to create a project; from here it works like the installer version. The first transcription downloads speech models (interview transcripts: about 6 GB).
+3. Choose Interview on the start screen, then drag your footage folder into the empty project, or choose "Project > Open media or project folder…" and select it. Confirm the media mapping to create the project; from here it works like the installer version. The first transcription downloads speech models (interview transcripts: about 6 GB).
 
 You can also run the interview workflow from the command line, without the window (the project folder is created by the app, or prepared by hand following `knowledge/AI操作指南.md`):
 

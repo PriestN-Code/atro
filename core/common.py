@@ -239,6 +239,24 @@ def content_lang(spec):
     return d if d not in ('', 'auto') else None
 
 
+# 使用者手動改過的字（nx-78-keepedit，2026-12-24）：重產字幕時原樣保留，不簡轉繁、不套用語對照（caption_build）。
+# 記在逐字稿句段的 kept＝[[第幾個詞, 那個詞現在的字]]；整句改字時同一個詞裡只有一部分是使用者打的，多一欄 [[起, 迄], …]（詞裡第幾個字）。
+# 放在句段、不放進詞裡：舊版 App 不認得就略過，時間平移／重新分字整句搬也跟著走。字對不上（舊版又改過、復原）＝那筆不算。
+def kept_words(seg):
+    """→ {第幾個詞: True（整個詞）｜[[起, 迄], …]}"""
+    w = seg.get('w') or []; out = {}
+    for x in seg.get('kept') or []:
+        if isinstance(x, (list, tuple)) and len(x) >= 2 and isinstance(x[0], int) and 0 <= x[0] < len(w) and str(w[x[0]][2]) == x[1]: out[x[0]] = x[2] if len(x) > 2 else True
+    return out
+
+
+def set_kept(seg, marks):
+    """marks＝同 kept_words 的回傳；用現在的字寫回句段。空的＝拿掉欄位（檔案跟沒改過時一樣）"""
+    L = [[k, seg['w'][k][2]] + ([] if m is True else [m]) for k, m in sorted(marks.items()) if k < len(seg['w']) and seg['w'][k][2]]
+    if L: seg['kept'] = L
+    else: seg.pop('kept', None)
+
+
 def script_lang(text):
     """看文字猜語言（假名→ja；漢字比拉丁詞多→zh；拉丁字→en）；看不出來回 None。"""
     s = str(text or '')

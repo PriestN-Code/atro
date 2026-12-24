@@ -25,9 +25,13 @@ def conv(s):
 
 def convert_transcript(segs):
     for sg in segs or []:
-        if 't' in sg: sg['t'] = conv(sg['t'])
-        for w in sg.get('w') or []:
-            if len(w) >= 3: w[2] = conv(w[2])
+        keep = {}
+        if sg.get('kept'):                                 # 使用者手動改過的詞不動（common.kept_words）
+            import common
+            keep = common.kept_words(sg)
+        for k, w in enumerate(sg.get('w') or []):
+            if len(w) >= 3 and k not in keep: w[2] = conv(w[2])
+        if 't' in sg: sg['t'] = ''.join(w[2] for w in sg['w']) if keep else conv(sg['t'])
     return segs
 
 

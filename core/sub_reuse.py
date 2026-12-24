@@ -83,6 +83,16 @@ def unpack_env(s): return [b / 2.8 - 90 for b in base64.b64decode(s)]
 
 
 # ---------- 舊分析（訪談專案或附檔）----------
+def mark_kept(proj, cues):
+    """使用者手動改過的詞（逐字稿的 kept，common.kept_words）→ 字幕條 wk 的第 4 欄放 1：沿用到新片、打包成附檔時一起帶走，重產不會又被轉換"""
+    T = os.path.join(proj, 'talk'); K = set()
+    for who in {c['who'] for c in cues}:
+        for g in J(os.path.join(T, 'transcript_%s.json' % who), []) or []:
+            if isinstance(g, dict) and g.get('kept'): K |= {(who, int(round(float(g['w'][k][0]) * 1000))) for k in common.kept_words(g)}
+    for c in cues if K else []: c['wk'] = [list(w[:3]) + [1] if (c['who'], int(round(float(w[0]) * 1000))) in K else w for w in c['wk']]
+    return cues
+
+
 def old_cues(proj):
     """訪談專案的字幕母版（含剪掉的、改過的字、手動時間），SRT 直接改過的字以 SRT 為準。只讀，不寫任何東西。"""
     C = os.path.join(proj, 'captions')
@@ -101,7 +111,7 @@ def old_cues(proj):
         out.append({'who': str((m.get('who') or [''])[0]), 's': float(m.get('r0', m['wk'][0][0])), 'e': float(m.get('r1', m['wk'][-1][1])), 'text': ''.join(lines), 'wk': m['wk']})
         if m.get('tm'): out[-1]['tm'] = True              # 舊專案手動調過時間的條（沿用後不套最短顯示）
     out.sort(key=lambda c: (c['s'], c['e']))
-    return out
+    return mark_kept(proj, out)
 
 
 PENDING_NAMES = ('待確認', 'Unconfirmed', '要確認')   # 三語「待確認」：它不是一位說話人，沿用時一律當成沒有說話人
@@ -144,7 +154,7 @@ def delivered_cues(proj):
     if srt is not None and len(srt) == len(cues):
         for x, c in zip(srt, cues): c['lines'] = x['lines'] or c.get('lines')
     out = [{'who': str((c.get('who') or [''])[0]), 's': float(c.get('r0', c['wk'][0][0])), 'e': float(c.get('r1', c['wk'][-1][1])), 'text': ''.join(c.get('lines') or []), 'wk': c['wk']} for c in cues if c.get('wk')]
-    return sorted(out, key=lambda c: (c['s'], c['e']))
+    return sorted(mark_kept(proj, out), key=lambda c: (c['s'], c['e']))
 
 
 def pack(proj, out=None):
@@ -343,7 +353,7 @@ def reuse_items(segs, cues):
             s, e = max(sg['a'], s), min(sg['b'], e)
             if e - s < 0.2: e = s + 0.2
             clip = lambda t: round(min(sg['b'], max(sg['a'], t - off)), 3)      # 詞時間夾在這一段裡（舊字幕起點可能被「不重疊」往後推過詞，不能拿它夾）
-            wk = [[clip(w[0]), clip(w[1]), w[2]] for w in inside]
+            wk = [[clip(w[0]), clip(w[1])] + list(w[2:]) for w in inside]
             if whole and ''.join(w[2] for w in wk) != text: wk = retext(wk, text)
             st = 'weak' if sg['score'] < SEG_OK else 'part' if not whole else 'same' if abs(off) < 0.1 else 'moved'
             it = {'s': round(s, 3), 'e': round(e, 3), 'who': c['who'], 'text': text, 'wk': wk, 'st': st, 'old': [round(c['s'], 3), round(c['e'], 3)], 'full': c['text']}
@@ -355,7 +365,7 @@ def reuse_items(segs, cues):
 
 
 def retext(wk, text):
-    """SRT 上直接改過的字（跟詞對不上）→ 把新字依位置分回詞（時間不動）"""
+    """SRT 上直接改過的字（跟詞對不上）→ 把新字依位置分回詞（時間不動）。改過的詞第 4 欄放 1（同 mark_kept）"""
     import difflib
     old = ''.join(w[2] for w in wk); owner = [i for i, w in enumerate(wk) for _ in w[2]]; res = [''] * len(wk)
     if not owner: return [[wk[0][0], wk[-1][1], text]]
@@ -365,7 +375,7 @@ def retext(wk, text):
         elif tag == 'replace':
             for k in range(j2 - j1): res[owner[i1 + min(i2 - i1 - 1, k * (i2 - i1) // (j2 - j1))]] += text[j1 + k]
         elif tag == 'insert': res[owner[max(0, i1 - 1)]] += text[j1:j2]
-    return [[w[0], w[1], t] for w, t in zip(wk, res) if t]
+    return [[w[0], w[1], t] + ([1] if t != w[2] else list(w[3:])) for w, t in zip(wk, res) if t]
 
 
 def asr_ranges(proj, ranges):
@@ -673,7 +683,7 @@ def apply(proj, req):
             for w in wk:
                 ms = max(int(round(w[0] * 1000)), last.get(who, -1) + 1); last[who] = ms
                 if ms != int(round(w[0] * 1000)): w[0] = ms / 1000; w[1] = max(w[1], w[0])
-            per[who].append({'s': wk[0][0], 'e': wk[-1][1], 't': ''.join(w[2] for w in wk), 'w': wk})
+            per[who].append({'s': wk[0][0], 'e': wk[-1][1], 't': ''.join(w[2] for w in wk), 'w': [w[:3] for w in wk]}); common.set_kept(per[who][-1], {i: True for i, w in enumerate(wk) if len(w) > 3 and w[3]})
             for i, w in enumerate(wk): breaks.append({'r': w[0], 'who': who, 'action': 'join' if i else 'split'})
             timing.append({'who': who, 'ws': wk[0][0], 'r0': c['s'], 'r1': c['e']})
         # 同一個起點毫秒的多個詞（ASR 常見）：split 優先，不能被後面的 join 蓋掉
@@ -750,8 +760,9 @@ def set_speaker(proj, req, snap=True, rebuild=True):
     moved = []; rest = []
     for g in A:
         w = [x for x in g['w'] if int(round(x[0] * 1000)) in keys]; k = [x for x in g['w'] if int(round(x[0] * 1000)) not in keys]
-        if w: moved.append({'s': w[0][0], 'e': w[-1][1], 't': ''.join(x[2] for x in w), 'w': w})
-        if k: rest.append(dict(g, s=k[0][0], e=k[-1][1], t=''.join(x[2] for x in k), w=k))
+        m = common.kept_words(g); mk = lambda on: dict(enumerate(m.get(i) for i, x in enumerate(g['w']) if (int(round(x[0] * 1000)) in keys) == on))   # 手動改過的記號跟著詞走
+        if w: moved.append({'s': w[0][0], 'e': w[-1][1], 't': ''.join(x[2] for x in w), 'w': w}); common.set_kept(moved[-1], {i: v for i, v in mk(True).items() if v})
+        if k: rest.append(dict(g, s=k[0][0], e=k[-1][1], t=''.join(x[2] for x in k), w=k)); common.set_kept(rest[-1], {i: v for i, v in mk(False).items() if v})
     if not moved: raise Err('nores')
     pre = hist_push(proj, 'spk') if snap else None          # 改之前整份存起來：⌘Z 原樣換回
     try:
