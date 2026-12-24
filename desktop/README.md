@@ -28,4 +28,4 @@ node tests/test_xxx.js                          # 在倉庫根目錄
 python -I tests/test_xxx.py
 ```
 
-打包前跑 `node desktop/check_template.js`。貢獻方式見根目錄 `CONTRIBUTING.md`。
+打包前跑 `node desktop/check_template.js`。貢獻方式見 `.github/CONTRIBUTING.md`。

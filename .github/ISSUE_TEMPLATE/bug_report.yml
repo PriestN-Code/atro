@@ -7,7 +7,7 @@ body:
       value: |
         ⚠️ **這裡是公開的。請不要貼隱私、個資或素材**：影片／音檔／逐字稿內容、客戶或來賓姓名、信箱、帳號、金鑰、完整個人路徑（貼記錄檔前請先刪掉使用者名稱與素材路徑）。
         ⚠️ **This is public. Do not paste private data or media** — no footage/audio/transcripts, names, emails, tokens or full personal paths. Redact logs first.
-        資安問題請看 SECURITY.md，不要開 Issue。Security issues: see SECURITY.md, do not file here.
+        資安問題請看 .github/SECURITY.md，不要開 Issue。Security issues: see .github/SECURITY.md, do not file here.
   - type: input
     id: version
     attributes:

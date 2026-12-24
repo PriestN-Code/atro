@@ -6,7 +6,7 @@
  "name_zh": "Atro",
  "slogan_backup": "Shape your timeline",
  "_slogan_backup說明": "作者備用標語，目前不顯示在任何介面，只存著；tagline 維持現狀。",
- "icon_source": "brand/logo_source_1024.png",
+ "icon_source": "docs/images/logo_source_1024.png",
  "_icon_source說明": "App 圖示來源（1024×1024 PNG）；打包前 desktop/scripts/apply_brand.js 產 icns／ico／png。",
  "tagline": "把剪輯邏輯寫成文字，一鍵跑完。",
  "company": "神父（PriestN）",

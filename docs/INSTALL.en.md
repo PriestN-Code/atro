@@ -1,6 +1,6 @@
 # Installing Atro
 
-[繁體中文](INSTALL.md) | English | [Back to the home page](../README.en.md)
+[繁體中文](INSTALL.md) | English | [Back to the home page](README.en.md)
 
 This guide is for people who have not installed much software before. Follow the steps in order. Installing takes about 10 minutes. The first transcript also downloads a speech model (about 3 to 6 GB), so that part depends on your connection.
 
@@ -152,7 +152,7 @@ Help > Check for Updates… tells you whether a newer version exists. If one doe
 
 Each installer has a SHA-256 value, a long string of letters and numbers that works like a fingerprint for the file. Compute it after downloading. If it matches the published value, you have the same file we released.
 
-The published values are in [DOWNLOAD.md](../DOWNLOAD.md) and in the `SHA256SUMS.txt` attached to each release.
+The published values are in [DOWNLOAD.md](DOWNLOAD.md) and in the `SHA256SUMS.txt` attached to each release.
 
 **Mac**: open Terminal, paste this line and press Return:
 

@@ -160,7 +160,7 @@ Mac 先確認系統是 macOS 15 以上、晶片是 Apple 晶片（看第 1 節�
 
 每個安裝檔都有一組 SHA-256（一長串英數字，像檔案的指紋）。下載完算一次，和公布的值一樣，就代表你拿到的和我們發佈的是同一個檔案。
 
-公布的值在 [DOWNLOAD.md](../DOWNLOAD.md)，以及每個 Release 附的 `SHA256SUMS.txt`。
+公布的值在 [DOWNLOAD.md](DOWNLOAD.md)，以及每個 Release 附的 `SHA256SUMS.txt`。
 
 **Mac**：打開「終端機」，貼上這一行，按 Enter：
 

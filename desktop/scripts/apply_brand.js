@@ -38,7 +38,7 @@ edit(path.join(D, 'electron-builder.allinone.yml'), [
 
 // 圖示
 if (!process.argv.includes('--no-icons')) {
-  const src = path.resolve(ROOT, B.icon_source || 'brand/logo_source_1024.png'), out = path.join(D, 'build');
+  const src = path.resolve(ROOT, B.icon_source || 'docs/images/logo_source_1024.png'), out = path.join(D, 'build');
   if (!fs.existsSync(src)) { console.error('找不到 icon_source：' + src); process.exit(1); }
   if (process.platform !== 'darwin') { console.log('非 macOS：略過圖示產生（icns／ico 要在 Mac 上跑）'); process.exit(0); }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'brandicon-'));

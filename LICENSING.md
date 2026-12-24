@@ -37,7 +37,7 @@ Atro 介面程式碼的著作權人（神父（PriestN））在 GPLv3 之外另�
 - 這只管 Atro 作者自己的程式碼；mpv、ffmpeg 等第三方程式照它們原本的授權，不受這段影響。
 - 你修改了本程式，可以依 GPLv3 第 7 條拿掉這段附加許可。
 
-> 注意：這段許可只對「著作權人自己的程式碼」有效。所以**公開初期不收外部程式碼貢獻**（只收問題回報、翻譯與外掛，見 `CONTRIBUTING.md`）；將來要收程式碼時，會先公告貢獻者要同意的條款，讓貢獻的程式碼也適用這段許可。
+> 注意：這段許可只對「著作權人自己的程式碼」有效。所以**公開初期不收外部程式碼貢獻**（只收問題回報、翻譯與外掛，見 [`CONTRIBUTING.md`](.github/CONTRIBUTING.md)）；將來要收程式碼時，會先公告貢獻者要同意的條款，讓貢獻的程式碼也適用這段許可。
 
 ## 4. 取得原始碼
 
@@ -53,7 +53,7 @@ Windows 版另外內含 Intel 和 NVIDIA 的專有元件，不屬於 GPLv3 授�
 
 ## 5. 聯絡
 
-授權、商業用途、原始碼取得、通報問題：公開倉庫 <https://github.com/PriestN-Code/atro>（開 Issue）。隱私相關見 [`PRIVACY.md`](PRIVACY.md)。
+授權、商業用途、原始碼取得、通報問題：公開倉庫 <https://github.com/PriestN-Code/atro>（開 Issue）。隱私相關見 [`PRIVACY.md`](docs/PRIVACY.md)。
 
 ---
 
@@ -65,4 +65,4 @@ Windows 版另外內含 Intel 和 NVIDIA 的專有元件，不屬於 GPLv3 授�
 - Some fonts (LXGW Neo XiHei, Neo ZhiSong, WenKai TC Light) are downloaded on demand from their authors and are not distributed here.
 - No patent license is provided or implied for H.264/HEVC/AAC or other codecs.
 - Corresponding source for GPL/LGPL components can also be requested through the public repository or by email for three years from each release.
-- The additional permission in section 3 covers the copyright holder's own code. Code contributions are not accepted for now (bug reports, translations and plugins are welcome; see `CONTRIBUTING.md`).
+- The additional permission in section 3 covers the copyright holder's own code. Code contributions are not accepted for now (bug reports, translations and plugins are welcome; see [`CONTRIBUTING.md`](.github/CONTRIBUTING.md)).

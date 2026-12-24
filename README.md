@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brand/logo_source_1024.png" width="104" alt="Atro 標誌：橘色圓底上的白色剪刀">
+  <img src="docs/images/logo_source_1024.png" width="104" alt="Atro 標誌：橘色圓底上的白色剪刀">
 </p>
 
 <h1 align="center">Atro</h1>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <sub>macOS 15 以上、Apple 晶片　·　Windows 版準備中　·　<a href="https://github.com/PriestN-Code/atro/releases">所有版本</a>　·　<a href="README.en.md">English</a></sub><br>
+  <sub>macOS 15 以上、Apple 晶片　·　Windows 版準備中　·　<a href="https://github.com/PriestN-Code/atro/releases">所有版本</a>　·　<a href="docs/README.en.md">English</a></sub><br>
   <sub>免費，不用登入，沒有浮水印，不限次數。素材都在你的電腦上處理。</sub><br>
   <sub>自動剪輯元件個人與非商業使用免費；商業使用（公司內部製作、接案等）請見<a href="LICENSING.md">授權說明</a>。</sub>
 </p>
@@ -93,7 +93,7 @@ Atro 目前是 OPEN BETA：功能可以用，但還在持續修。目前只有 M
 
 **右欄 AI 助手（選用）**　可以接上 Claude Code 或 Codex，用中文下指令，例如「把講話者 A 改名成王小明」、「列出逐字稿裡『然後』太多的地方」。需要自備帳號；不接也能完整使用。AI 在專案裡的改動可以一鍵復原。
 
-接 Claude Code 時，Atro 會檢查 AI 要做的每個動作：看得出會修改、刪除或覆蓋原始素材的會擋下；要寫到專案資料夾以外、或看不懂的指令，會先問你。**這只能降低風險，不能保證素材一定不會被動到，請另外備份原始素材。**Codex 用它自己的沙箱，沒有這一層檢查。細節見 [SECURITY.md](SECURITY.md)。
+接 Claude Code 時，Atro 會檢查 AI 要做的每個動作：看得出會修改、刪除或覆蓋原始素材的會擋下；要寫到專案資料夾以外、或看不懂的指令，會先問你。**這只能降低風險，不能保證素材一定不會被動到，請另外備份原始素材。**Codex 用它自己的沙箱，沒有這一層檢查。細節見 [SECURITY.md](.github/SECURITY.md)。
 
 **介面語言**　繁體中文、English、日本語。
 
@@ -113,7 +113,7 @@ Windows 版準備中，還不能下載。
 
 ## 隱私
 
-影片、錄音和逐字稿都在你的電腦上處理，Atro 不會上傳素材。只有在你自己接上 Claude Code 或 Codex 時，你下的文字指令和它讀到的專案內容才會送到那個服務，並受該服務的條款規範。查新版、下載模型、你同意送出的問題回報也會連網，完整清單在 [PRIVACY.md](PRIVACY.md)。
+影片、錄音和逐字稿都在你的電腦上處理，Atro 不會上傳素材。只有在你自己接上 Claude Code 或 Codex 時，你下的文字指令和它讀到的專案內容才會送到那個服務，並受該服務的條款規範。查新版、下載模型、你同意送出的問題回報也會連網，完整清單在 [PRIVACY.md](docs/PRIVACY.md)。
 
 ## 回報問題
 
@@ -230,4 +230,4 @@ python3 -I core/run_pipeline.py --project <專案資料夾>          # 用 --lis
 
 - 規則：`knowledge/rules.md`；AI 助手操作指南：`knowledge/AI操作指南.md`；atro-alg 介面：`knowledge/atro-alg協定.md`
 - 桌面版的跑法、自測與打包：`desktop/README.md`
-- 貢獻前請先看 `CONTRIBUTING.md`（程式碼 PR 目前暫不接受；CLA 尚未啟用）
+- 貢獻前請先看 [`CONTRIBUTING.md`](.github/CONTRIBUTING.md)（程式碼 PR 目前暫不接受）

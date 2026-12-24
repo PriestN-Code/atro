@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         ⚠️ **這裡是公開的。請不要貼隱私、個資或素材。** This is public — do not paste private data or media.
-        目前不接受程式碼 PR，但歡迎在這裡提想法（見 CONTRIBUTING.md）。Code PRs are not accepted yet; ideas are welcome (see CONTRIBUTING.md).
+        目前不接受程式碼 PR，但歡迎在這裡提想法（見 .github/CONTRIBUTING.md）。Code PRs are not accepted yet; ideas are welcome (see .github/CONTRIBUTING.md).
   - type: textarea
     id: need
     attributes:

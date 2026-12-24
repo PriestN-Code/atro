@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brand/logo_source_1024.png" width="104" alt="Atro logo: white scissors on an orange circle">
+  <img src="images/logo_source_1024.png" width="104" alt="Atro logo: white scissors on an orange circle">
 </p>
 
 <h1 align="center">Atro</h1>
@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <sub>macOS 15 or later, Apple silicon　·　Windows version in preparation　·　<a href="https://github.com/PriestN-Code/atro/releases">All releases</a>　·　<a href="README.md">繁體中文</a></sub><br>
+  <sub>macOS 15 or later, Apple silicon　·　Windows version in preparation　·　<a href="https://github.com/PriestN-Code/atro/releases">All releases</a>　·　<a href="../README.md">繁體中文</a></sub><br>
   <sub>Free. No login, no watermark, no usage limit. Your footage is processed on your computer.</sub><br>
-  <sub>The automatic editing component is free for personal and noncommercial use. For commercial use, such as in-house production at a company or client work, see <a href="LICENSING.md">Licensing</a>.</sub>
+  <sub>The automatic editing component is free for personal and noncommercial use. For commercial use, such as in-house production at a company or client work, see <a href="../LICENSING.md">Licensing</a>.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/images/shot_edit.en.png" width="880" alt="The Atro interview editor: multicam monitor at top left, transcript on the right, multicam timeline below">
+  <img src="images/shot_edit.en.png" width="880" alt="The Atro interview editor: multicam monitor at top left, transcript on the right, multicam timeline below">
   <br>
   <sub>The footage is synthetic, made with the app's built-in test fixture. It is in Mandarin, so the transcript is in Chinese.</sub>
 </p>
@@ -37,11 +37,11 @@ Atro is in OPEN BETA: the features work, but bugs are still being fixed. Only th
 
 The installer already contains ffmpeg, mpv and Python. You do not need to install them.
 
-**[Full install guide](docs/INSTALL.en.md)**: step-by-step instructions, your first project, common questions and how to check the SHA-256.
+**[Full install guide](INSTALL.en.md)**: step-by-step instructions, your first project, common questions and how to check the SHA-256.
 
 ## How it works
 
-![Six steps: footage, sync, transcript, auto edit, fine-tune, deliver](docs/images/atro_flow.en.png)
+![Six steps: footage, sync, transcript, auto edit, fine-tune, deliver](images/atro_flow.en.png)
 
 1. **Footage.** Put the video and audio from one session in a single folder and drop it into Atro. It sorts the files into close-up cameras, a wide camera, each speaker's microphone track and the recorder's main mix. Anything it is unsure about is marked yellow for you to confirm.
 2. **Sync.** Atro compares the sound of each camera with the recorder and works out the time offsets. You do not need a clap or a slate.
@@ -54,7 +54,7 @@ The installer already contains ffmpeg, mpv and Python. You do not need to instal
 
 Each time you open Atro, a start screen asks which interface to enter (nothing is preselected the first time). You can switch at any time.
 
-![Start screen: Interview, Video Edit and Subtitles cards](docs/images/shot_modes.en.png)
+![Start screen: Interview, Video Edit and Subtitles cards](images/shot_modes.en.png)
 
 | Mode | Use it for | What it does |
 | --- | --- | --- |
@@ -89,11 +89,11 @@ An interview project can hold other sub-projects too. For example, you can pick 
 
 **Export and handoff.** The same edit can be rendered to MP4 or handed to Final Cut Pro, Premiere Pro or DaVinci Resolve. The Premiere handoff is experimental and **has not been verified in a real Premiere Pro**, so check that it opens and the tracks line up before you rely on it, and please report problems. Atro runs checks at export time and tells you what to fix.
 
-![Export window](docs/images/shot_export.en.png)
+![Export window](images/shot_export.en.png)
 
 **AI assistant panel (optional).** You can connect Claude Code or Codex and give instructions in plain language, such as "rename speaker A to Sam" or "list the places where 'like' is overused". You need your own account. Atro works fully without it, and changes the assistant makes inside a project can be undone in one step.
 
-With Claude Code, Atro checks each action before it runs. Actions it can tell would change, delete or overwrite your original footage are blocked. Commands that write outside the project folder, or that Atro cannot read, need your approval first. **This lowers the risk but does not guarantee that footage is never touched, so keep a backup of your originals.** Codex relies on its own sandbox and does not go through this check. See [SECURITY.md](SECURITY.md).
+With Claude Code, Atro checks each action before it runs. Actions it can tell would change, delete or overwrite your original footage are blocked. Commands that write outside the project folder, or that Atro cannot read, need your approval first. **This lowers the risk but does not guarantee that footage is never touched, so keep a backup of your originals.** Codex relies on its own sandbox and does not go through this check. See [SECURITY.md](../.github/SECURITY.md).
 
 **Interface languages.** Traditional Chinese, English and Japanese.
 
@@ -122,7 +122,7 @@ Video, audio and transcripts are processed on your computer. Atro does not uploa
 
 ## Support Atro
 
-Atro is made by one person. It is free, needs no login, adds no watermark and has no usage limit. The automatic editing component is free for personal and noncommercial use. For commercial use, such as in-house production at a company or client work, see [Licensing](LICENSING.md).
+Atro is made by one person. It is free, needs no login, adds no watermark and has no usage limit. The automatic editing component is free for personal and noncommercial use. For commercial use, such as in-house production at a company or client work, see [Licensing](../LICENSING.md).
 
 If it helps you, any of these is welcome, and all are optional:
 
@@ -132,7 +132,7 @@ If it helps you, any of these is welcome, and all are optional:
 
 ## License
 
-Atro is released under the GNU GPL v3. The full text is in [LICENSE](LICENSE). The automatic-editing algorithms ship as a separate executable, `atro-alg`, under its own terms; see [LICENSING.md](LICENSING.md).
+Atro is released under the GNU GPL v3. The full text is in [LICENSE](../LICENSE). The automatic-editing algorithms ship as a separate executable, `atro-alg`, under its own terms; see [LICENSING.md](../LICENSING.md).
 
 <details>
 <summary>Third-party components in the all-in-one build</summary>
@@ -141,12 +141,12 @@ Atro is released under the GNU GPL v3. The full text is in [LICENSE](LICENSE). T
 
 Each is provided under its own license:
 
-- FFmpeg and mpv: GPL. How to obtain the matching source code is described in [THIRD_PARTY_NOTICES.md](desktop/build/THIRD_PARTY_NOTICES.md).
+- FFmpeg and mpv: GPL. How to obtain the matching source code is described in [THIRD_PARTY_NOTICES.md](../desktop/build/THIRD_PARTY_NOTICES.md).
 - llama.cpp: MIT.
 - Speech and image recognition models: downloaded on first use, each with its own license, listed in the same file.
 - Fonts: more than fifty bundled font files, mostly SIL OFL 1.1, the rest under their own license files.
 
-See [THIRD_PARTY_NOTICES.md](desktop/build/THIRD_PARTY_NOTICES.md) for the full list, versions and where the license texts are.
+See [THIRD_PARTY_NOTICES.md](../desktop/build/THIRD_PARTY_NOTICES.md) for the full list, versions and where the license texts are.
 
 </details>
 
@@ -157,7 +157,7 @@ See [THIRD_PARTY_NOTICES.md](desktop/build/THIRD_PARTY_NOTICES.md) for the full 
 
 <br>
 
-If you would rather not use the installer, or you want to read the code, you can run Atro straight from this repository. **This path takes more work.** You install the tools yourself, and the public source does not include the algorithms for automatic mixing and edit decisions (see [LICENSING.md](LICENSING.md)). A separate executable, `atro-alg`, handles that part and has to be obtained separately.
+If you would rather not use the installer, or you want to read the code, you can run Atro straight from this repository. **This path takes more work.** You install the tools yourself, and the public source does not include the algorithms for automatic mixing and edit decisions (see [LICENSING.md](../LICENSING.md)). A separate executable, `atro-alg`, handles that part and has to be obtained separately.
 
 ### Requirements
 
@@ -200,7 +200,7 @@ Replace `python3` with the Python of the virtual environment the wizard built (M
 
 ### Getting atro-alg
 
-`atro-alg` is a closed-source standalone executable under [LICENSE-atro-alg](LICENSE-atro-alg) (free for personal and non-commercial use, no decompiling). Get it one of two ways:
+`atro-alg` is a closed-source standalone executable under [LICENSE-atro-alg](../LICENSE-atro-alg) (free for personal and non-commercial use, no decompiling). Get it one of two ways:
 
 - **Download from a Release**: open [Releases](https://github.com/PriestN-Code/atro/releases) and take the `atro-alg` file attached to the latest version. You may need to clear quarantine and make it executable: `xattr -d com.apple.quarantine atro-alg`, then `chmod +x atro-alg`.
 - **Take it from your own installed copy**: if you already installed Atro, it is at `Atro.app/Contents/Resources/alg/atro-alg`. Copy it out.
@@ -230,4 +230,4 @@ The protocol version must match: `atro-alg version` prints JSON whose `"proto"` 
 
 - Rules: `knowledge/rules.md`; guide for AI assistants: `knowledge/AI操作指南.md`; atro-alg interface: `knowledge/atro-alg協定.md` (all in Traditional Chinese)
 - Running, testing and packaging the desktop app: `desktop/README.md`
-- Read `CONTRIBUTING.md` before contributing (code PRs are not accepted yet; the CLA is not active)
+- Read [`CONTRIBUTING.md`](../.github/CONTRIBUTING.md) before contributing (code PRs are not accepted yet)

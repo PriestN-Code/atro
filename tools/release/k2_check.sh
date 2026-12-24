@@ -143,7 +143,7 @@ need() { [ -s "$1" ] && pass "有 $2" || fail "缺 ${2}$3"; }
 if [ $KIND = tree ]; then
   HINT="（匯出要加 --overlay 才會帶）"
   need "$TOP/LICENSE" LICENSE "$HINT"
-  need "$TOP/PRIVACY.md" PRIVACY.md "$HINT"
+  need "$TOP/docs/PRIVACY.md" docs/PRIVACY.md "$HINT"
   [ -s "$TOP/LICENSING.md" ] && pass "有 LICENSING.md" || warn "沒有 LICENSING.md${HINT}"
   need "$TOP/desktop/build/THIRD_PARTY_NOTICES.md" desktop/build/THIRD_PARTY_NOTICES.md ""
   LIC="$TOP/desktop/build/licenses"
