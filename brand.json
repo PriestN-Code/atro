@@ -35,8 +35,8 @@
   "含人臉或說話內容之片段，對外發布前由使用者自行確認授權。",
   "使用第三方 AI 服務時，送出之文字受該服務之隱私政策規範。"
  ],
- "donate": {"paypal": "https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q", "opay": ""},
- "_donate說明": "「支持 Atro」抖內連結（2026-11-30 作者）：paypal＝海外、opay＝台灣歐付寶（連結還沒給）。空字串＝那一顆不顯示；兩個都空＝起始畫面贊助區與工具選單入口都不出現。只收 https；按下用系統瀏覽器開，主程序只放行這裡的網址。改連結只動這裡。",
+ "donate": {"paypal": "https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q", "opay": "https://p.opay.tw/m32FD"},
+ "_donate說明": "「支持 Atro」抖內連結（2026-11-30 作者）：paypal＝海外、opay＝台灣歐付寶。空字串＝那一顆不顯示；兩個都空＝起始畫面贊助區與工具選單入口都不出現。只收 https；按下用系統瀏覽器開，主程序只放行這裡的網址。改連結只動這裡。",
  "card_palette": [],
  "_card_palette說明": "字卡品牌色（card87，2026-11-18 作者同意）：填 2～4 個 #RRGGBB，右欄字卡「配色」會多一組「品牌色」可一鍵套用；空＝不出現。",
  "_name說明": "2026-11-22 作者正式決定軟體名稱為 Atro（取代 Kacha／喀嚓）；name_zh 中文名未定，先與 name 相同（介面只顯示一次）。改名只改這裡，再跑 desktop/scripts/apply_brand.js。"

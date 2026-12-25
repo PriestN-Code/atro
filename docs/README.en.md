@@ -128,7 +128,7 @@ If it helps you, any of these is welcome, and all are optional:
 
 - Star this repository so more people can find it.
 - Report problems or ask for features in [Issues](https://github.com/PriestN-Code/atro/issues).
-- To support the work with money, use the [PayPal support page](https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q) or click "Support Atro" on Atro's start screen. Both go to the same place. Every feature and every update works the same whether you pay or not.
+- To support the work with money, use [PayPal](https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q), or [O'Pay](https://p.opay.tw/m32FD) if you are in Taiwan. Every feature and every update works the same whether you pay or not.
 
 ## License
 
@@ -231,3 +231,16 @@ The protocol version must match: `atro-alg version` prints JSON whose `"proto"` 
 - Rules: `knowledge/rules.md`; guide for AI assistants: `knowledge/AI操作指南.md`; atro-alg interface: `knowledge/atro-alg協定.md` (all in Traditional Chinese)
 - Running, testing and packaging the desktop app: `desktop/README.md`
 - Read [`CONTRIBUTING.md`](../.github/CONTRIBUTING.md) before contributing (code PRs are not accepted yet)
+
+---
+
+### Support with PayPal or O'Pay
+
+Scan a QR code with your phone, or click a link.
+
+<table>
+  <tr>
+    <td align="center"><a href="https://p.opay.tw/m32FD"><img src="images/support_opay_qr.png" width="180" alt="O'Pay QR code"></a><br><a href="https://p.opay.tw/m32FD">O'Pay (Taiwan)</a></td>
+    <td align="center"><a href="https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q"><img src="images/support_paypal_qr.png" width="180" alt="PayPal QR code"></a><br><a href="https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q">PayPal (everywhere else)</a></td>
+  </tr>
+</table>

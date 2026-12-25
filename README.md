@@ -128,7 +128,7 @@ Atro 由一個人在做，免費使用，不用登入，沒有浮水印，也不
 
 - 到這個頁面按一顆星星，讓更多人看到它。
 - 把使用上的問題或想要的功能開在 [Issues](https://github.com/PriestN-Code/atro/issues)。
-- 想用金錢支持的話，可以到 [PayPal 支持頁](https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q)，或在 Atro 的起始畫面點「支持 Atro」（同一個目標）。不付費也能用到全部功能，付不付都不影響功能與更新。
+- 想用金錢支持的話，台灣可以用[歐付寶](https://p.opay.tw/m32FD)，其他地區可以用 [PayPal](https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q)。不付費也能用到全部功能，付不付都不影響功能與更新。
 
 ## 授權
 
@@ -231,3 +231,16 @@ python3 -I core/run_pipeline.py --project <專案資料夾>          # 用 --lis
 - 規則：`knowledge/rules.md`；AI 助手操作指南：`knowledge/AI操作指南.md`；atro-alg 介面：`knowledge/atro-alg協定.md`
 - 桌面版的跑法、自測與打包：`desktop/README.md`
 - 貢獻前請先看 [`CONTRIBUTING.md`](.github/CONTRIBUTING.md)（程式碼 PR 目前暫不接受）
+
+---
+
+### 用歐付寶或 PayPal 支持
+
+用手機掃 QR 碼，或直接點連結。
+
+<table>
+  <tr>
+    <td align="center"><a href="https://p.opay.tw/m32FD"><img src="docs/images/support_opay_qr.png" width="180" alt="歐付寶贊助 QR 碼"></a><br><a href="https://p.opay.tw/m32FD">歐付寶（台灣）</a></td>
+    <td align="center"><a href="https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q"><img src="docs/images/support_paypal_qr.png" width="180" alt="PayPal 贊助 QR 碼"></a><br><a href="https://www.paypal.com/ncp/payment/PFDDVQN32ZD4Q">PayPal（其他地區）</a></td>
+  </tr>
+</table>
