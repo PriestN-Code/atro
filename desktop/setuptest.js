@@ -17,11 +17,11 @@ const items = p => p.steps.map(s => s.item).join(',');
   // 2. 有 Homebrew：不裝 Homebrew；Intel 的 brew 路徑照偵測
   p = S.plan(st('mac', ['ffmpeg'], { brewPath: '/usr/local/bin/brew' }));
   ok(items(p) === 'ffmpeg' && p.steps[0].file === '/usr/local/bin/brew', '只缺 ffmpeg ' + items(p));
-  // winnv：Windows 全包版缺語音辨識＝用內附 Python 的 pip，裝到使用者資料夾
+  // winasr79：Windows 全包版缺語音辨識＝用內附 Python 跑下載器（鎖版本與雜湊），不用 pip
 { const R = String.raw, B = R`C:\App\resources\bundle`, bp = B + R`\python\python.exe`, px = R`C:\U\pyextra`, st2 = st('windows', ['whisper']);
   Object.assign(st2.items.find(i => i.key === 'venv'), { state: 'ok', venv: bp });
   const p2 = S.plan(st2, { bundle: B, pyExtra: px }), a = p2.steps[0].args;
-  ok(p2.steps.length === 1 && p2.steps[0].file === bp && a[a.indexOf('--prefix') + 1] === px && p2.steps[0].env.PIP_USER === '0', '全包版 whisper 裝到 pyextra ' + p2.steps.map(x => x.show).join(' | '));
+  ok(p2.steps.length === 1 && p2.steps[0].file === bp && !a.includes('pip') && a.slice(-2).join() === 'ensure,asr-runtime-win', '全包版 whisper 走下載器 ' + p2.steps.map(x => x.show).join(' | '));
   ok(!S.plan(st2, {}).steps[0].args.includes('--prefix'), '非全包版不加 --prefix');
   const good = R`C:\good\venv\Scripts\python.exe`, bad = R`C:\bad\venv\Scripts\python.exe`, own = R`D:\Py\python.exe`, has = x => x.startsWith(R`C:\good`);
   ok(S.bundleWhisperPy('', bp, has) === bp && S.bundleWhisperPy(bad, bp, has) === bp && S.bundleWhisperPy(good, bp, has) === good && S.bundleWhisperPy(own, bp, has) === own, 'bundleWhisperPy：空／缺套件的 venv 用內附，好的 venv 與自訂照舊'); }

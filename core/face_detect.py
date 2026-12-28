@@ -117,7 +117,7 @@ def yunet_engine(sface=True):
         import cv2, numpy as np
         d = models_dir(); mp = os.path.join(d, 'face_detection_yunet.onnx') if d else ''
         if not mp or not os.path.exists(mp) or not hasattr(cv2, 'FaceDetectorYN'): return None
-        # opencv 在 Windows 讀不了含中文的路徑（分區資料夾「Claude工作區」、使用者名稱都可能有）：YuNet 改用記憶體載入；SFace 沒有記憶體版 → 暫時切到模型資料夾用相對檔名建立
+        # opencv 在 Windows 讀不了含中文的路徑（專案資料夾、使用者名稱都可能有）：YuNet 改用記憶體載入；SFace 沒有記憶體版 → 暫時切到模型資料夾用相對檔名建立
         det = cv2.FaceDetectorYN.create('onnx', np.fromfile(mp, dtype=np.uint8), np.empty(0, np.uint8), (320, 320), 0.5, 0.3, 200)
         rec = None; sp, note = sface_path(d) if sface and hasattr(cv2, 'FaceRecognizerSF') else ('', '')
         if sp:

@@ -7,6 +7,7 @@ import contextlib, io, os, re, shutil, sys, tempfile, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'core')); sys.path.insert(0, os.path.join(ROOT, 'tests'))
 import common as C, reel_audio as RA  # noqa: E402
+sys.path.insert(1, os.path.join(ROOT, 'tests')); import pubtree  # noqa: E402
 from test_busy_swap import Held, tone  # noqa: E402
 from test_cam_join import video, FIELD  # noqa: E402
 
@@ -28,6 +29,7 @@ class Unified(unittest.TestCase):
     def test_names_are_one_scheme(self):
         self.assertEqual([os.path.basename(x) for x in C.alt_names('/a/C1.cam.wav')[:3]], ['C1.cam.wav', 'C1.cam.alt1.wav', 'C1.cam.alt2.wav'])
         for f in ('common.py', 'automix.py', 'reel_audio.py', 'make_proxies.py', 'av_sync.py'):                       # 沒有人自己再做一套
+            if pubtree.missing('core/' + f): continue
             s = open(os.path.join(ROOT, 'core', f), encoding='utf-8').read()
             self.assertEqual(len(re.findall(r'^def (?:swap_in|put_file|made_file|alt_names)\(', s, re.M)), 4 if f == 'common.py' else 0, f)
             self.assertFalse(re.search(r'aligned_put|aligned_find|alt_clean|_spots\(', s), f)

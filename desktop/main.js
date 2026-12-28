@@ -47,6 +47,7 @@ function homeBusyNotice(pid) {   /* LOC 在檔案後面才建好，這裡自己�
 process.env.EDITDESK_HABITS_DIR = HOME; process.env.EDITDESK_APPDIR = HOME;   // EDITDESK_APPDIR：tools.json「@app/…」＝這個資料夾（W9；core/common.py app_dir 讀它）   // 剪輯習慣檔（habits_talk.json／habits_reel.json）在 HOME：core 腳本（common.load_spec）從這裡讀（2026-11-12）
 process.env.EDITDESK_APP_NAME = APP_NAME; app.setPath('userData', HOME); app.setPath('sessionData', path.join(HOME, 'session'));   // 頁面的 localStorage、快取都放 HOME，不散在 %APPDATA%
 try { crashReporter.start({ uploadToServer: false }); } catch (e) {}   /* crash90 B1：主程序／GPU／子程序當機只在本機留 dump（HOME/Crashpad），不上傳；要在 setPath('userData') 之後、ready 之前 */
+if (process.platform === 'win32' && app.isPackaged) { app.setAppUserModelId('tw.atro.app'); app.setToastActivatorCLSID('{EA4F1CAA-AE3E-4F31-8D0C-E01AA67B451B}'); }   /* 代號＝electron-builder.yml 的 appId（安裝程式寫進捷徑的那個）；CLSID 固定，不能改。沒設的話 Electron 會用自己的代號、隨機的 CLSID 改寫開始功能表捷徑。只有打包版才設：從原始碼跑會建一個指到 electron.exe 的捷徑，還會把已安裝 Atro 的通知登錄改成 electron.exe */
 const GOT_LOCK = app.requestSingleInstanceLock();
 if (!GOT_LOCK) { console.log(APP_NAME + ' 已在執行（同一個 HOME），把它叫到前面'); if (HOME_PLAN.status === 'pending') homeBusyNotice(); app.exit(0); }   // 同一個 HOME 開第二個：settings.json、session、終端機 claude 會打架 → 只留一個；還沒搬的狀態下拿不到鎖＝舊版 App 開著，要講清楚
 else {
@@ -277,6 +278,7 @@ function svcRevive() {   // 回 true＝重開好了；false＝行程其實還在
   })().finally(() => { svcFix = null; }));
 }
 async function svc(cmd, args, post) {
+  if (cmd === 'run' && post && !(await asrGateRun(args))) return { error: LOCUI.t('asr.rt.notNow') };   /* winasr79：這次會用到語音辨識、元件還沒裝＝先問要不要下載 */
   const gen = svcGen;
   try { return await svcSend(cmd, args, post); }
   catch (e) {
@@ -469,6 +471,34 @@ async function modelGate(cmd, wait, explicit) {
   if (S.model_declined && S.model_declined[w.mid]) { delete S.model_declined[w.mid]; saveSettings(); }
   if (wait) return (await modelStart(w.mid)).state === 'done' ? 'ok' : 'fail';
   modelStart(w.mid).then(r => { if (r.state === 'done') startVlm(false).catch(() => {}); }); return 'later';
+}
+/* ---------- 語音辨識元件（winasr79）：Windows 全包版不附，第一次要做逐字稿才問、按同意才下載（規則與文字在 desktop/asrrt.js；下載走 core/model_dl.py） ----------
+   asrReady＝裝好了沒（不開 Python）；asrGate＝沒裝就問：同意並下載／只裝 CPU／匯入離線包／看條款／先不要，回能不能繼續。EDITDESK_ASR_ASK＝now｜cpu｜import｜later 給測試代答 */
+const ASRRT = require('./asrrt');
+const asrSites = () => WINP ? ASRRT.sites(modelMf(), modelRoot()) : [];
+const asrReady = () => ASRRT.ready({ win: WINP, bundle: BUNDLE, python: home((TOOLS.whisper || {}).python || ''), pyExtra: process.env.EDITDESK_PYEXTRA || '', mf: modelMf(), root: modelRoot() });
+let ASRGATE = null;
+function asrGate(why, par) { if (asrReady()) return Promise.resolve(true); return ASRGATE || (ASRGATE = asrGateDo(why, par).catch(e => { log('asr gate', String(e.message || e)); return false; }).finally(() => { ASRGATE = null; })); }
+async function asrGateRun(a) {
+  if (asrReady()) return true; const p = String((a || {}).project || PROJECT || ''); if (!p) return true;
+  return !ASRRT.needs(a, (readJson(path.join(p, 'project.json')) || {}).mode, (readJson(path.join(p, 'run_state.json')) || {}).steps) || asrGate('run ' + (a.action || ''));
+}
+async function asrAsk(par) {
+  const env = process.env.EDITDESK_ASR_ASK; await asrProbe();
+  const i = asrInfo(PROJECT), q = ASRRT.askSpec({ mf: modelMf(), diag: ASRP.diag, cpuMin: ASRP.noCuda ? asrMinutes(i) : '', modelGb: i.dl }, (k, v) => LOCUI.t(k, v));
+  if (env) return { k: env, gpu: q.gpu }; if (TEST_MODE) return { k: 'later' };
+  for (;;) { const k = q.keys[(await askCard(q.spec, par)).response] || 'later'; if (k !== 'terms') return { k, gpu: q.gpu }; asrTerms(); await new Promise(r => setTimeout(r, 300)); }   /* 看條款＝開文字檔，確認框再出來一次 */
+}
+function asrTerms() { const f = [path.join(process.resourcesPath || '', 'licenses', 'WINDOWS_PROPRIETARY_TERMS.txt'), path.join(__dirname, 'build', 'licenses', 'WINDOWS_PROPRIETARY_TERMS.txt')].find(p => fs.existsSync(p)); if (f && !TEST_MODE) shell.openPath(f); return f || ''; }
+async function asrGateDo(why, par) {
+  const a = await asrAsk(par); log('asr runtime ask', why, a.k, a.gpu ? 'gpu' : 'cpu');
+  if (a.k === 'import') { await modelImport(); if (asrReady()) for (const k of [ASRRT.RT, ASRRT.CB]) if ((TASKS.get('model:' + k) || {}).state === 'error') { TASKS.delete('model:' + k); taskPush(); } }   /* 離線包裝好了＝收掉剛才下載失敗那列 */
+  else if (a.k === 'now' || a.k === 'cpu') {
+    const r = await modelStart(ASRRT.RT); if (r.state !== 'done') return false;
+    if (a.k === 'now' && a.gpu) await modelStart(ASRRT.CB);   /* 顯示卡加速沒下載成功＝照樣能用 CPU 辨識，任務列留著〔重試〕 */
+  } else return false;
+  loadTools(); ASRP.p = null; await asrProbe(); cudaCheck('after').catch(() => {});
+  return asrReady();
 }
 /* 記憶體偏緊（可用 < 需要但不到嚴重不足）：提醒並讓使用者選〔繼續〕或〔改用簡化挑選〕（原生對話框；EDITDESK_VLM_MEMASK=go｜no 測試代答；自動測試模式＝繼續）。回 true＝照開 */
 async function memAsk(g) {
@@ -912,14 +942,14 @@ function aiFullToggle() { if (!PROJECT) return; if (GUARD.ok === false) { GUARD.
 const aiWebOn = () => { if (!PROJECT) return false; const M = webMap('ai_web'), k = path.resolve(PROJECT); if (k in M) return !!M[k]; const rt = familyRoot(PROJECT); return !samePath(rt, PROJECT) && !!M[path.resolve(rt)]; };
 function aiWebToggle() { if (!PROJECT) return; webMap('ai_web')[path.resolve(PROJECT)] = !aiWebOn(); saveSettings(); log('ai_web', aiWebOn() ? 'on' : 'off', path.basename(PROJECT)); buildMenu(); ptyStart(PROJECT); chatStop(false); }   // 參數變了（allowedTools、系統提示）→ 重開 AI
 async function webAsk(url) {   /* AI 叫抓素材、這個專案沒開上網開關：跳確認（照 extConfirm）；120 秒沒回＝不要；測試讀 EDITDESK_WEB_CONFIRM=once|project|deny（沒設＝deny） */
-  const m = process.env.EDITDESK_WEB_CONFIRM || ''; let ans = 'deny';
+  const m = process.env.EDITDESK_WEB_CONFIRM || ''; let ans = 'deny'; const proj = PROJECT;
   if (TEST_MODE) ans = m === 'once' || m === 'project' ? m : 'deny';
   else {
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 120000), T = LOCUI.t, host = WF.hostOf(url) || String(url).slice(0, 80);
     try { const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'question', title: T('aiweb.askTitle'), message: T('aiweb.askMsg', { host }), detail: T('aiweb.askDetail', { url: String(url).slice(0, 300) }), buttons: [T('aiweb.btnOnce'), T('aiweb.btnProject'), T('aiweb.btnDeny')], defaultId: 2, cancelId: 2, signal: ac.signal }); ans = r.response === 0 ? 'once' : r.response === 1 ? 'project' : 'deny'; } catch (e) { ans = 'deny'; }
     clearTimeout(tm);
   }
-  if (ans === 'project' && PROJECT) { webMap('ai_web')[path.resolve(PROJECT)] = true; saveSettings(); buildMenu(); }   /* 這一回合不重開 AI（避免打斷），下一回合起參數才放寬 */
+  if (ans === 'project' && proj) { webMap('ai_web')[path.resolve(proj)] = true; saveSettings(); buildMenu(); }   /* 這一回合不重開 AI（避免打斷），下一回合起參數才放寬 */
   log('web ask', ans, WF.hostOf(url)); return ans !== 'deny';
 }
 function plgDraftDir() { const d = path.join(HOME, 'plugins', '_draft'); try { fs.mkdirSync(d, { recursive: true }); } catch (e) {} return d; }   /* H2 外掛草稿區（AI 只能寫這裡） */
@@ -1055,15 +1085,16 @@ const webDirectOn = () => !!PROJECT && aiFullOn() && !!webMap('web_direct')[path
 function webErr(code, x) { x = x || {}; return { ok: false, code, error: LOC.t('web.err.' + code, { what: String(x.what || ''), mb: String(x.mb || '') }) }; }
 function webPush(kept) { aiJs(previewView, 'window.__webPend && window.__webPend(' + (kept ? 'true' : 'false') + ')'); }   /* 訪談：重畫素材庫；短片：重畫群組，有直接加入的才重讀資料 */
 async function webFetchCmd(a) {   /* 「抓素材」：參數 url（必填）、page（來源頁網址）、author（作者）、license（授權）、title（名稱，可省略） */
-  a = a || {}; if (!PROJECT) return webErr('no_project');
+  a = a || {}; if (!PROJECT) return webErr('no_project'); const proj = PROJECT;
   for (const k of Object.keys(a)) if (!['url', 'page', 'author', 'license', 'title', 'by'].includes(k)) return { ok: false, error: '未知參數：' + k };
   if (typeof a.url !== 'string' || !a.url) return { ok: false, error: '缺參數：url' };
   if ((a.by || 'ai') === 'ai' && !aiWebOn() && !(await webAsk(a.url))) { log('web fetch denied by user', WF.hostOf(a.url)); return webErr('web_denied'); }   /* aiweb：AI 叫、這個專案沒開上網開關＝每次問；使用者自己按（by:user）不問 */
-  const r = await WF.fetchAsset({ proj: PROJECT, url: a.url, page: a.page, author: a.author, license: a.license, title: a.title, guard: p => mediaGuard(p), allowed: h => webAllowed(h), sessKey: sideCli() + ':' + webSessN + ':' + path.resolve(PROJECT), direct: webDirectOn(), by: a.by || 'ai', allowHttp: TEST_MODE && !!process.env.EDITDESK_TEST_WEB_HTTP });
+  if (PROJECT !== proj) return { ok: false, code: 'project_mismatch', error: LOCUI.t('main.x.extMismatch', { name: PROJECT ? famName(PROJECT) : '' }) };   /* nx-79：確認卡開著時換了專案＝不下載（同 mcpRunOne） */
+  const r = await WF.fetchAsset({ proj: proj, url: a.url, page: a.page, author: a.author, license: a.license, title: a.title, guard: p => mediaGuard(p), allowed: h => webAllowed(h), sessKey: sideCli() + ':' + webSessN + ':' + path.resolve(proj), direct: webDirectOn(), by: a.by || 'ai', allowHttp: TEST_MODE && !!process.env.EDITDESK_TEST_WEB_HTTP });
   if (!r.ok) { log('web fetch refused', r.code, String(r.what || '').slice(0, 120)); return webErr(r.code, r); }
-  const it = r.item; if (it.status === 'kept' && !r.dup) { WF.mediaExtra(PROJECT, path.join(PROJECT, it.file), true); if (it.kind === 'video') pxKick(PROJECT); }
+  const it = r.item; if (it.status === 'kept' && !r.dup) { WF.mediaExtra(proj, path.join(proj, it.file), true); if (it.kind === 'video') pxKick(proj); }
   log('web fetch', r.dup ? 'dup' : it.status, it.file, it.bytes); webPush(it.status === 'kept' && !r.dup);
-  return { ok: true, result: { file: it.file, path: fwd(path.join(PROJECT, it.file)), status: it.status, kind: it.kind, need_credit: !!it.need_credit, dup: !!r.dup, msg: LOC.t(r.dup ? 'web.ok.dup' : it.status === 'kept' ? 'web.ok.kept' : 'web.ok.pending', { name: it.name }) + (it.need_credit && !r.dup ? LOC.t('web.ok.credit') : '') } };
+  return { ok: true, result: { file: it.file, path: fwd(path.join(proj, it.file)), status: it.status, kind: it.kind, need_credit: !!it.need_credit, dup: !!r.dup, msg: LOC.t(r.dup ? 'web.ok.dup' : it.status === 'kept' ? 'web.ok.kept' : 'web.ok.pending', { name: it.name }) + (it.need_credit && !r.dup ? LOC.t('web.ok.credit') : '') } };
 }
 function webList() { if (!PROJECT) return { ok: true, items: [], full: false, direct: false }; return { ok: true, items: WF.list(PROJECT), full: aiFullOn(), direct: webDirectOn() }; }
 function webSet(a) {   /* 素材庫「待確認（網路素材）」：{id, status:'kept'|'trashed'|'pending'}（pending＝從垃圾桶救回）；{direct:bool}＝完全授權專案直接加入 */
@@ -2325,6 +2356,7 @@ async function familyHandoff(a) {   /* H2：訪談〔交給影片剪輯〕→「
   a = a || {}; if (!PROJECT) return { error: PROJ_TX.notFound };
   const root = familyRoot(PROJECT), t = (k, v) => LOCUI.t('family.hand.' + k, v), fromExp = !!a.fromExport && exportWin && !exportWin.isDestroyed(), parent = fromExp ? exportWin : win && !win.isDestroyed() ? win : undefined;   /* fromExport＝輸出視窗〔交給影片剪輯〕：卡片掛輸出視窗、做完不自動切過去（由完成卡〔打開影片剪輯〕切）；選單／切版面警告＝同一個流程、做完直接打開 */
   if (!samePath(root, PROJECT) || isMember(PROJECT)) return { error: t('notTalk') };
+  { const g = await seamGate(root, null, fromExp ? exportWin : null); if (g) return g; }
   const run = async (args, ms) => { const r = await py([path.join(ZONE, 'core', 'new_project.py'), '--family-handoff', ...args, '--project', root], { timeout: ms }); let j = null; try { j = JSON.parse(String(r.out || '').trim().split(/\r?\n/).pop()); } catch (e) {} return j || { error: String(r.err || r.out || r.rc).trim().slice(-300) }; };
   const info = await run(['--info'], 60000); if (info.error) { dialog.showErrorBox(t('fail'), info.error); return info; }
   if (!info.ready) { dialog.showMessageBox(parent, { type: 'info', buttons: [t('ok')], noLink: true, message: t('none') }); return { canceled: true }; }
@@ -2448,6 +2480,7 @@ function mmFilesFile(rels) { const f = path.join(HOME, 'mm_files_' + Date.now() 
 const mmSuggest = a => mmPy(['--suggest'].concat(a.project ? ['--project', a.project].concat(a.mode ? ['--mode', a.mode] : []) : ['--media', a.media, '--mode', a.mode].concat(Array.isArray(a.files) ? ['--files', mmFilesFile(a.files)] : []).concat(a.session != null ? ['--session', String(a.session)] : [])));
 let mmLastMode = ''; /* mm91：確認視窗最後選的類型（talk｜reel；視窗內「改用訪談模式建立」會改） */
 let mmLastQueue = [];   /* 確認視窗勾的「建好後自動做」（只有新專案、訪談） */
+let mmLastSame = false;   /* 專案重開確認視窗、沒有改任何一列就按確定：不送 --assign、不重建 */
 let mmLastSplit = false;   /* ses93 L15：確認視窗按了「每場各建一個專案」 */
 let mmLastOrient = '';   /* H1：確認視窗選的影片剪輯畫面方向（只有橫式要記；new_project.py 讀） */
 let mmLastMix = null;   /* mix90：確認視窗選的自動混音強度（mmFinish 記、mmAssignFile 帶進 --assign） */
@@ -2468,7 +2501,7 @@ function mmAsk(info) {   // 開視窗；回 Promise＜確認的 items｜null（�
     w.loadFile(path.join(__dirname, 'mediamap.html'));
   });
 }
-function mmFinish(items, mix, mode, split, orient, queue) { const m = MM; if (!m || m.done) return { ok: false }; mmLastQueue = items && m.info && m.info.kind === 'new' && mode === 'talk' ? queueClean(queue) : []; mmLastOrient = items && orient === 'h' ? 'h' : ''; mmLastSplit = !!(items && split); m.done = true; mmLastMode = items && /^(talk|reel)$/.test(mode || '') ? mode : ''; mmLastMix = items && mix && typeof mix === 'object' ? { strength: String(mix.strength || '') } : null; m.resolve(items); const w = mmWin; mmWin = null; if (w) CLOSING.add(w); setTimeout(() => { try { if (w && !w.isDestroyed()) w.hide(); } catch (e) {} }, 0); setTimeout(() => { try { if (w && !w.isDestroyed()) w.destroy(); } catch (e) {} }, 4000); return { ok: true }; }   /* 先藏起來、稍後才銷毀（直接 close 在測試中曾讓主程序崩潰） */
+function mmFinish(items, mix, mode, split, orient, queue, same) { const m = MM; if (!m || m.done) return { ok: false }; mmLastSame = !!(items && same && m.info && m.info.kind === 'edit'); mmLastQueue = items && m.info && m.info.kind === 'new' && mode === 'talk' ? queueClean(queue) : []; mmLastOrient = items && orient === 'h' ? 'h' : ''; mmLastSplit = !!(items && split); m.done = true; mmLastMode = items && /^(talk|reel)$/.test(mode || '') ? mode : ''; mmLastMix = items && mix && typeof mix === 'object' ? { strength: String(mix.strength || '') } : null; m.resolve(items); const w = mmWin; mmWin = null; if (w) CLOSING.add(w); setTimeout(() => { try { if (w && !w.isDestroyed()) w.hide(); } catch (e) {} }, 0); setTimeout(() => { try { if (w && !w.isDestroyed()) w.destroy(); } catch (e) {} }, 4000); return { ok: true }; }   /* 先藏起來、稍後才銷毀（直接 close 在測試中曾讓主程序崩潰） */
 /* ---------- N4 素材重新連結（訪談＋子專案家族）：素材搬家、外接碟換位置 → 頂列警示膠囊（tlshared.js mediaOff）〔重新連結…〕→ 選新資料夾 →
    core/new_project.py --relink-scan（依路徑／檔名／大小／聲音指紋配對，不寫檔）→ relink.html 列表確認、對不上的逐一選 → --relink-apply 改寫母子專案（各自先備份 project.json.bak）→ 重開專案。
    不重跑分析（快取簽章換新、代理檔改名沿用）。字幕專案走自己的 C6（sub_relink）。測試：a.dir＝不開選資料夾窗；EDITDESK_RL_HIDE＝確認窗不顯示 ---------- */
@@ -2631,7 +2664,7 @@ function mmNeedsMap(proj, mode) {
 }
 async function mmCrossAsk(mode) {
   const proj = PROJECT; if (!proj || mmSkip() || (mmWin && !mmWin.isDestroyed()) || !mmNeedsMap(proj, mode) || mmCrossNo.has(proj + '|' + mode)) return { asked: false };
-  const sg = await mmSuggest({ project: proj, mode }); if (!sg || sg.error) { log('mmCross suggest', (sg && sg.error) || ''); return { asked: false }; }
+  const sg = await mmSuggest({ project: proj, mode }); if (!sg || sg.error) { log('mmCross suggest', (sg && sg.error) || ''); return { asked: false }; } sg.asis = false;   /* 換版面問的是純建議，專案裡還沒有：一律照送 */
   const items = await mmAsk({ kind: 'edit', sg }); if (!items) { mmCrossNo.add(proj + '|' + mode); return { asked: true, canceled: true }; }
   const r = await mmPy(['--project', proj, '--rescan', '--mode', mode, '--assign', mmAssignFile(items)]); if (r.error) { asToast(r.error, 5000); return { asked: true, error: r.error }; }
   if (PROJECT && samePath(PROJECT, proj)) await openProject(proj);
@@ -2641,7 +2674,9 @@ async function mmEditProject() {   // 專案已開：重開確認視窗（目前
   if (!PROJECT) return { error: MM_TX.noProj };
   if (!samePath(familyRoot(PROJECT), PROJECT)) return { error: LOCUI.t('family.locked') };   /* 子專案的素材對應跟母專案、唯讀 */
   const proj = PROJECT, sg = await mmSuggest({ project: proj }); if (!sg || sg.error) return { error: (sg && sg.error) || MM_TX.fail };
+  if (sg.asis && await mmNewFileCount(proj, sg.media)) sg.asis = false;   /* 開專案時會提示「多了幾個檔」的，按確定要照舊重建並記下來 */
   const items = await mmAsk({ kind: 'edit', sg }); if (!items) return { canceled: true };
+  if (mmLastSame) return { ok: true, same: true };
   const r = await mmPy(['--project', proj, '--rescan', '--assign', mmAssignFile(items)]); if (r.error) return r;
   if (PROJECT && samePath(PROJECT, proj)) await openProject(proj);
   asToast(MM_TX.done, 3000); return { ok: true, speakers: r.speakers, cameras: r.cameras, notes: r.notes };
@@ -3123,7 +3158,8 @@ function mpvFxOk(mac, vo) { return !!mac || vo === 'gpu-next' || vo === 'libmpv'
 let mpvVo = '';
 function mpvExe() {
   const c = MAC ? [home(TOOLS.mpv), path.join(process.resourcesPath || '', 'mpv', 'mpv'), path.join(ZONE, 'runtime', 'mpv', 'mpv'), '/opt/homebrew/bin/mpv', '/usr/local/bin/mpv']
-    : [path.join(process.resourcesPath || '', 'mpv', 'mpv.exe'), path.join(ZONE, 'runtime', 'mpv', 'mpv.exe'), path.join(ZONE, '_build', 'spike_mpv', 'mpv', 'mpv.exe')];
+    : [path.join(process.resourcesPath || '', 'mon_vsync', 'mpv.exe'), path.join(process.resourcesPath || '', 'mpv', 'mpv.exe'), path.join(ZONE, 'runtime', 'mon_vsync', 'mpv.exe'), path.join(ZONE, 'runtime', 'mpv', 'mpv.exe'),   // 81：備援 mpv.exe 跟 libmpv 同一次自編（不含 libdvdcss），要跟 mon_vsync 的 DLL 同資料夾；舊位置只給開發環境用
+      path.join(ZONE, '_build', 'spike_mpv', 'mpv', 'mpv.exe')];
   for (const x of c) if (x && fs.existsSync(x)) return x; return '';
 }
 let mpvProc = null, mpvSock = null, mpvEv = null, mpvReq = 0, mpvStarting = null, mpvSeq = 0; const mpvWait = new Map();
@@ -3325,16 +3361,22 @@ function monAFallback(why) {
   MONA_DIR = ''; monARevive = [];
   try { if (MTX) MTX.stop(); } catch (e) {}
   m2WinDrop(); m2WinState = null;
-  try { if (previewView && !previewView.webContents.isDestroyed()) setTimeout(() => { try { previewView.webContents.reload(); } catch (e) {} }, 300); } catch (e) {}
+  /* mon82b：短片頁整頁重讀前先存檔、記下播放頭（sessionStorage，shell.js load 讀回來），不然會跳回開頭；訪談頁自己會回到原位 */
+  try { if (previewView && !previewView.webContents.isDestroyed()) { const go = () => setTimeout(() => { try { previewView.webContents.reload(); } catch (e) {} }, 300); if (previewPage === 'reel') pvJs('window.REEL && REEL.monBack ? REEL.monBack() : null', 3000, 'monBack').then(go, go); else go(); } } catch (e) {}
   return true;
 }
+function winCloseHandle(h) { try { if (!winCloseHandle.f) winCloseHandle.f = require('koffi').load('kernel32.dll').func('bool __stdcall CloseHandle(intptr_t)'); winCloseHandle.f(Number(h)); } catch (e) { if (!winCloseHandle.bad) { winCloseHandle.bad = true; log('CloseHandle 用不了', String(e && e.message || e)); } } }
+function monTexFail(why) {   /* mon82：貼圖重送到上限還送不到頁面（或匯入失敗）＝監視器不會更新：進錯誤紀錄，並在預覽頁跳一則要自己關的吐司（兩頁共用 TLSHARED） */
+  log('監視器貼圖送不到', why); errNote('monitor', '監視器貼圖送不到頁面（' + why + '）');
+  try { if (previewView && !previewView.webContents.isDestroyed()) previewView.webContents.executeJavaScript('window.TLSHARED&&TLSHARED.toast(' + JSON.stringify(LOC.t('mon.tex.fail')) + ',{sticky:true})').catch(() => {}); } catch (e) {}
+}
 function monTex() {
-  if (!MTX) MTX = require('./montex').create({ log, onXf2: j => m2WinUp(j), onExit: (c, sig) => {   // mpvhost 非預期結束：1 分鐘內最多自動重開 3 次（mpv 重開後頁面就地重讀＝回到原檔與播放頭）
+  if (!MTX) MTX = require('./montex').create({ log, closeHandle: winCloseHandle, onFail: monTexFail, onXf2: j => m2WinUp(j), onExit: (c, sig) => {   // mpvhost 非預期結束：1 分鐘內最多自動重開 3 次（mpv 重開後頁面就地重讀＝回到原檔與播放頭）
     m2WinDrop();   /* s3win：M2 在 mpvhost 裡，跟著沒了（重開後再建） */
     log('mpvhost exit', c, sig || ''); if (quitting) return; const now = Date.now(); monARevive = monARevive.filter(t => now - t < 60000);
     if (monARevive.length >= 3) monAFallback('mpvhost 1 分鐘內結束 3 次'); else { monARevive.push(now); MTX.bumpRestart(); }
     setTimeout(() => { if (quitting || mpvStarting) return; try { if (mpvSock) mpvSock.destroy(); } catch (e) {} mpvSock = null; try { if (mpvEv) mpvEv.destroy(); } catch (e) {} mpvEv = null;
-      mpvStarting = mpvStart().then(() => { if (previewOn && previewView && !previewView.webContents.isDestroyed()) previewView.webContents.executeJavaScript(previewPage === 'reel' ? '(async()=>{ if (window.REEL && REEL.load) await REEL.load(true) })()' : '(async()=>{ if (typeof boot === "function") await boot(true, { back: true }) })()').catch(() => {}); })
+      mpvStarting = mpvStart().then(() => { if (previewOn && previewView && !previewView.webContents.isDestroyed()) previewView.webContents.executeJavaScript(previewPage === 'reel' ? '(async()=>{ if (window.REEL && REEL.load) { if (window.ReelMonitor && ReelMonitor.fresh) ReelMonitor.fresh(); await REEL.load(true) } })()' : '(async()=>{ if (typeof boot === "function") await boot(true, { back: true }) })()').catch(() => {}); })
         .catch(e => log('mpvhost 重開失敗', String(e))).finally(() => { mpvStarting = null; }); }, 400); } });
   return MTX;
 }
@@ -3822,7 +3864,7 @@ async function monAShot(file) {
 }
 async function mpvStart() {
   bootMark('mpv_start');
-  const exe = MAC ? libmpvPath() : monA() ? path.join(monA(), 'mpvhost.exe') : mpvExe(); if (!exe) throw new Error(MAC ? '找不到 libmpv：在終端機執行 brew install mpv' : '找不到 mpv（runtime\\mpv\\mpv.exe）');
+  const exe = MAC ? libmpvPath() : monA() ? path.join(monA(), 'mpvhost.exe') : mpvExe(); if (!exe) throw new Error(MAC ? '找不到 libmpv：在終端機執行 brew install mpv' : '找不到 mpv（mon_vsync\\mpv.exe）');
   const common = ['--idle=yes', '--force-window=yes', '--keep-open=yes', '--no-config', '--osc=no', '--osd-level=0', '--really-quiet', '--no-terminal', '--pause', '--log-file=' + path.join(HOME, 'logs', 'mpv.log')].concat(TEST_MUTE ? ['--ao=null'] : []);   // 2026-11-16 任務 40c：不帶任何 fonts dir（同 0.5.75）；用到內建字體才用 mpvSetFonts 在執行中設 fonts_active
   let pipe, hwnd = 0; mpvFontCur = '';
   if (MAC) {
@@ -4414,18 +4456,21 @@ async function setLayout(mode, from) {                    // 切換版面：mpv 
 }
 
 /* ---------- Reels：reel_data／reel_edit／reel_render（core/reel_*.py） ---------- */
-let reelDataJob = null, reelDataCh = null;
-function reelData(a) {                                    // reel_data.py：同時只跑一個（頁面重複要就共用同一次）；逾時（EDITDESK_REEL_TIMEOUT 秒，預設 120）整個行程群組收掉並回 error，頁面不會卡死
+let reelDataJob = null, reelDataCh = null; const reelJobs = new Map();   /* reelJobs：專案 → 進行中的那一次；reelDataJob／reelDataCh＝最近開始、還在跑的（都跑完＝null） */
+const reelStale = () => ({ error: 'reel_data: project changed', stale: true });   /* 讀的不是目前開著的專案：頁面看到 stale 就丟掉，不顯示 */
+function reelData(a) {                                    // reel_data.py：同一個專案同時只跑一個（頁面重複要就共用同一次）；nx-79：不同專案各跑各的，讀完已經換專案＝回 stale、不給資料；a.project＝頁面的專案，不是目前專案也回 stale；逾時（EDITDESK_REEL_TIMEOUT 秒，預設 120）整個行程群組收掉並回 error，頁面不會卡死
   if (!PROJECT) return Promise.resolve({ error: LOCUI.t('mm.noProj') });
   const smp = process.env.EDITDESK_REEL_SAMPLE;           // 測試：直接讀 sample_data.json（1＝desktop/reel/sample_data.json，或給檔名），不跑 reel_data.py
   if (smp) { const f = smp === '1' ? path.join(__dirname, 'reel', 'sample_data.json') : smp; const j = readJson(f); return Promise.resolve(j || { error: LOCUI.t('main.x.err.unreadable', { f }) }); }
-  if (reelDataJob) return reelDataJob;
+  const P0 = PROJECT; if (a && a.project && !samePath(path.resolve(String(a.project)), P0)) return Promise.resolve(reelStale());
+  if (reelJobs.has(P0)) return reelJobs.get(P0).p;
   const tmo = Math.max(10, Number(process.env.EDITDESK_REEL_TIMEOUT) || 120) * 1000, t0 = Date.now();
-  const args = ['-I', '-X', 'utf8', path.join(ZONE, 'core', 'reel_data.py'), '--project', PROJECT].concat(a && a.no_thumbs ? ['--no-thumbs'] : [], a && a.strips_bg ? ['--strips-bg'] : []);   /* cam2：strips_bg＝縮圖條一律背景做（錄影存完） */
-  reelDataJob = new Promise(res => {
+  const args = ['-I', '-X', 'utf8', path.join(ZONE, 'core', 'reel_data.py'), '--project', P0].concat(a && a.no_thumbs ? ['--no-thumbs'] : [], a && a.strips_bg ? ['--strips-bg'] : []);   /* cam2：strips_bg＝縮圖條一律背景做（錄影存完） */
+  const job = { p: null, ch: null }; reelJobs.set(P0, job);
+  reelDataJob = job.p = new Promise(res => {
     const ch = spawn(PYTHON, args, { cwd: ZONE, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' }, detached: MAC });   // Mac：自成行程群組，逾時連 ffmpeg 一起收
-    reelDataCh = ch; let out = '', err = '', fin = false;
-    const end = r => { if (fin) return; fin = true; clearTimeout(tm); reelDataJob = null; reelDataCh = null; r.ms = Date.now() - t0; if (r.error) log('reel_data', r.error.slice(0, 300), r.ms + 'ms'); res(r); };
+    reelDataCh = job.ch = ch; let out = '', err = '', fin = false;
+    const end = r => { if (fin) return; fin = true; clearTimeout(tm); reelJobs.delete(P0); { const L = [...reelJobs.values()].pop(); reelDataJob = L ? L.p : null; reelDataCh = L ? L.ch : null; } if (!samePath(P0, PROJECT)) { log('reel_data', '已換專案，丟掉', path.basename(P0)); r = reelStale(); } r.ms = Date.now() - t0; if (r.error) log('reel_data', r.error.slice(0, 300), r.ms + 'ms'); res(r); };
     let tm = null, usedPause = 0; const arm = ms => { tm = setTimeout(() => { const ex = (typeof ctx !== 'undefined' && ctx.pausedMs ? ctx.pausedMs() : 0) - usedPause; if (ex > 1000) { usedPause += ex; return arm(ex); }   /* O5：被「使用者操作中」暫停的時間不算逾時 */
       SCHED.cont(ch); try { if (MAC) process.kill(-ch.pid, 'SIGTERM'); else spawnSync('taskkill', ['/T', '/F', '/PID', String(ch.pid)], { windowsHide: true }); } catch (e) { try { ch.kill(); } catch (e2) {} } end({ error: 'reel_data.py 逾時（' + tmo / 1000 + ' 秒）已中止', timeout: true }); }, ms); }; arm(tmo);
     ch.stdout.on('data', d => { out += d; }); ch.stderr.on('data', d => { err += d; if (err.length > 2e5) err = err.slice(-1e5); });
@@ -4433,7 +4478,7 @@ function reelData(a) {                                    // reel_data.py：同�
     ch.on('close', (code, sig) => { let j = null; try { j = JSON.parse(out.trim().split(/\r?\n/).pop()); } catch (e) {}
       end(j || { error: 'reel_data.py ' + (sig ? '被中斷（' + sig + '）' : '失敗（' + code + '）') + '：' + String(err || out).trim().slice(-300) }); });
   });
-  return reelDataJob;
+  return job.p;
 }
 let reelSaveQ = Promise.resolve();
 /* W6（list #4）旁白錄音：權限＋存檔。錄音本身在短片頁（getUserMedia＋AudioWorklet 收 PCM → WAV），這裡只問權限、把 WAV 寫進專案 reel/voice/vo_<時間>.wav */
@@ -4930,19 +4975,22 @@ function reelCancel() { if (!reelJob) return { ok: true, running: false }; reelJ
 
 /* ---------- Reels：節拍分析（core/beat_detect.py）／臉部偵測（core/face_detect.py）：非同步、各自同時只跑一個，進度 'reel:progress' {kind:'beats'|'faces'} ---------- */
 const reelTools = {};
+const projHere = p => !!p && fs.existsSync(path.join(p, 'project.json'));   /* 專案資料夾還在（刪掉、外接碟拔掉＝不在） */
 function reelTool(kind, script, extra, tmoS, py, opts) {   /* O5：opts.bg＝背景補做（BG 優先序）；其餘＝使用者按的（VIEW）。排程見 SCHED（sched.js） */            // 跑 core/<script> --project … <extra>，最後一行 JSON；腳本沒有／失敗／逾時都回 { error }
-  if (!PROJECT) return Promise.resolve({ error: LOCUI.t('mm.noProj') });
+  const proj = (opts && opts.proj) || PROJECT;   /* nx-79：排隊時記下專案（opts.proj＝呼叫端等過別的工作、已經先記下的）；輪到時就算換了專案，也是跑在這一個 */
+  if (!proj) return Promise.resolve({ error: LOCUI.t('mm.noProj') });
   const sp = path.join(ZONE, 'core', script);
   if (!fs.existsSync(sp)) return Promise.resolve({ error: 'core/' + script + ' 還沒有（功能尚未完成）' });
-  const sig = JSON.stringify(extra);
+  const sig = JSON.stringify([proj, extra]);   /* 不同專案不共用：別的專案還在跑＝回「進行中」 */
   if (reelTools[kind]) return reelTools[kind].sig === sig ? reelTools[kind].p : Promise.resolve({ error: LOCUI.t('main.x.err.toolRunning', { kind: ['beats', 'faces', 'asr', 'tags'].includes(kind) ? LOCUI.t('main.x.tool.' + kind) : kind }), running: true });
   const t0 = Date.now(), tmo = Math.max(10, tmoS) * 1000;
-  const spec = Object.assign({ id: kind, prio: opts && opts.bg ? SCHED_P.BG : SCHED_P.VIEW, proj: PROJECT }, SCHED_SPEC[kind] || {}, { onQueued: () => {}, onStart: () => {} });
+  const spec = Object.assign({ id: kind, prio: opts && opts.bg ? SCHED_P.BG : SCHED_P.VIEW, proj }, SCHED_SPEC[kind] || {}, { onQueued: () => {}, onStart: () => {} });
   const p = Promise.resolve(spec.heavy ? BATT.refresh() : 0).then(() => { const pr = SCHED.run(spec, ctx => new Promise(res => {
-    let ch; try { ch = spawn(py || PYTHON, ['-I', '-X', 'utf8', sp, '--project', PROJECT].concat(extra), { cwd: ZONE, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' }, detached: MAC }); }
+    const send = x => { try { taskFromTool(kind, x, proj); } catch (e) {} try { if (samePath(proj, PROJECT) && previewView && !previewView.webContents.isDestroyed()) previewView.webContents.send('reel:progress', Object.assign({ kind }, x)); } catch (e) {} };   /* 進度只送給自己的專案的頁面 */
+    if (!PROJECT || !projHere(proj)) { const r = { error: LOCUI.t(PROJECT ? 'main.x.err.toolProjGone' : 'mm.noProj', { p: path.basename(proj) }) }; delete reelTools[kind]; send({ state: 'error', error: r.error }); log('reel_' + kind, 'project gone, not started', path.basename(proj)); return res(r); }   /* 輪到時沒有開著的專案／資料夾不在＝不啟動（空路徑會被當成 App 自己的資料夾；不在的會被重建） */
+    let ch; try { ch = spawn(py || PYTHON, ['-I', '-X', 'utf8', sp, '--project', proj].concat(extra), { cwd: ZONE, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' }, detached: MAC }); }
     catch (e) { delete reelTools[kind]; return res({ error: script + ' 無法啟動：' + e.message }); }
     ctx.attach(ch); TASK_CH[kind] = ch; let out = '', err = '', fin = false, last = null;
-    const send = x => { try { taskFromTool(kind, x); } catch (e) {} try { if (previewView && !previewView.webContents.isDestroyed()) previewView.webContents.send('reel:progress', Object.assign({ kind }, x)); } catch (e) {} };
     const end = r => { if (fin) return; fin = true; clearTimeout(tm); delete reelTools[kind]; r.ms = Date.now() - t0; send(Object.assign({ state: r.error ? 'error' : 'done' }, r.error ? { error: r.error } : { ok: true, ms: r.ms })); log('reel_' + kind, r.error ? String(r.error).slice(0, 300) : 'ok', r.ms + 'ms'); res(r); };
     const tm = setTimeout(() => { try { if (MAC) process.kill(-ch.pid, 'SIGTERM'); else spawnSync('taskkill', ['/T', '/F', '/PID', String(ch.pid)], { windowsHide: true }); } catch (e) { try { ch.kill(); } catch (e2) {} } end({ error: script + ' 逾時（' + tmoS + ' 秒）已中止', timeout: true }); }, tmo);
     send({ state: 'start' });
@@ -4957,28 +5005,29 @@ function reelTool(kind, script, extra, tmoS, py, opts) {   /* O5：opts.bg＝背
       if (j && j.ok === false && !j.error) j.error = script + ' 回報失敗';
       end(j || { error: script + ' ' + (sg ? '被中斷（' + sg + '）' : '失敗（' + code + '）') + '：' + String(err || out).trim().slice(-300) }); });
   }));
-    { const q = SCHED.state().queued.find(x => x.id === kind); if (q) taskUpd(kind, { kind, state: 'queued', pct: null, cancel: true, err: '', schedWhy: q.why || '' }); }   /* 排隊中：任務區顯示「排隊中」＋原因（用電池／等別的模型…）、可取消 */
+    { const q = SCHED.state().queued.find(x => x.id === kind); if (q) taskUpd(kind, { kind, state: 'queued', proj, pct: null, cancel: true, err: '', schedWhy: q.why || '' }); }   /* 排隊中：任務區顯示「排隊中」＋原因（用電池／等別的模型…）、可取消 */
     return pr; }).catch(e => e && e.cancelled ? { error: LOCUI.t('main.x.task.cancelled'), cancelled: true } : Promise.reject(e));
   reelTools[kind] = { sig, p }; p.finally(() => { if (reelTools[kind] && reelTools[kind].p === p) delete reelTools[kind]; }).catch(() => {});
   return p;
 }
 async function reelBeats(a) {                             // {file?, id?, force} → beat_detect.py；沒給 file 就用 id／剪輯格那條／第一條音樂；結果記到 reel/beats_index.json 讓 reel_data 一定對得上
-  if (!PROJECT) return { error: LOCUI.t('mm.noProj') };
+  if (!PROJECT) return { error: LOCUI.t('mm.noProj') }; const proj = PROJECT;   /* nx-79：分析最多 180 秒，途中換專案也記在原專案 */
   a = a || {}; let file = a.file ? fwd(String(a.file)) : '';
-  if (!file) { const mj = readJson(rp(PROJECT, 'music.json')) || {}; const ms = mj.music || [];
+  if (!file) { const mj = readJson(rp(proj, 'music.json')) || {}; const ms = mj.music || [];
     const m = ms.find(x => x.id === a.id) || ms.find(x => x.id === (mj.beat_grid || {}).music) || ms[0]; file = m ? m.file : ''; }
   if (!file) return { error: LOCUI.t('main.x.err.noMusic') };
-  if (!path.isAbsolute(file)) file = path.join(PROJECT, file);
+  if (!path.isAbsolute(file)) file = path.join(proj, file);
   if (!fs.existsSync(file)) return { error: LOCUI.t('main.x.err.musicGone', { f: file }) };
   const r = await reelTool('beats', 'beat_detect.py', ['--file', file].concat(a.force ? ['--force'] : []), Number(process.env.EDITDESK_BEATS_TIMEOUT) || 180);
+  if (!projHere(proj)) return Object.assign({ file }, r);   /* 分析途中資料夾不在了＝不記（寫檔會把資料夾重建出來） */
   if (!r.running && !r.timeout && !/還沒有/.test(r.error || '')) try {
-    const f = rp(PROJECT, 'beats_index.json'), idx = readJson(f) || {};
+    const f = rp(proj, 'beats_index.json'), idx = readJson(f) || {};
     idx[file] = r.error ? { ok: false, error: String(r.error).slice(0, 300), file } : { ok: true, file, bpm: r.bpm, beats: r.beats || [], downbeats: r.downbeats || [], dur: r.dur };
     fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.part', JSON.stringify(idx)); fs.renameSync(f + '.part', f);
   } catch (e) { log('beats_index', String(e)); }
   if (a.force && !r.error) try {                          // 重新分析：清掉這個檔的 beats_user（BPM ×2／÷2 手動修正），回到自動結果
-    const mf = rp(PROJECT, 'music.json'), mj = readJson(mf); let n = 0;
-    if (mj && Array.isArray(mj.music)) for (const m of mj.music) { const f = m.file && !path.isAbsolute(m.file) ? path.join(PROJECT, m.file) : m.file;
+    const mf = rp(proj, 'music.json'), mj = readJson(mf); let n = 0;
+    if (mj && Array.isArray(mj.music)) for (const m of mj.music) { const f = m.file && !path.isAbsolute(m.file) ? path.join(proj, m.file) : m.file;
       if (m.beats_user && path.resolve(String(f || '')) === path.resolve(file)) { delete m.beats_user; n++; } }
     if (n) { fs.writeFileSync(mf + '.part', JSON.stringify(mj, null, 1)); fs.renameSync(mf + '.part', mf); r.beats_user_cleared = n; }
   } catch (e) { log('beats_user clear', String(e)); }
@@ -5009,8 +5058,8 @@ async function skinLoad(gl) {
   return !!gl;
 }
 async function reelSkin(a) {                              // {clip?:'id,id', force} → skin.py；回 {ok, glsl, rows, clips, engine, loaded, noFx}
-  a = a || {};
-  if (skinRun) { skinNext = a; try { await skinRun; } catch (e) {} if (skinNext !== a) return { ok: false, superseded: true }; skinNext = null; }
+  a = a || {}; const proj0 = PROJECT;
+  if (skinRun) { skinNext = a; try { await skinRun; } catch (e) {} if (skinNext !== a || !samePath(proj0, PROJECT)) return { ok: false, superseded: true }; skinNext = null; }
   const go = (async () => {
     if (!PROJECT) return { error: LOCUI.t('mm.noProj') };
     const proj = PROJECT;
@@ -5142,9 +5191,9 @@ function reelFacesBg(r) {                                 // 素材分析的背�
   } catch (e) { log('reel_faces_bg', String(e)); }
 }
 async function reelFaces(a) {                             // {media?, force} → face_detect.py（每支影片幾十張取樣，可能數十秒）；進度 reel:progress {kind:'faces'}。背景補做還在跑時先等它（人臉置中按下去不會撞到「正在進行中」）
-  a = a || {};
+  a = a || {}; const proj = PROJECT;
   if (reelTools.faces) { try { await reelTools.faces.p; } catch (e) {} }
-  return reelTool('faces', 'face_detect.py', (a.media ? ['--media', String(a.media)] : []).concat(a.force ? ['--force'] : []), Number(process.env.EDITDESK_FACES_TIMEOUT) || 900, undefined, { bg: !!a.bg });
+  return reelTool('faces', 'face_detect.py', (a.media ? ['--media', String(a.media)] : []).concat(a.force ? ['--force'] : []), Number(process.env.EDITDESK_FACES_TIMEOUT) || 900, undefined, { bg: !!a.bg, proj });
 }
 /* bin 任務（2026-11-18）：素材庫〔AI分類〕＝幫使用者在 AI 對話框（或終端機）送出一句話；AI 用 bin_tags.py --custom 寫回後，
    這裡輪詢 reel/bin_tags.json 的 custom 有沒有變，變了推 reel:progress {kind:'tags', state:'custom'}，素材庫立刻重讀（不用等 AI 回合結束）。 */
@@ -5177,11 +5226,13 @@ function reelBinTags(a) {                                 // W7（#9）素材自
 }
 async function reelAsr(a) {                              // {ids?, story?, force?} → reel_asr.py（用 tools.json whisper.python：Mac mlx／Windows faster-whisper）；結果 { ok, captions:{<story id>:[{t0,t1,text}]}, … }，不寫 story.json，前端放進 story[].captions_auto 再 reel_edit 存；進度 reel:progress {kind:'asr',progress,done,total,line}
   a = a || {}; const W = TOOLS.whisper || {}; const wp = home(W.python || '');
+  const proj = PROJECT;   /* 等下載元件的時候可能換了專案：跑在按下去那時的專案（reelTool opts.proj） */
+  if (a.bg ? !asrReady() : !(await asrGate('reel_asr'))) return { error: LOCUI.t('asr.rt.notNow') };   /* winasr79 */
   let tmp = '', extra = [];
   if (Array.isArray(a.ids) && a.ids.length) extra.push('--ids', a.ids.map(String).join(','));
   if (a.force) extra.push('--force');
   if (Array.isArray(a.story)) { tmp = path.join(os.tmpdir(), 'editdesk-asr-' + process.pid + '-' + Date.now() + '.json'); try { fs.writeFileSync(tmp, JSON.stringify({ story: a.story })); extra.push('--story', tmp); } catch (e) { return { error: LOCUI.t('main.x.err.tmpWrite', { e: e.message }) }; } }
-  const r = await reelTool('asr', 'reel_asr.py', extra, Number(process.env.EDITDESK_ASR_TIMEOUT) || 1800, wp && fs.existsSync(wp) ? wp : undefined, { bg: !!a.bg });   // 第一次要下載約 3 GB 模型，逾時放寬到 30 分
+  const r = await reelTool('asr', 'reel_asr.py', extra, Number(process.env.EDITDESK_ASR_TIMEOUT) || 1800, wp && fs.existsSync(wp) ? wp : undefined, { bg: !!a.bg, proj });   // 第一次要下載約 3 GB 模型，逾時放寬到 30 分
   if (tmp) try { fs.unlinkSync(tmp); } catch (e) {}
   return r;
 }
@@ -5326,19 +5377,21 @@ const algDirect = async (script, proj, extra, force) => { try { const r = await 
 const pyMissing = script => !fs.existsSync(path.join(ZONE, 'core', script));
 const needAlgMsg = script => LOCUI.t('main.x.err.needAlg', { s: String(script).replace(/\.py$/, '') });
 const needAlgErr = script => ({ error: needAlgMsg(script), needsAlg: true, script: String(script).replace(/\.py$/, '') });
-async function pyRun(script, extra) {                     // 跑 core 腳本，只看成功與否
+async function pyRun(script, extra) {                     // 跑 core 腳本，只看成功與否；nx-79：開頭記下專案，atro-alg 沒跑成退回 Python 時不會跑到後來開的專案
+  const proj = PROJECT;
   const miss = pyMissing(script);
-  const d = await algDirect(script, PROJECT, extra, miss);
+  const d = await algDirect(script, proj, extra, miss);
   if (miss && !d) return needAlgErr(script);
   if (d) return d.ok ? { ok: true, out: d.out.trim().split(/\r?\n/).slice(-1)[0] } : { error: script + ' 失敗：' + String(d.err || d.out).slice(-300) };
-  return new Promise(res => require('child_process').execFile(PYTHON, ['-I', '-X', 'utf8', path.join(ZONE, 'core', script), '--project', PROJECT].concat(extra || []), { cwd: ZONE, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } }, (err, out, errout) => res(err ? { error: script + ' 失敗：' + String(errout || err).slice(-300) } : { ok: true, out: String(out || '').trim().split(/\r?\n/).slice(-1)[0] })));
+  return new Promise(res => require('child_process').execFile(PYTHON, ['-I', '-X', 'utf8', path.join(ZONE, 'core', script), '--project', proj].concat(extra || []), { cwd: ZONE, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } }, (err, out, errout) => res(err ? { error: script + ' 失敗：' + String(errout || err).slice(-300) } : { ok: true, out: String(out || '').trim().split(/\r?\n/).slice(-1)[0] })));
 }
-async function pyJson(script, extra, proj) {              // 跑 core 腳本、取最後一行 JSON；proj 省略＝目前專案
+async function pyJson(script, extra, proj) {              // 跑 core 腳本、取最後一行 JSON；proj 省略＝目前專案（呼叫當下的）
+  proj = proj || PROJECT;
   const miss = pyMissing(script);
-  const d = await algDirect(script, proj || PROJECT, extra, miss);
+  const d = await algDirect(script, proj, extra, miss);
   if (miss && !d) return needAlgErr(script);
   if (d) { let j = null; try { j = JSON.parse(d.out.trim().split(/\r?\n/).pop()); } catch (e) {} if (j) return j; log('pyJson fail (alg)', script, String(d.err || d.out).slice(-400)); return { error: script + ' 失敗：' + String(d.err || d.out).slice(-300) }; }
-  return new Promise(res => require('child_process').execFile(PYTHON, ['-I', '-X', 'utf8', path.join(ZONE, 'core', script), '--project', proj || PROJECT].concat(extra || []), { cwd: ZONE, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } }, (err, out, errout) => {
+  return new Promise(res => require('child_process').execFile(PYTHON, ['-I', '-X', 'utf8', path.join(ZONE, 'core', script), '--project', proj].concat(extra || []), { cwd: ZONE, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } }, (err, out, errout) => {
     let j = null; try { j = JSON.parse(String(out || '').trim().split(/\r?\n/).pop()); } catch (e) {}
     if (!j) { log('pyJson fail', script, String(errout || err || out).slice(-400)); return res({ error: script + ' 失敗：' + String(errout || err || out).slice(-300) }); }
     res(j); }));
@@ -5360,9 +5413,10 @@ async function markersCsv(a) {                          // 「匯出標記 CSV�
   if (r && r.ok && !(a && a.noreveal)) { try { shell.showItemInFolder(path.resolve(r.file)); } catch (e) {} }
   return r;
 }
-function captionsBuild() {                                // 「產生字幕」：照目前逐字稿（含改過的字）與目前剪輯，直接輸出 captions/captions.srt
-  if (PROJECT && subSpec(PROJECT) && !fs.existsSync(path.join(PROJECT, 'talk', 'transcript_mix.json')) && !fs.existsSync(path.join(PROJECT, 'captions', 'captions.srt'))) return Promise.resolve({ error: 'notx', quiet: true });   /* subrest D5：字幕專案還沒聽寫完（沒有逐字稿）＝不跑、不寫「captions fail」進錯誤紀錄 */
-  return new Promise(res => require('child_process').execFile(PYTHON, ['-I', '-X', 'utf8', path.join(ZONE, 'core', 'caption_build.py'), '--project', PROJECT, '--srt', '--timeline'], { cwd: ZONE, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } }, (err, out, errout) => {
+function captionsBuild(proj) {                                // 「產生字幕」：照目前逐字稿（含改過的字）與目前剪輯，直接輸出 captions/captions.srt
+  proj = proj || PROJECT;
+  if (proj && subSpec(proj) && !fs.existsSync(path.join(proj, 'talk', 'transcript_mix.json')) && !fs.existsSync(path.join(proj, 'captions', 'captions.srt'))) return Promise.resolve({ error: 'notx', quiet: true });   /* subrest D5：字幕專案還沒聽寫完（沒有逐字稿）＝不跑、不寫「captions fail」進錯誤紀錄 */
+  return new Promise(res => require('child_process').execFile(PYTHON, ['-I', '-X', 'utf8', path.join(ZONE, 'core', 'caption_build.py'), '--project', proj, '--srt', '--timeline'], { cwd: ZONE, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1' } }, (err, out, errout) => {
     const m = /SRT (\d+) 條.*?→ (.+\.srt)/.exec(String(out || ''));
     if (err || !m) { log('captions fail', String(errout || err || out).slice(-400)); return res({ error: '字幕產生失敗：' + String(errout || err || out).trim().split(/\r?\n/).slice(-2).join(' ').slice(0, 240) }); }
     res({ ok: true, count: Number(m[1]), file: m[2].trim() }); }));
@@ -5372,20 +5426,20 @@ function captionsBuild() {                                // 「產生字幕」�
    proof_import：{file?, batch?} 選外包回傳檔（沒給 file＝開選檔視窗）→ 先重產字幕 → 比對；proof_apply：{batch, picks} 套用｜{undo:true} 整批復原｜{save:{batch, sha, state}} 存審到一半的勾選
    都進 AI_BLOCK／EXP_BLOCK（輸出中不能改字，同 tx_edit）。測試可直接帶 file（不開選檔視窗）。 */
 async function proofCmd(cmd, a) {
-  if (!PROJECT) return { error: 'noproj', msg: '沒有開啟專案' };
+  if (!PROJECT) return { error: 'noproj', msg: '沒有開啟專案' }; const proj = PROJECT;   /* nx-79：選檔、產字幕、匯出途中換專案，整件事仍算原專案 */
   const tmpReq = o => { const f = path.join(os.tmpdir(), 'editdesk-proof-' + process.pid + '-' + Date.now() + '.json'); fs.writeFileSync(f, JSON.stringify(o)); return f; };
-  const run = async (args, o) => { const f = o ? tmpReq(o) : null; try { return await pyJson('caption_proof.py', f ? args.concat([f]) : args); } finally { if (f) try { fs.unlinkSync(f); } catch (e) {} } };
+  const run = async (args, o) => { const f = o ? tmpReq(o) : null; try { return await pyJson('caption_proof.py', f ? args.concat([f]) : args, proj); } finally { if (f) try { fs.unlinkSync(f); } catch (e) {} } };
   const pick = async (filters) => { if (a.file) return String(a.file); const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters }); return r.canceled || !r.filePaths.length ? null : r.filePaths[0]; };
   if (cmd === 'proof_export') {
     if (a.ext) { const f = await pick([{ name: 'SRT', extensions: ['srt'] }]); if (!f) return { canceled: true }; const r = await run(['--ext', f]); if (r && r.ok && !a.noreveal) { try { shell.showItemInFolder(path.resolve(r.out)); } catch (e) {} } return r; }
-    const b = await captionsBuild(); if (!b || !b.ok) return Object.assign({ error: 'build', msg: (b && b.error) || LOCUI.t('main.x.err.capFail') });
+    const b = await captionsBuild(proj); if (!b || !b.ok) return Object.assign({ error: 'build', msg: (b && b.error) || LOCUI.t('main.x.err.capFail') });
     const r = await run(['--export', '--mode', a.mode === 'master' ? 'master' : 'cut', '--lang', String(a.lang || 'zh-TW'), '--fmt', ['docx', 'txt', 'srt'].includes(a.fmt) ? a.fmt : 'docx'].concat(a.names ? ['--names'] : []));
-    if (r && r.ok && r.dir) { const p = await pyJson('sub_reuse.py', ['--pack', path.join(r.dir, path.basename(PROJECT) + '.atrosub')]); if (p && p.ok) r.atrosub = p.out; else log('proof atrosub', JSON.stringify(p).slice(0, 200)); }   /* subui2：外包包裡順便放分析附檔（不含影音），外包匯入影片＋附檔不用重分析 */
+    if (r && r.ok && r.dir) { const p = await pyJson('sub_reuse.py', ['--pack', path.join(r.dir, path.basename(proj) + '.atrosub')], proj); if (p && p.ok) r.atrosub = p.out; else log('proof atrosub', JSON.stringify(p).slice(0, 200)); }   /* subui2：外包包裡順便放分析附檔（不含影音），外包匯入影片＋附檔不用重分析 */
     return r;   // 格式沒給＝docx（proof2：Google 文件／Word）
   }
   if (cmd === 'proof_import') {
     const f = await pick([{ name: 'DOCX / TXT / SRT', extensions: ['docx', 'txt', 'srt', 'gdoc'] }]); if (!f) return { canceled: true };   // .gdoc 只是讓選得到、再白話提示去「下載」
-    const b = await captionsBuild(); if (!b || !b.ok) return { error: 'build', msg: (b && b.error) || LOCUI.t('main.x.err.capFail') };
+    const b = await captionsBuild(proj); if (!b || !b.ok) return { error: 'build', msg: (b && b.error) || LOCUI.t('main.x.err.capFail') };
     return run(['--analyze', f].concat(a.batch ? ['--batch', String(a.batch)] : []));
   }
   if (a.undo) return run(['--undo']);
@@ -5450,8 +5504,8 @@ async function trCmd(a) {
   if (op === 'start') {
     if (!PROJECT) return { error: LOCUI.t('mm.noProj') }; if (j && j.state === 'run') return { ok: true, running: true };
     const rd = trReady(); if (!rd.ok) return { error: rd.why };
-    const t = a.kind === 'reel' ? await pyJson('reel_text.py', ['--tr-info']) : await pyJson('caption_style.py', ['--tr-todo']); if (!t || !t.ok) return t || { error: LOCUI.t('main.x.err.noCaps') };   // B3：短片的字幕在 reel/story.json（reel_text.py 同一套來源規則）；快取檔、翻譯批次、進度都沿用
-    const job = TR.job = { proj: PROJECT, state: 'run', total: t.todo.length, done: 0, failed: 0, cancelled: false, ch: null, msg: '' };
+    const proj = PROJECT, t = a.kind === 'reel' ? await pyJson('reel_text.py', ['--tr-info'], proj) : await pyJson('caption_style.py', ['--tr-todo'], proj); if (!t || !t.ok) return t || { error: LOCUI.t('main.x.err.noCaps') };   // B3：短片的字幕在 reel/story.json（reel_text.py 同一套來源規則）；快取檔、翻譯批次、進度都沿用
+    const job = TR.job = { proj, state: 'run', total: t.todo.length, done: 0, failed: 0, cancelled: false, ch: null, msg: '' };
     if (!job.total) job.state = 'done'; else trRun(job, t.todo);
     return { ok: true, running: job.state === 'run', total: job.total };
   }
@@ -6311,10 +6365,10 @@ async function envcheck() {
   r = await run(PYTHON, ['-c', 'import sys;print(sys.version.split()[0])']); const pil = r.ok && (await run(PYTHON, ['-c', 'import PIL'])).ok;
   items.push({ key: 'python', name: LOCUI.t('main.x.env.python'), need: 'required', setup: 'venv', bundled: r.ok && pil && inB(PYTHON), state: r.ok ? (pil ? 'ok' : 'warn') : 'bad', note: r.ok ? 'Python ' + r.text + (pil ? '' : ENV_TX.pilMiss) : ENV_TX.pyMiss, detail: PYTHON });
   const W = TOOLS.whisper || {}; const wp = home(W.python || ''); const mlx = /^mlx/i.test(String(W.engine || ''));
-  r = wp && fs.existsSync(wp) ? await run(wp, ['-c', mlx ? 'import mlx_whisper,mlx.core as mx;from importlib.metadata import version;print("mlx-whisper",version("mlx-whisper"),mx.default_device())' : 'import faster_whisper,ctranslate2;print("faster-whisper",faster_whisper.__version__,"CUDA",ctranslate2.get_cuda_device_count())']) : { ok: false, text: '' };
+  r = wp && fs.existsSync(wp) ? await run(wp, !mlx ? ASRRT.probeArgs(asrSites(), true) : ['-c', mlx ? 'import mlx_whisper,mlx.core as mx;from importlib.metadata import version;print("mlx-whisper",version("mlx-whisper"),mx.default_device())' : '']) : { ok: false, text: '' };
   let cuStat = '';   /* winasr71：Windows 看得到 NVIDIA（ctranslate2 數到 GPU）卻載不到 cublas64_12.dll（全包版不附）＝實際走 CPU，環境檢查照實寫；'no'｜'ok'｜''（不適用） */
   if (!MAC && !mlx && r.ok) { ASRP.p = null; await asrProbe(); const d = ASRP.diag; cuStat = d && d.nvidia ? (d.device === 'cpu' ? 'no' : 'ok') : ''; }
-  items.push({ key: 'whisper', name: LOCUI.t(MAC ? 'main.x.env.whisperFallback' : 'main.x.env.whisperDefault'), need: 'required', setup: 'whisper', bundled: r.ok && inB(wp), state: r.ok ? (cuStat === 'no' ? 'warn' : 'ok') : 'bad', note: r.ok ? (mlx ? LOCUI.t('main.x.env.whisperMlx', { text: r.text, model: W.mlx_model || W.model || 'large-v3' }) : (cuStat === 'no' ? (ASRP.diag.reason === 'no_cublas' ? LOCUI.t('main.x.env.whisperNoCuda', { text: (/CUDA (\d+)/.exec(r.text) || [])[1] || '1', gb: cudaDlGb() }) : cudaNoticeText(ASRP.diag)) : cuStat === 'ok' ? LOCUI.t('main.x.env.whisperCuda', { text: r.text, model: W.model || 'large-v3' }) : LOCUI.t('main.x.env.whisperGpu', { text: r.text, model: W.model || 'large-v3' }))) : LOCUI.t(mlx ? 'main.x.env.whisperMissMlx' : 'main.x.env.whisperMissCuda'), detail: wp || LOCUI.t('main.x.env.notSet') });
+  items.push({ key: 'whisper', name: LOCUI.t(MAC ? 'main.x.env.whisperFallback' : 'main.x.env.whisperDefault'), need: 'required', setup: 'whisper', bundled: r.ok && inB(wp) && ASRRT.ready({ win: true, bundle: BUNDLE, python: wp, mf: {} }), state: r.ok ? (cuStat === 'no' ? 'warn' : 'ok') : asrReady() ? 'bad' : 'warn', note: !r.ok && !asrReady() ? LOCUI.t('asr.rt.later', { mb: ASRRT.mb(ASRRT.total(modelMf()[ASRRT.RT])) }) : r.ok ? (mlx ? LOCUI.t('main.x.env.whisperMlx', { text: r.text, model: W.mlx_model || W.model || 'large-v3' }) : (cuStat === 'no' ? (ASRP.diag.reason === 'no_cublas' ? LOCUI.t('main.x.env.whisperNoCuda', { text: (/CUDA (\d+)/.exec(r.text) || [])[1] || '1', gb: cudaDlGb() }) : cudaNoticeText(ASRP.diag)) : cuStat === 'ok' ? LOCUI.t('main.x.env.whisperCuda', { text: r.text, model: W.model || 'large-v3' }) : LOCUI.t('main.x.env.whisperGpu', { text: r.text, model: W.model || 'large-v3' }))) : LOCUI.t(mlx ? 'main.x.env.whisperMissMlx' : 'main.x.env.whisperMissCuda'), detail: wp || LOCUI.t('main.x.env.notSet') });
   if (MAC) {   /* Windows 沒有 MLX，Qwen 項目不列（預設就是 Whisper；2026-11-07）。逐字稿預設引擎 Qwen3-ASR＋對齊器（2026-11-06）：環境（Apple 晶片＋mlx-audio）、兩個模型下載了沒、Breeze 轉好了沒；不能用時流程會自動退回 Whisper，所以最多只到「注意」 */
     const code = 'import sys,json,os;sys.path.insert(0,sys.argv[1]);import asr_qwen as q;ok,why=q.available();print(json.dumps({"ok":ok,"why":why,"asr":bool(ok and q.cached(q.ASR_REPO)),"al":bool(ok and q.cached(q.ALIGN_REPO)),"breeze":os.path.exists(os.path.join(os.path.expanduser(sys.argv[2]),"weights.safetensors"))}))';
     const q = wp && fs.existsSync(wp) ? await run(wp, ['-I', '-c', code, path.join(ZONE, 'core'), W.breeze_model || '~/LocalASR/models/breeze-asr-25-mlx']) : { ok: false, text: '' };
@@ -6358,7 +6412,7 @@ function setupCtx() {
   const run = (file, args) => new Promise(res => { try { execFile(file, args, { windowsHide: true, timeout: SETUP_FIRST_RUN ? 60000 : 20000, env: { ...process.env, PYTHONUTF8: '1' } }, (err, out, errout) => res({ ok: !err, text: String(out || errout || err || '').trim(), timeout: !!(err && err.killed && err.signal) })); } catch (e) { res({ ok: false, text: String(e) }); } });
   const which = n => { if (!n) return ''; const r = spawnSync(MAC ? '/usr/bin/which' : 'where', [n], { timeout: 5000, windowsHide: true }); return r.status === 0 ? String(r.stdout).trim().split(/\r?\n/)[0] : ''; };
   return { platform: process.platform, osVersion: macOSVersion(), macosFloor: MACOS_FLOOR, bundle: BUNDLE, vlmPick: S.vlm_pick, modelsRoot: modelRoot(), tools: Object.assign({}, TOOLS, { ffmpeg: home(TOOLS.ffmpeg) || 'ffmpeg', ffprobe: home(TOOLS.ffprobe) || 'ffprobe', python: home(TOOLS.python) }), rawVenv: TOOLS_RAW_VENV, appDir: HOME, zone: ZONE, run, which,
-    libmpv: () => libmpvPath(), mpvExe: () => mpvExe(), cli: () => ({ claude: whichClaude(), codex: whichCodex() }) };
+    asrSites: asrSites(), asrReady: asrReady(), libmpv: () => libmpvPath(), mpvExe: () => mpvExe(), cli: () => ({ claude: whichClaude(), codex: whichCodex() }) };
 }
 async function setupCheck() { if (!MAC) freshPathWin(); loadTools(); const d = await SETUP.detect(setupCtx()); SETUP_FIRST_RUN = false; SETUP_LAST = Object.assign(SETUP_LAST || {}, { state: d }); return Object.assign(d, { busy: SETUP_BUSY, log: path.join(HOME, 'logs', 'setup.log') }); }
 async function setupRun(a, wc) {
@@ -6367,6 +6421,10 @@ async function setupRun(a, wc) {
   if (!a.retry && (a.keys || []).includes('ai')) {   // N2b：AI 不在精靈背景裝（看不到登入、裝完右欄也不會動）→ 改到右欄終端機裝＋登入
     a = Object.assign({}, a, { keys: a.keys.filter(k => k !== 'ai') }); const sr = sideSetup();
     if (!a.keys.length) return { ok: true, side: true, sideState: sr, check: await setupCheck() };
+  }
+  if (!a.dry && !a.retry && WINP && BUNDLE && !asrReady() && (a.keys || []).includes('whisper')) {   /* winasr79：語音辨識元件走下載器（先看大小、來源、條款，按同意才下載） */
+    const ok = await asrGate('setup', setupWin); a = Object.assign({}, a, { keys: a.keys.filter(k => k !== 'whisper') });
+    if (!a.keys.length) return ok ? { ok: true, check: await setupCheck() } : { error: LOCUI.t('asr.rt.notNow'), check: await setupCheck() };
   }
   let p, from = 0;
   if (a.retry && SETUP_LAST && SETUP_LAST.plan && SETUP_LAST.failed != null) { p = SETUP_LAST.plan; from = SETUP_LAST.failed; }
@@ -6384,7 +6442,7 @@ async function setupRun(a, wc) {
 function openSetup() { if (setupWin && !setupWin.isDestroyed()) { setupWin.focus(); return; } setupWin = new BrowserWindow({ width: 920, height: 720, parent: win, title: LOCUI.t('main.x.win.setup'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'panel-preload.js'), contextIsolation: true } }); setupWin.loadFile(path.join(__dirname, 'setup.html')); setupWin.on('closed', () => { setupWin = null; }); }
 async function setupFirstRun() {   // 啟動時：必要項有缺就自動打開精靈（自動測試不開）
   if (TEST_MUTE || process.env.EDITDESK_SELFTEST) return;
-  try { const d = await SETUP.detect(setupCtx()); const miss = d.items.filter(i => i.need === 'required' && i.state !== 'ok').map(i => i.key); if (d.os && !d.os.ok) log('setup: macOS', d.os.ver, '< floor', d.os.floor); if (miss.length || d.os && !d.os.ok) { log('setup first run: missing', miss.join(',')); openSetup(); } } catch (e) { log('setup first run', String(e)); }
+  try { const d = await SETUP.detect(setupCtx()); const miss = d.items.filter(i => i.need === 'required' && i.state !== 'ok' && i.state !== 'later').map(i => i.key); if (d.os && !d.os.ok) log('setup: macOS', d.os.ver, '< floor', d.os.floor); if (miss.length || d.os && !d.os.ok) { log('setup first run: missing', miss.join(',')); openSetup(); } } catch (e) { log('setup first run', String(e)); }
 }
 
 /* ---------- 快捷鍵鍵位（2026-11-04 K1）：資料在 desktop/keymap.js（編輯器同一份）；現用鍵位存 S.keymap，專案設定「系統設定」切換後通知編輯器 setKeymap ---------- */
@@ -6585,7 +6643,7 @@ ipcMain.handle('bridge', async (_e, cmd, a) => {
     if (cmd === 'reveal') { const p = String(a.path || ''); if (!p || !fs.existsSync(p)) return { error: LOCUI.t('main.exp.notFound', { p }) }; shell.showItemInFolder(path.resolve(p)); return { ok: true }; }
     if (cmd === 'open_notices') return openNotices();   // F10：第三方授權
     if (cmd === 'run' && runSpy) { runSpy.push(a); return { ok: true }; }   /* fullgo 測試：只記下送出的要求，不開跑 */
-    if (cmd === 'run') { if (mwLevel() >= 3) return { error: MW_TX.refuseRun }; const mode = (readJson(path.join(PROJECT, 'project.json')) || {}).mode || ''; if (/reel|短/.test(mode)) await startVlm(true); return svc('run', Object.assign({ project: fwd(PROJECT) }, a), true); }
+    if (cmd === 'run') { if (mwLevel() >= 3) return { error: MW_TX.refuseRun }; const mode = (readJson(path.join(PROJECT, 'project.json')) || {}).mode || ''; { const g = await seamGate(PROJECT, [a.step]); if (g) return g; } if (/reel|短/.test(mode)) await startVlm(true); return svc('run', Object.assign({ project: fwd(PROJECT) }, a), true); }
     if (cmd === 'save_edit') return saveEdit(a);
     if (cmd === 'status' || cmd === 'run_state') return svc(cmd, a);
     return { error: 'unknown cmd ' + cmd };
@@ -6647,7 +6705,7 @@ ipcMain.handle('app', async (_e, cmd, a) => {
     if (cmd === 'mm_session') {   /* ses93 L15：換選另一場錄影 → 該場為主重算預選（只有「新專案」視窗） */
       if (MM.info.kind !== 'new') return { error: 'not new' }; const sg = await mmSuggest({ media: MM.info.sg.media, mode: MM.info.sg.mode, files: MM.info.sg.only || undefined, session: Number(a && a.session) || 0 });
       if (!sg || sg.error) return { error: (sg && sg.error) || MM_TX.sessFail }; if (!MM || MM.done) return { error: 'closed' }; MM.info.sg = sg; return { sg }; }
-    if (cmd === 'mm_done') return mmFinish((a && a.items) || [], a && a.mix, a && a.mode, a && a.split, a && a.orient, a && a.queue);
+    if (cmd === 'mm_done') return mmFinish((a && a.items) || [], a && a.mix, a && a.mode, a && a.split, a && a.orient, a && a.queue, a && a.same);
     if (cmd === 'mm_mixprev') return mmMixPrev(a || {});
     if (cmd === 'mm_cancel') return mmFinish(null);
     if (cmd === 'mm_sub') { if (MM && MM.info && MM.info.sg) mmSubFile = path.join(String(MM.info.sg.media || MM.info.dir || ''), String(a.rel || '')); return mmFinish(null); }   /* subui1：確認視窗的〔改用字幕／翻譯〕 */
@@ -6839,7 +6897,7 @@ ipcMain.handle('app', async (_e, cmd, a) => {
   if (cmd === 'fullscreen') { toggleFull(a && 'on' in a ? a.on : undefined); return { ok: true, on: fullOn }; }
   if (cmd === 'fullscreen_get') return { on: fullOn };
   if (cmd === 'cam_override') { const r = await pyJson('cam_override.py', a.undo ? ['--undo'] : ['--a', String(a.a), '--b', String(a.b), '--cam', String(a.cam)]); if (!r || !r.ok) return r || { error: LOCUI.t('main.x.err.failed') }; { const L = r.overrides || [], o = L[L.length - 1]; habitRec(a.undo ? { kind: 'undo', of: 'cam' } : o && o.src_a != null ? { kind: 'cam', a: o.src_a, b: o.src_b, cam: o.cam } : null); } if (a.defer) return r; const ap = await pyRun('apply_cuts.py', []); if (ap.error) return ap; return r; }
-  if (cmd === 'notify') { try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title: String(a.title || APP_NAME), body: String(a.body || '') }).show(); } catch (e) {} return { ok: true }; }
+  if (cmd === 'notify') { sysToast(String(a.title || APP_NAME), String(a.body || '')); return { ok: true }; }
   if (cmd === 'reel_pick') return reelPick(a);
   if (cmd === 'reel_picks') return reelPicksIO(a);
   if (cmd === 'rename_speaker') { log('rename', JSON.stringify(a)); const r = await renameSpeaker(a); log('rename result', JSON.stringify(r).slice(0, 300)); return r; }
@@ -6855,6 +6913,7 @@ ipcMain.handle('app', async (_e, cmd, a) => {
   if (cmd === 'media_append') return mediaAppend(a.pairs || []);
   if (cmd === 'import_drop') return importDrop(a.paths || []);
   if (cmd === 'cam_audio_set') return camAudioSet(a);   /* 拆出影像音軌（2026-11-11 #23-4） */
+  if (cmd === 'seam_redo') return PROJECT ? seamAnswer(PROJECT, true) : { error: 'no project' };
   if (cmd === 'review_dismiss') return PROJECT ? reviewDrop(PROJECT, a.files || []) : { error: 'no project' };
   if (cmd === 'sync_fix') {   /* 對時的決定（fixes＝{鍵:{mode: tc|offset|ignore|accept, offset_s}}，可以只給其中幾項）→ run_pipeline 寫進 project.json 的 podcast.sync_fix 並重跑受影響的步驟 */
     if (!PROJECT) return { error: LOCUI.t('mm.noProj') }; const fx = a && a.fixes && typeof a.fixes === 'object' ? a.fixes : null; if (!fx || !Object.keys(fx).length) return { error: LOCUI.t('main.x.err.noChoice') };
@@ -6868,7 +6927,7 @@ ipcMain.handle('app', async (_e, cmd, a) => {
   if (cmd === 'queue_pref') return queuePref(a);   /* 排隊執行：讀／記上次勾選（流程頁與新專案確認視窗共用） */
   if (cmd === 'queue_run') { if (!PROJECT) return { error: LOCUI.t('main.queue.noProj') }; return queueStart(PROJECT, a && a.items); }
   if (cmd === 'tx_edited') return { n: PROJECT ? AS.txEdited(PROJECT) : 0 };   // 單獨按逐字稿之前：使用者改過幾句
-  if (cmd === 'run_step') { if (mwLevel() >= 3) return { error: MW_TX.refuseRun }; try { return await svc('run', { project: fwd(PROJECT), action: a.action || 'only', step: a.step || null, requested_at: new Date().toISOString() }, true); } catch (e) { return { error: String(e.message || e) }; } }
+  if (cmd === 'run_step') { if (mwLevel() >= 3) return { error: MW_TX.refuseRun }; { const g = await seamGate(PROJECT, [a.step]); if (g) return g; } try { return await svc('run', { project: fwd(PROJECT), action: a.action || 'only', step: a.step || null, requested_at: new Date().toISOString() }, true); } catch (e) { return { error: String(e.message || e) }; } }
   if (cmd === 'talk_audio') {   /* aud3 訪談〔調整 › 聲音〕：core/reel_audio.py talk <op>（state／set／analyze／match／mic／ab／export／detect／check／apply／undo；dfn2 降噪：dn_state／dn_start／dn_cancel／dn_ab，dn_start 開背景行程馬上回）；長的（analyze／match／ab／export／check）幾十秒到幾分鐘 */
     if (!PROJECT) return { ok: false, errors: ['沒有開啟專案'] }; const op = String(a && a.op || ''); if (!/^(state|set|analyze|match|mic|ab|export|detect|check|apply|undo|dn_state|dn_start|dn_cancel|dn_ab)$/.test(op)) return { ok: false, errors: ['bad op'] };
     const r = await pyJson('reel_audio.py', ['talk', op, '--arg', JSON.stringify(a.arg || {})]); if (r && r.error) return { ok: false, errors: [r.error] }; return r; }
@@ -6933,7 +6992,7 @@ ipcMain.handle('app', async (_e, cmd, a) => {
   if (cmd === 'family_at') return famAt(a);
   if (cmd === 'family_captions') return familyCaptions(a);
   if (cmd === 'family_landed') return famLanded(a);
-  if (cmd === 'reel_data') return reelData(a).then(r => { swMark('editor_data'); reelFacesBg(r); return r; });
+  if (cmd === 'reel_data') return reelData(a).then(r => { if (r && r.stale) return r; swMark('editor_data'); reelFacesBg(r); return r; });
   if (cmd === 'reel_edit') { if (a && a.op === 'music_add') musicUsedSeed(); } if (cmd === 'reel_edit') return reelEdit(a).then(j => { if (a && a.op === 'music_add' && j && j.ok && a.kind !== 'sfx') musicUsed(String(a.file || '')); if (a && a.op === 'save' && j && j.ok) segPxSave(a); if (a && a.op === 'save' && a.layers && j && j.ok) { const k = PROJECT + '|' + [...new Set(((a.layers.items) || []).map(x => String(x && x.media || '')))].sort().join(','); if (k !== ovPxKey) { ovPxKey = k; if (/\|./.test(k)) pxKick(PROJECT, 'reel'); } } return j; });   /* N2：疊加軌用到的素材變了＝排背景代理（make_proxies --reel 的 ov_todo 做網頁解不了的 <id>.ov.webm；其他照舊判斷） */   // W5 #10：加過的音樂記進使用者設定（跨專案「常用」）
   if (cmd === 'artlist') return artCmd(a);
   if (cmd === 'music_used') { if (a && a.remove) { musicUsedSeed(); S.music_used = S.music_used.filter(x => !samePath(x.file, String(a.remove))); saveSettings(); } return { items: musicUsedList() }; }
@@ -6989,11 +7048,12 @@ ipcMain.handle('app', async (_e, cmd, a) => {
   if (cmd === 'cuda_remind') return cudaRemindCmd(a);
   if (cmd === 'enc_remind') return encRemindCmd(a);
   if (cmd === 'tasks_dismiss') { const t = TASKS.get(String(a.id || '')); if (t && t.state !== 'running') {
+    if (t.kind === 'seam' && PROJECT) seamAnswer(PROJECT, false);
     if (t.kind === 'review') REVIEW.hidden = REVIEW.sig;   /* 關掉的那份清單不再跳出來；內容變了才再提示 */
     if (t.kind === 'model' && t.state === 'stopped') modelRemoveParts(t.mid);   /* C4-3：關掉〔已暫停〕的下載＝放棄，.part 一起刪 */
     if (t.kind === 'flow' && t.state === 'stopped' && PROJECT) { const f = path.join(PROJECT, 'run_state.json'), rs = readJson(f); if (rs && rs.cancelled && !rs.cancelled.dismissed) { rs.cancelled.dismissed = true; flowWriteState(PROJECT, rs); } }   /* B3（fix1124）：「關閉這則」記進 run_state（同一次中斷不再問）；下一次中斷會寫新的 cancelled 紀錄、旗標自然消失 */
     TASKS.delete(t.id); taskPush(); } return { ok: true }; }
-  if (cmd === 'tasks_retry') { const t = TASKS.get(String(a.id || '')); if (!t) return { error: LOCUI.t('main.x.task.none') }; if (t.kind === 'model') { TASKS.delete(t.id); modelStart(t.mid); return { ok: true }; } if (t.kind === 'flow' && t.queue && t.queue.items && t.queue.items.length) { TASKS.delete(t.id); taskPush(); return queueStart(PROJECT, t.queue.items); }   /* 排隊執行停下來：重試＝同一份排隊（已完成的略過，從停下的那步接著跑） */ if (t.kind === 'flow' && (t.relisten || t.stepId === 'transcript') && previewView && !previewView.webContents.isDestroyed() && AS.txEdited(PROJECT)) return previewView.webContents.executeJavaScript("askRun(null,'transcript')").catch(e => ({ error: String(e.message || e) }));   /* 重試逐字稿＝整支重聽：有改過的字先問 */ if (t.kind === 'flow' && t.stepId) { TASKS.delete(t.id); return svc('run', { project: fwd(PROJECT), action: 'only', step: t.stepId, requested_at: new Date().toISOString() }, true).catch(e => ({ error: String(e.message || e) })); }
+  if (cmd === 'tasks_retry') { const t = TASKS.get(String(a.id || '')); if (!t) return { error: LOCUI.t('main.x.task.none') }; if (t.kind === 'model') { TASKS.delete(t.id); modelStart(t.mid); return { ok: true }; } if (t.kind === 'flow' && t.queue && t.queue.items && t.queue.items.length) { const r = await queueStart(PROJECT, t.queue.items); if (!r || !r.canceled) { if (TASKS.get(t.id) === t && t.state === 'error') TASKS.delete(t.id); taskPush(); } return r; }   /* 排隊執行停下來：重試＝同一份排隊（已完成的略過，從停下的那步接著跑） */ if (t.kind === 'flow' && (t.relisten || t.stepId === 'transcript') && previewView && !previewView.webContents.isDestroyed() && AS.txEdited(PROJECT)) return previewView.webContents.executeJavaScript("askRun(null,'transcript')").catch(e => ({ error: String(e.message || e) }));   /* 重試逐字稿＝整支重聽：有改過的字先問 */ if (t.kind === 'flow' && t.stepId) { const g = await seamGate(PROJECT, [t.stepId]); if (g) return g; TASKS.delete(t.id); return svc('run', { project: fwd(PROJECT), action: 'only', step: t.stepId, requested_at: new Date().toISOString() }, true).catch(e => ({ error: String(e.message || e) })); }
     if (t.kind === 'asr') return reelAsr({}); if (t.kind === 'faces') return reelFaces({}); if (t.kind === 'render') return reelRender({ preview: true }); if (t.kind === 'proxy') { TASKS.delete(t.id); pxKick(PROJECT, t.id === 'proxy_bg' ? 'reelbg' : t.id === 'proxy_reel' ? 'reel' : 'talk'); return { ok: true }; } return { error: LOCUI.t('main.x.task.retryOrig') }; }
   if (cmd === 'tasks_test' && process.env.EDITDESK_TEST_TASKS) { if (a.clear) { TASKS.clear(); taskPush(); return { ok: true }; } const k = a.kind || a.id; const t = taskUpd(String(a.id || k), Object.assign({ kind: k, test: true }, a.patch || {}, a.state ? { state: a.state } : {}, a.pct != null ? { pct: a.pct } : {}, a.err ? { err: a.err } : {}, a.stepId ? { stepId: a.stepId, step: a.step, steps: a.steps } : {}, a.eta != null ? { eta: a.eta } : {}, a.cancel != null ? { cancel: a.cancel } : {})); return { ok: true, task: t }; }
   if (cmd === 'flow_test_fake' && process.env.EDITDESK_TEST_TASKS && PROJECT) {   /* C1 測試用（只有 TEST_TASKS 開著才有）：造一個「正在跑」的步驟（睡眠行程＋假 log），讓真的輪詢／取消／暫停／中斷偵測／代理檔排隊跑一遍 */
@@ -7020,7 +7080,7 @@ ipcMain.handle('app', async (_e, cmd, a) => {
   if (cmd === 'open_export') { openExport(); return { ok: true }; }
   if (cmd === 'export_info') return exportInfo(a);
   if (cmd === 'export_hand_info') return exportHandInfo();   /* exphand：輸出視窗第三項〔交給影片剪輯〕的狀態（有沒有剪輯清單、交過哪個正片） */
-  if (cmd === 'export_hand_run') { if (!PROJECT) return { error: PROJ_TX.notFound }; try { const j = await familyHandoff({ fromExport: true }); return j && j.canceled ? { canceled: true } : j && j.error ? j : Object.assign({ ok: true }, j); } catch (e) { return { error: String(e && e.message || e) }; } }
+  if (cmd === 'export_hand_run') { if (!PROJECT) return { error: PROJ_TX.notFound }; try { const j = await familyHandoff({ fromExport: true }); return j && j.canceled ? { canceled: true, redo: !!j.redo } : j && j.error ? j : Object.assign({ ok: true }, j); } catch (e) { return { error: String(e && e.message || e) }; } }
   if (cmd === 'export_hand_open') { const p = path.resolve(String((a && a.path) || '')); if (!fs.existsSync(path.join(p, 'project.json'))) return { error: PROJ_TX.notFound }; S.layouts = S.layouts || {}; S.layouts[p] = 'reel'; saveSettings(); if (exportWin && !exportWin.isDestroyed()) exportWin.close(); setTimeout(() => openProject(p).catch(e => dialog.showErrorBox(LOCUI.t('main.dlg.openProject'), openErrText(e))), 30); return { ok: true }; }
   if (cmd === 'export_hand_goto_cam') { if (exportWin && !exportWin.isDestroyed()) exportWin.close(); if (LAYOUT !== 'talk' || SUBMODE) await setLayout('talk', 'console'); await showPreview(false); return { ok: true }; }   /* 還沒切機位：回流程頁（〔自動切換機位〕在那裡） */
   if (cmd === 'export_place') return exportPlace(a);   // ui87：輸出後改檔名／換位置
@@ -7028,7 +7088,7 @@ ipcMain.handle('app', async (_e, cmd, a) => {
   if (cmd === 'save_edit') { try { return await saveEdit(Object.assign({}, a, { project: '' })); } catch (e) { return { error: String(e.message || e) }; } }   // 輸出視窗：一律目前專案   // 輸出視窗改 MP4 設定 {module, doc}
   if (cmd === 'reveal') { const p = String(a.path || ''); if (!p || !fs.existsSync(p)) return { error: LOCUI.t('main.exp.notFound', { p }) }; shell.showItemInFolder(path.resolve(p)); return { ok: true }; }
   if (/^export_(file|platforms|upload)/.test(cmd)) return exportAct(cmd, a || {}, _e);   // exp12：輸出視窗的檔案動作（拖出／分享／播放）、平台複選、開上傳頁
-  if (cmd === 'export_run') { if (!a.step) return { error: LOCUI.t('main.exp.noStep') }; if (a.step === 'reel_mp4') return reelRender({ preview: false }); EXPSTEP = { proj: PROJECT, step: a.step, t0: Date.now() }; try { return await svc('run', { project: fwd(PROJECT), action: 'only', step: a.step, wait_dn: !!a.wait_dn, requested_at: new Date().toISOString() }, true); } catch (e) { return { error: String(e.message || e) }; } }
+  if (cmd === 'export_run') { if (!a.step) return { error: LOCUI.t('main.exp.noStep') }; if (a.step === 'reel_mp4') return reelRender({ preview: false }); { const g = await seamGate(PROJECT, [a.step], exportWin); if (g) return g; } EXPSTEP = { proj: PROJECT, step: a.step, t0: Date.now() }; try { return await svc('run', { project: fwd(PROJECT), action: 'only', step: a.step, wait_dn: !!a.wait_dn, requested_at: new Date().toISOString() }, true); } catch (e) { return { error: String(e.message || e) }; } }
   if (cmd === 'test_mon_ns' && (process.env.EDITDESK_REELTEST || process.env.EDITDESK_UITEST) && MAC) {   /* W6 測試：mpv 監視器 NSWindow 的編號（screencapture -l 用）、styleMask、圓角 */
     if (!monNS) return { error: 'no monNS' }; const o = objc(), cv = o.P(monNS, o.sel('contentView')), ly = cv && o.P(cv, o.sel('layer')), fv = cv && o.P(cv, o.sel('superview')), fl = fv && o.P(fv, o.sel('layer'));
     return { num: Number(o.L(monNS, o.sel('windowNumber'))), mask: Number(o.N(monNS, o.sel('styleMask'))), cvR: ly ? o.D(ly, o.sel('cornerRadius')) : null, frameR: fl ? o.D(fl, o.sel('cornerRadius')) : null, opaque: !!o.N(monNS, o.sel('isOpaque')), geo: monGeo };
@@ -7148,7 +7208,7 @@ function repChecks() {   // 固定的自我檢查（AI 只能挑 id；指令與�
   const W = TOOLS.whisper || {}, wp = home(W.python || '') || PYTHON, C = {};
   C.python = { file: PYTHON, args: ['-c', 'import sys,numpy,PIL;print(sys.version)'], label: 'Python + numpy + Pillow import' };
   C.asr = MAC ? { file: wp, args: ['-c', 'import mlx.core as mx,mlx_whisper;from importlib.metadata import version as v;print("mlx",v("mlx"),mx.default_device(),"mlx-whisper",v("mlx-whisper"))'], label: 'speech recognition runtime (mlx) import' }
-    : { file: wp, args: ['-c', 'import faster_whisper,ctranslate2;print("faster-whisper",faster_whisper.__version__,"CUDA",ctranslate2.get_cuda_device_count())'], label: 'speech recognition runtime (faster-whisper) import' };
+    : { file: wp, args: ASRRT.probeArgs(asrSites(), true), label: 'speech recognition runtime (faster-whisper) import' };
   if (MAC) C.asr_qwen = { file: wp, args: ['-I', '-c', 'import sys;sys.path.insert(0,sys.argv[1]);import asr_qwen as q;print(q.available())', path.join(ZONE, 'core')], label: 'Qwen3-ASR availability' };
   C.ffmpeg = { file: home(TOOLS.ffmpeg) || 'ffmpeg', args: ['-hide_banner', '-version'], label: 'ffmpeg version' };
   const sc = (TOOLS.vlm || {}).start_cmd || '', a0 = (SETUP.splitCmd(sc) || [])[0] || ''; if (a0 && (path.isAbsolute(a0) ? fs.existsSync(a0) : true)) C.llama = { file: a0, args: ['--version'], label: 'llama-server version (image model runtime)' };
@@ -7372,9 +7432,9 @@ function taskCancel(id) {
   taskUpd(id, { state: 'error', err: LOCUI.t('main.x.task.cancelled'), cancelled: true }); return { ok: true };
 }
 const TASK_REELTOOL = { beats: 1, faces: 1, asr: 1, tags: 1, skin: 1, skinpick: 0 };
-function taskFromTool(kind, x) {   /* reelTool 的 send 轉過來 */
+function taskFromTool(kind, x, proj) {   /* reelTool 的 send 轉過來；proj＝這件工作的專案 */
   if (!TASK_REELTOOL[kind]) return;
-  if (x.state === 'start') taskUpd(kind, { kind, state: 'running', pct: null, cancel: kind !== 'tags', err: '', schedWhy: '' });
+  if (x.state === 'start') taskUpd(kind, { kind, state: 'running', proj, pct: null, cancel: kind !== 'tags', err: '', schedWhy: '' });
   else if (x.state === 'progress') { const pc = x.pct != null ? Number(x.pct) : x.progress != null ? Number(x.progress) * 100 : null; taskUpd(kind, { state: 'running', pct: pc != null && !isNaN(pc) ? Math.round(pc) : (TASKS.get(kind) || {}).pct }); }
   else if (x.state === 'done') taskUpd(kind, { state: 'done' });
   else if (x.state === 'error') { const c = (TASKS.get(kind) || {}).cancelled; taskUpd(kind, { state: 'error', err: String(x.error || '').slice(0, 200), cancelled: !!c }); }
@@ -7640,6 +7700,7 @@ function cudaPlan() { const m = modelMf()[SETUP.CUDA_ID]; return SETUP.cudaRemin
 function cudaNoticeText(d) { return d.reason === 'driver_old' ? LOCUI.t('asrgpu.notice.driverOld', { drv: d.driver, min: d.min_driver }) : LOCUI.t(d.reason === 'load_failed' ? 'asr.task.cudaFailed' : 'asr.task.noCuda'); }
 function cudaTaskField() { const p = cudaPlan(); return p.show ? { dl: p.dl, gb: cudaDlGb() } : null; }
 async function cudaCheck(why) {   /* 開 App 一次、要跑逐字稿前一次；看得到 NVIDIA 但會走 CPU 才提醒。已經能用 GPU＝收掉舊提醒 */
+  if (!asrReady()) return false;   /* winasr79：語音辨識元件還沒裝＝第一次做逐字稿時的確認框會一起問顯示卡加速，這裡不先提醒 */
   await asrProbe(); const n = TASKS.get('flow_cuda'), f = cudaTaskField();
   if (!f) { if (n && n.cuda && !n.txReady && !ASRP.noCuda) { TASKS.delete('flow_cuda'); taskPush(); } return false; }
   if (!n || n.cuda) { log('cuda remind', why, ASRP.diag.reason); taskUpd('flow_cuda', { kind: 'flow', state: 'notice', plain: true, err: cudaNoticeText(ASRP.diag), txReady: '', cuda: f, proj: '', cancel: false, pct: null }); }
@@ -7695,7 +7756,7 @@ function asrModelKey(proj) {
 }
 function asrInfo(proj) {
   asrProbe(); const { noCuda, nvidia, diag } = ASRP, model = asrModelKey(proj), hit = diag && diag.speed && diag.speed[model];
-  const dev = hit ? '' : (diag && diag.device) || asrGuess({ mac: MAC, win: WINP, path, env: process.env, exists: fs.existsSync, python: home((TOOLS.whisper || {}).python), dirs: [home((TOOLS.whisper || {}).dll_dir), path.join(modelRoot(), 'llama-cuda', 'bin')] });
+  const dev = hit ? '' : (diag && diag.device) || asrGuess({ mac: MAC, win: WINP, path, env: process.env, exists: fs.existsSync, python: home((TOOLS.whisper || {}).python), dirs: [home((TOOLS.whisper || {}).dll_dir), path.join(modelRoot(), 'llama-cuda', 'bin'), ...asrSites().map(d => path.join(d, 'nvidia', 'cublas', 'bin'))] });
   const r = hit || asrFallback(dev, model);
   return { noCuda, nvidia, model, unknown: !r, lo: r ? r[0] : 0, hi: r ? r[1] : 0, src: hit && hit[2] === 'history' ? 'history' : 'table', dl: (diag && diag.download && diag.download[model]) || 0 };
 }
@@ -7744,20 +7805,22 @@ async function queuePref(a) {   /* 讀／記上次勾選。流程頁（queue_ite
 }
 function queueAfterNew(proj, nr) {   /* 新專案確認視窗勾了「建好後自動做」：專案開好就排隊（只有訪談；一次建多場＝只排開啟的那一場） */
   const L = nr && nr.mode === 'talk' ? queueClean(nr.queue) : []; if (!L.length || !PROJECT || !samePath(PROJECT, proj)) return;
-  queueStart(proj, L).then(r => { if (r && r.error) asToast(LOCUI.t('main.queue.startFail', { e: String(r.error).slice(0, 80) }), 8000); else asToast(LOCUI.t('main.queue.started', { n: L.length }), 5000); }).catch(e => log('queueAfterNew', String(e)));
+  queueStart(proj, L).then(r => { if (r && r.canceled) return; if (r && r.error) asToast(LOCUI.t('main.queue.startFail', { e: String(r.error).slice(0, 80) }), 8000); else asToast(LOCUI.t('main.queue.started', { n: L.length }), 5000); }).catch(e => log('queueAfterNew', String(e)));
 }
 async function queueStart(proj, items) {
   if (!proj) return { error: LOCUI.t('main.queue.noProj') }; if (mwLevel() >= 3) return { error: MW_TX.refuseRun };
-  const L = queueClean(items); if (!L.length) return { error: LOCUI.t('main.queue.none') };
+  let L = queueClean(items); if (!L.length) return { error: LOCUI.t('main.queue.none') };
+  { const g = await seamGate(proj, L, null, true); if (g) return g; }
+  if (L.includes('transcript') && !(await asrGateRun({ project: proj, action: 'queue', items: L }))) { L = L.filter(x => x !== 'transcript' && x !== 'captions'); if (!L.length) return { error: LOCUI.t('asr.rt.notNow') }; asToast(LOCUI.t('asr.rt.skipTx'), 8000); }   /* winasr79：先不要＝逐字稿不做，其他勾的照跑 */
   if (L.includes('transcript')) cudaCheck('queue').catch(() => {});
   try { FLOWX.queueT0 = Date.now(); const j = await svc('run', { project: fwd(proj), action: 'queue', items: L, requested_at: new Date().toISOString() }, true); if (j && j.error) return { error: String(j.error) }; log('queue start', L.join(',')); return { ok: true, items: L }; }
   catch (e) { return { error: String(e.message || e) }; }
 }
 function sysNotify(title, body) {   /* 系統通知；自動測試不真的跳（只記下來給測試看） */
   FLOWX.lastNotify = { title, body, at: Date.now() }; log('notify', title, '|', body);
-  if (ERR_TEST) return;
-  try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title, body }).show(); } catch (e) {}
+  sysToast(title, body);
 }
+function sysToast(title, body) { if (ERR_TEST || TEST_MODE) return; try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title, body }).show(); } catch (e) {} }   /* 測試模式連 isSupported 都不能問：Windows 會因此改寫開始功能表捷徑 */
 function queueFinished(proj, rs, Q) {   /* run_state.queue 從執行中變成 done／failed／waiting（77fix5：停下來等使用者決定；以前這種會被當成做完了）：任務列補上還沒做的步驟、發系統通知 */
   const ok = Q.state === 'done', name = path.basename(proj), n = (Q.steps || []).length, left = Array.isArray(Q.left) ? Q.left : [], sk = 'tasks.steps.' + Q.step, step = !Q.step ? '' : LOCUI.t(sk) !== sk ? LOCUI.t(sk) : Q.step;
   const rec = (rs.steps || {})[Q.step] || {};
@@ -7775,8 +7838,9 @@ async function flowResume() {   /* 從停下的那步續跑：群組＝同一群
   const only = !grp && c.only ? String(c.only) : '', sf = !grp && !only && c.auto ? (readJson(path.join(proj, 'logic.json')) || {}).stale_from : '';   /* flow77：停下來的是單一步驟／輸出＝繼續同一步；背景重算＝再重算（標記已經不在＝只補那一步） */
   const act = grp ? 'group' : only ? 'only' : c.auto ? (sf ? 'auto_stale' : 'only') : 'start', stp = grp || only || (act === 'only' ? (c.step || t.stepId || null) : null);
   if (act === 'only' && stp === 'transcript' && c.auto && AS.txEdited(proj) && previewView && !previewView.webContents.isDestroyed()) return previewView.webContents.executeJavaScript("askRun(null,'transcript')").catch(e => ({ error: String(e.message || e) }));   /* 77fix5：停下來的是背景重算，繼續＝單獨跑逐字稿＝整支重聽：有改過的字先問 */
+  if (only) { const g = await seamGate(proj, [only]); if (g) return g; }
   taskUpd('flow', { kind: 'flow', state: 'queued', resumeAt: Date.now(), proj });
-  if (grp === 'queue' && rs.queue && Array.isArray(rs.queue.items) && rs.queue.items.length) { const r = await queueStart(proj, rs.queue.items); if (r.error) taskUpd('flow', { state: 'stopped', resumeAt: 0 }); else log('flow resume', 'queue'); return r; }   /* 排隊被取消／暫停／中斷：同一份排隊接著跑（已完成的步驟略過） */
+  if (grp === 'queue' && rs.queue && Array.isArray(rs.queue.items) && rs.queue.items.length) { const r = await queueStart(proj, rs.queue.items); if (r.error || r.canceled) taskUpd('flow', { state: 'stopped', resumeAt: 0 }); else log('flow resume', 'queue'); return r; }   /* 排隊被取消／暫停／中斷：同一份排隊接著跑（已完成的步驟略過） */
   try { const j = await svc('run', Object.assign({ project: fwd(proj), action: act, step: stp, requested_at: new Date().toISOString() }, only && c.wait_dn ? { wait_dn: true } : {}), true); if (j && j.error) throw new Error(j.error); log('flow resume', grp || (act === 'start' ? 'all' : act + ' ' + (stp || ''))); return { ok: true }; }
   catch (e) { taskUpd('flow', { state: 'stopped', resumeAt: 0 }); return { error: String(e.message || e) }; }
 }
@@ -7814,6 +7878,33 @@ function reviewDrop(proj, files) {   /* 接上去了／選了不使用：從 imp
   const n = s => String(s || '').replace(/\\/g, '/').normalize('NFC').toLowerCase(), gone = (files || []).map(n);
   ip.items = ip.items.filter(x => !gone.some(g => g === n(x.rel) || (/^(\/|[a-z]:)/.test(g) && g.endsWith('/' + n(x.rel))))); ip.n = ip.items.length;
   if (!ip.n) delete pj.import_pending; AS.writeAtomic(f, JSON.stringify(pj, null, 1)); reviewPoll(proj); return { ok: true };
+}
+/* nx-82：接縫空檔要讓使用者看到的話（core/common.py seam_note 寫的 podcast.seam_note）：沿用上次的、有檔讀不到還不能定案、重新量過要重跑影音對齊。
+   套用素材對應、重新掃描、建專案都寫在同一個地方；〔關閉這則〕記 hidden，內容變了才再出現；〔重跑影音對齊〕才寫 stale_from（autoStaleTick 接手），不自動重算 */
+const SEAMN = { sig: '' };
+function seamPoll(proj) {
+  const n = ((readJson(path.join(proj, 'project.json')) || {}).podcast || {}).seam_note, L = n && typeof n === 'object' && !n.hidden ? [].concat(n.redo || [], n.say || []).map(String) : [], sig = L.length ? proj + '|' + JSON.stringify(L) : '';
+  if (!sig) { SEAMN.sig = ''; if (TASKS.get('seam_note')) { TASKS.delete('seam_note'); taskPush(); } return; }
+  if (SEAMN.sig === sig && TASKS.get('seam_note')) return;
+  SEAMN.sig = sig; taskUpd('seam_note', { kind: 'seam', state: 'notice', plain: true, redo: !!n.redo, err: L.join('\n'), proj, cancel: false, pause: false, pct: null });
+}
+function seamAnswer(proj, redo) {
+  const f = path.join(proj, 'project.json'), pj = readJson(f), n = ((pj || {}).podcast || {}).seam_note; if (!n || typeof n !== 'object') return { ok: true };
+  if (redo) { const lj = path.join(proj, 'logic.json'), lg = readJson(lj) || {}; if (!['rescan', 'setup', 'sync'].includes(lg.stale_from)) { lg.stale_from = 'sync'; AS.writeAtomic(lj, JSON.stringify(lg, null, 1)); } }
+  n.hidden = true; AS.writeAtomic(f, JSON.stringify(pj, null, 1)); seamPoll(proj); return { ok: true };
+}
+/* 接縫空檔變了、影音對齊還沒重跑：匯出到剪輯軟體、輸出 MP4、交給影片剪輯之前再講一次（任務區那則關掉了也要講）。回 null＝照做；{ canceled }＝這次不輸出（按了重跑＝順便排影音對齊）。
+   排隊執行時，影音對齊已經排定要重算（stale_from）＝這次就會一起跑，不用問 */
+const SEAM_STEPS = ['project', 'mp4'];
+async function seamGate(proj, steps, par, queue) {
+  if (steps && !steps.some(s => SEAM_STEPS.includes(s))) return null;
+  const n = ((readJson(path.join(proj, 'project.json')) || {}).podcast || {}).seam_note, t = k => LOCUI.t('main.seam.' + k); if (!n || typeof n !== 'object' || !n.redo) return null;
+  if (queue && ['rescan', 'setup', 'sync'].includes((readJson(path.join(proj, 'logic.json')) || {}).stale_from)) return null;
+  const { response: i } = await askCard({ title: t('title'), lead: String(n.redo), buttons: [{ label: t('redo'), primary: true }, { label: t('go') }, { label: t('cancel'), cancel: true }] }, par || null);
+  log('seam gate', (steps || ['handoff']).join(','), ['redo', 'go', 'cancel'][i]); if (!PROJECT || !samePath(PROJECT, proj)) return { canceled: true };   /* 問的時候換了專案：這次不做 */
+  if (i === 1) return null;
+  if (i === 0) { seamAnswer(proj, true); asToast(t('sent'), 8000); }
+  return { canceled: true, redo: i === 0 };
 }
 /* C1 #7＋flow77：run_state 說在跑、但沒有任何活著的行程＝中斷了（App 被關、當機、行程被殺）→ 步驟改標、任務區列出「繼續？」。
    開專案後第一次輪詢（first）立刻認定，也在這時列出上次取消／暫停留下的紀錄。之後（flow77；以前只在開專案時看一次——分析中途當掉，任務列永遠顯示執行中、沒有按鈕可按）
@@ -7856,6 +7947,7 @@ async function taskFlowPoll() {
   const steps = (rs && rs.steps && typeof rs.steps === 'object') ? rs.steps : {};
   const run = Object.entries(steps).filter(([, r]) => r && r.state === 'running');
   try { reviewPoll(proj); } catch (e) { log('reviewPoll', String(e.message || e)); }
+  try { seamPoll(proj); } catch (e) { log('seamPoll', String(e.message || e)); }
   { const n = TASKS.get('flow_cuda'); if (n && n.txReady && n.err === n.txReady && run.some(([sid]) => sid === 'transcript')) { TASKS.delete('flow_cuda'); taskPush(); } }   /* 逐字稿開始跑了：收掉「還沒做」 */
   rescanWatch(proj, steps, run.length).catch(e => log('rescanWatch', String(e.message || e)));
   { const c = Object.values(steps).find(r => r && r.state === 'done' && Number(r.cuts_unmoved) > 0); const ck = c ? proj + '|' + (c.ended || '') : '';   /* -77：逐字稿平移時分不出來源的剪口沒有跟著移（run_pipeline read_retime） */
@@ -8547,7 +8639,7 @@ app.whenReady().then(async () => {
   } catch (e) { log('startup failed', String(e.stack || e)); if (TEST_MODE) log('startup failed (test mode, no dialog):', startFailText(e).replace(/\n+/g, ' | ')); else dialog.showErrorBox(LOCUI.t('main.dlg.startFail'), startFailText(e) + '\n\n紀錄：' + LOGF); if (!PROJECT) { log('startup failed before any project opened: quit'); flowCloseOK = true; quitApp('startup-failed'); } }
 });
 app.whenReady().then(() => setTimeout(artWatchSync, 4000));   // F7：S.artlist.watch 開著＝開機就盯下載資料夾
-app.on('before-quit', e => { if (quitting) { e.preventDefault(); return; }   /* 正在等終端機結束：按關閉鈕時 window-all-closed 會再要求結束一次，不擋的話 Electron 馬上關、等於沒等（pty.node 收尾當機） */ if (!quitWhy && flowAskClose(e, () => app.quit())) return;   /* U10：OS／Dock 的結束也問（有 quitWhy＝程式自己要結束，不問） */ log('quit', quitWhy || (MAC ? 'os/appleevent' : 'os')); quitting = true; e.preventDefault(); let left = false; const leave = late => { if (left) return; left = true; if (late) log('quit: 4s fallback'); exitCleanup(); app.exit(0); }; setTimeout(() => leave(true), 4000);   /* 保底：第二次要求也擋了，下面任何一步丟例外或沒等到都要能結束（Windows 沒有 mpvQuitGuard） */ if (svcGen > 1 && PROJECT) try { autoStaleKill(readJson(path.join(PROJECT, 'run_state.json')) || {}, PROJECT); } catch (e2) {}   /* 77g4：服務中途重開過＝舊服務開的流程不在新服務的行程群組裡，另外收 */ SCHED.resumeAll(); try { const nq = MDL.stopAll(MJOBS.values()); if (nq) log('quit: paused model downloads', nq); } catch (e2) {}   /* wininst：以前沒停，下載程序在背景繼續跑 */ mpvStop(); pxStop('quit'); if (reelJob) reelCancel(); if (reelDataCh && MAC) { try { process.kill(-reelDataCh.pid, 'SIGTERM'); } catch (e) {} } const p0 = pty; const ptyGone = new Promise(r => { if (!p0) return r(); try { p0.onExit(() => r()); p0.kill(); setTimeout(() => { try { p0.kill('SIGKILL'); } catch (e3) {} }, 1500); } catch (e2) { r(); } setTimeout(r, 2500); });   /* 等 pty 真的結束再 app.exit：claude 還沒退出就結束時，node-pty 的結束回呼落在 Node 環境拆除途中 → Napi::Error → SIGABRT（DiagnosticReports 有 3 份） */ try { if (svcProc) { if (MAC) process.kill(-svcProc.pid, 'SIGTERM'); else spawnSync('taskkill', ['/T', '/F', '/PID', String(svcProc.pid)], { windowsHide: true }); } } catch (e2) { try { svcProc.kill(); } catch (e3) {} }   /* 只殺服務本身會留下它正在跑的流程腳本（實測 export_handoff.py 在 App 結束後還在跑） */ if (vlmProc) try { if (MAC) process.kill(-vlmProc.pid, 'SIGTERM'); else spawnSync('taskkill', ['/T', '/F', '/PID', String(vlmProc.pid)], { windowsHide: true }); } catch (e2) {} Promise.all([ptyGone, new Promise(r => setTimeout(r, 250))]).then(() => setTimeout(leave, 50)); });   // 子程序收乾淨後以 0 結束（之前 ConPTY 關閉會讓結束碼變 127）
+app.on('before-quit', e => { if (quitting) { e.preventDefault(); return; }   /* 正在等終端機結束：按關閉鈕時 window-all-closed 會再要求結束一次，不擋的話 Electron 馬上關、等於沒等（pty.node 收尾當機） */ if (!quitWhy && flowAskClose(e, () => app.quit())) return;   /* U10：OS／Dock 的結束也問（有 quitWhy＝程式自己要結束，不問） */ log('quit', quitWhy || (MAC ? 'os/appleevent' : 'os')); quitting = true; e.preventDefault(); let left = false; const leave = late => { if (left) return; left = true; if (late) log('quit: 4s fallback'); exitCleanup(); app.exit(0); }; setTimeout(() => leave(true), 4000);   /* 保底：第二次要求也擋了，下面任何一步丟例外或沒等到都要能結束（Windows 沒有 mpvQuitGuard） */ if (svcGen > 1 && PROJECT) try { autoStaleKill(readJson(path.join(PROJECT, 'run_state.json')) || {}, PROJECT); } catch (e2) {}   /* 77g4：服務中途重開過＝舊服務開的流程不在新服務的行程群組裡，另外收 */ SCHED.resumeAll(); try { const nq = MDL.stopAll(MJOBS.values()); if (nq) log('quit: paused model downloads', nq); } catch (e2) {}   /* wininst：以前沒停，下載程序在背景繼續跑 */ mpvStop(); pxStop('quit'); if (reelJob) reelCancel(); if (reelDataCh && MAC) { try { process.kill(-reelDataCh.pid, 'SIGTERM'); } catch (e) {} } const p0 = pty; const ptyGone = new Promise(r => { if (!p0) return r(); try { p0.onExit(() => r()); p0.kill(); if (MAC) setTimeout(() => { try { p0.kill('SIGKILL'); } catch (e3) {} }, 1500);   /* Windows 的 node-pty 不收訊號：終端機還沒就緒時錯誤延後才丟，接不到就跳英文 Error 視窗；上面已經 kill 過 */ } catch (e2) { r(); } setTimeout(r, 2500); });   /* 等 pty 真的結束再 app.exit：claude 還沒退出就結束時，node-pty 的結束回呼落在 Node 環境拆除途中 → Napi::Error → SIGABRT（DiagnosticReports 有 3 份） */ try { if (svcProc) { if (MAC) process.kill(-svcProc.pid, 'SIGTERM'); else spawnSync('taskkill', ['/T', '/F', '/PID', String(svcProc.pid)], { windowsHide: true }); } } catch (e2) { try { svcProc.kill(); } catch (e3) {} }   /* 只殺服務本身會留下它正在跑的流程腳本（實測 export_handoff.py 在 App 結束後還在跑） */ if (vlmProc) try { if (MAC) process.kill(-vlmProc.pid, 'SIGTERM'); else spawnSync('taskkill', ['/T', '/F', '/PID', String(vlmProc.pid)], { windowsHide: true }); } catch (e2) {} Promise.all([ptyGone, new Promise(r => setTimeout(r, 250))]).then(() => setTimeout(leave, 50)); });   // 子程序收乾淨後以 0 結束（之前 ConPTY 關閉會讓結束碼變 127）
 app.on('window-all-closed', () => quitApp('window-all-closed'));
 
 const A11Y_JS = "(() => { const ch = /[◐✎‹›▶↺⏮⏭◀❚⏳]/; const nm = e => (e.id ? '#' + e.id : (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\\s+/).join('.') : e.tagName)) + (e.title ? ' ' + e.title.slice(0, 16) : ''); const bs = [...document.querySelectorAll('button')]; const missing = bs.filter(b => !(b.textContent || '').replace(/\\s/g, '') && !(b.getAttribute('aria-label') || '').trim() && !b.getAttribute('aria-labelledby')).map(nm); const chars = bs.filter(b => ch.test(b.textContent || '')).map(b => nm(b) + '「' + (b.textContent || '').trim().slice(0, 12) + '」'); const svgNoHide = bs.filter(b => (b.textContent || '').trim() && [...b.querySelectorAll('svg')].some(s => s.getAttribute('aria-hidden') !== 'true')).map(nm); return { buttons: bs.length, missing: missing.slice(0, 30), chars: chars.slice(0, 30), svgNoHide: svgNoHide.slice(0, 30), ok: !missing.length && !chars.length }; })()";   /* EDITDESK_UITEST：同 uitest.js 的 a11y／charIcons 檢查，跑在專案設定與右欄 */

@@ -543,13 +543,7 @@ def ext_front(e):
     return bool(e) and bool(e.get('front')) and not e.get('full') and not e.get('from_s')
 
 
-def edited_n():
-    """使用者改過幾句（講者逐字稿跟原始辨識比；跟 desktop/autosave.js txEdited 同一套算法）"""
-    rd = lambda n: [g for g in x if isinstance(g, dict)] if isinstance(x := load_json_or(os.path.join(T, 'transcript_%s.json' % n)), list) else None
-    who = [str(sp['name']) for sp in common.get_path(spec, 'podcast.speakers', []) or [] if common.get_path(sp, 'audio.file')]
-    key = lambda g: (int(round(float(g.get('s') or 0) * 1000)), ''.join(str(w[2]) for w in g.get('w') or [])); base = rd('mix' if who else 'mix.orig')
-    if base is None: return 0
-    base = {key(g) for g in base}; return sum(bool(key(g) not in base or g.get('kept')) for n in who or ['mix'] for g in rd(n) or [])
+def edited_n(): return common.tx_edited(PROJ, spec)                  # 使用者改過幾句
 
 
 def fill_say(code, iv, *a):
@@ -1242,6 +1236,7 @@ def by_ranges(rfile, ofile):
         model, DEV = asr.load(tools, cfg['model'], repo=BREEZE if engine == 'breeze' else None); res = []
         for k, (a, b) in enumerate(R, 1):
             res += on_gpu(lambda: run(wav16(mix, a, b), a, cfg['vad_filter'])); print('@asr %d %d' % (k, len(R)), flush=True)
+    zh_tw.set_variant(cfg.get('zh_variant'))
     if LANG == 'zh' and str(cfg.get('zh_variant', '繁體（台灣用語）')) != '不轉換': zh_tw.convert_keep_time(res)
     res = sorted((g for g in res if g.get('w')), key=lambda g: g['s'])
     common.save_json(ofile, res, ensure_ascii=False)
@@ -1276,7 +1271,7 @@ if FORCE or PENDING: EXT = None
 GROWN = bool(EXT) and not EXT.get('full') and bool(EXT.get('from_s')) and end is None
 SAME_SOUND = False                                                  # 簽章對得上 → 沿用
 SND_AT = (SIG_OLD or {}).get('snd_at')                               # 什麼時候換成另一個檔的（之前的手動選字剪是照舊聲音的時間）
-if NOW and (other_sound(SIG_OLD, NOW) or (SIG_OLD is None and not HAVE_MIX and os.path.exists(MIXP + '.old'))): SND_AT = round(time.time(), 3)   # .old＝換音檔時退下來的舊逐字稿（還沒有簽章的舊專案靠它認）
+if NOW and (other_sound(SIG_OLD, NOW) or (SIG_OLD is None and (not HAVE_MIX and os.path.exists(MIXP + '.old') or (load_json_or(EXTP) or {}).get('swap')))): SND_AT = round(time.time(), 3)   # .old＝換音檔時退下來的舊逐字稿（還沒有簽章的舊專案靠它認）
 FRONT = None                                                        # 前面沒聽過的一段補聽到哪裡
 SAME = False                                                        # 舊逐字稿跟現在是同一段聲音（位置已經平移好）→ 可以只補聽 GAPS
 if HAVE_MIX and not FORCE and end is None:
@@ -1438,6 +1433,9 @@ if not reuse and HAVE_MIX and not FORCE and end is None:            # 77fix5：�
     _n = edited_n()
     if _n:
         if SND_AT: warn_old_cuts(SND_AT)
+        for n in names:                                                # 收音跟總混音一起換：這位的逐字稿剛退到 _stale、還不能重新分字 → 先放回來，等決定的時候畫面上字還在
+            _p, _q = (os.path.join(T, *x, 'transcript_%s.json' % n) for x in ((), ('_stale',)))
+            if not os.path.exists(_p) and os.path.exists(_q): common.save_json(_p, load_json_or(_q) or [], ensure_ascii=False, indent=1)
         _ext = EXT or {}; _same = same_sound(SIG_OLD, NOW) if SIG_OLD else bool(_ext.get('full')) and not _ext.get('sound')
         if _same and NOW and _ext.get('full'): common.save_json(SIGP, dict(SIG_OLD or first_sig(NOW), redo=True), ensure_ascii=False, indent=1)      # 還沒決定：記下現在的位置（之後重跑對齊，舊的字才跟得上）和「還沒重聽」
         print('relisten_ask=%d hold=%d' % (_n, not _same), flush=True); print('⚠ ' + common.msg('asr.ask.relisten').replace('{n}', str(_n)), flush=True); sys.exit(0)
@@ -1466,8 +1464,9 @@ if not reuse or do_open:
     o2, op = res
     if not reuse: out = o2
     tw = LANG == 'zh' and str(cfg.get('zh_variant', '繁體（台灣用語）')) != '不轉換'   # 轉繁體只在中文（日文漢字會被改）
+    zh_tw.set_variant(cfg.get('zh_variant'))
     for segs in (([] if reuse else [out]) + ([op] if op is not None else [])):
-        if tw: zh_tw.convert_keep_time(segs)                       # 整句轉繁體（台灣用語）＋「哦→喔」，每個字的時間不變
+        if tw: zh_tw.convert_keep_time(segs)                       # 整句轉繁體＋「哦→喔」，每個字的時間不變
         segs[:] = [sg for sg in segs if sg.get('w')]
     if op is not None: print('主音訊開頭', len(op), '段')
     print('辨識完成：%s，%.0f 秒' % (LABEL[engine] + ('＋對齊器' if engine == 'qwen' or align_on else ''), time.time() - t_start), flush=True)
@@ -1547,7 +1546,7 @@ def _seg_key(g):
 def _old_speaker_segs():
     got = {}
     for d in (T, os.path.join(T, '_stale')):
-        try: fl = sorted(os.listdir(d))
+        try: fl = sorted(os.listdir(d), key=lambda f: (d != T and os.path.exists(os.path.join(T, f)), f))      # _stale：剛退下來的（talk 裡沒有同名檔）先看，早就換掉的排後面
         except OSError: continue
         for f in fl:
             if not (f.startswith('transcript_') and f.endswith('.json')) or f.endswith('.orig.json') or f in ('transcript_mix.json', 'transcript_edits.json', 'transcript_extend.json'): continue

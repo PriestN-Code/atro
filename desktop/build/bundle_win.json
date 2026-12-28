@@ -1,10 +1,10 @@
 {
   "_說明": "Windows 全包版（winfull）的下載清單與 sha256；組裝腳本 desktop/scripts/build_bundle_win.ps1。llama.cpp 與語音元件的版本另見 llama_bundle.json、voice_follow.json。",
   "ffmpeg": {
-    "asset": "ffmpeg-9.1-full_build.zip",
-    "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip",
-    "sha256": "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48",
-    "license": "GPL v3（--enable-gpl --enable-version3；含 x264、x265、rubberband 等）",
+    "asset": "ffmpeg-9.1-essentials_build.zip",
+    "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+    "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+    "license": "GPL v3（--enable-gpl --enable-version3；含 x264、x265、rubberband 等；81 起用 essentials：full 版靜態連結 libdvdcss）",
     "source": "https://ffmpeg.org/download.html（n9.1）；建置者 Gyan.dev：https://www.gyan.dev/ffmpeg/builds/"
   },
   "python": {
@@ -13,6 +13,7 @@
     "sha256": "8d3f33be9eb810f23c102f08475af2854e50484b8e4e06275e937be61ce3d2fb",
     "license": "PSF License",
     "pip": "pip==26.3",
-    "packages": ["numpy", "pillow", "scipy", "huggingface_hub", "opencv-contrib-python", "mediapipe", "faster-whisper==1.2.1", "ctranslate2==4.9.1", "av==16.1.0"]
+    "packages": ["numpy", "pillow", "scipy", "huggingface_hub", "opencv-contrib-python", "mediapipe", "onnxruntime==1.32.0", "tokenizers==0.23.3", "pyyaml==6.0.4", "tqdm"],
+    "_語音辨識": "winasr79：faster-whisper、ctranslate2、av 不附（Intel／NVIDIA 專有元件、GPL 的 FFmpeg），使用者第一次做逐字稿時才下載（core/models.json 的 asr-runtime-win）；這裡只附它們的開源相依"
   }
 }

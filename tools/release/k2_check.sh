@@ -2,7 +2,7 @@
 # K2「公開版內容檢查」可重跑腳本（計畫 §2.3 K2、打包前合規檢查表 D）。唯讀：dmg 以 -readonly 掛到暫存點，跑完一定卸載。
 # 用法：tools/release/k2_check.sh <dmg ｜ .app ｜ 公開匯出樹資料夾> [--venv ~/venvs/editdesk]
 # 結束碼：0＝全過（可有警告）、1＝有 FAIL、2＝用法／掛載錯誤
-# 項目：1 沒有 manifest.json 列為保密的檔（保密模組清單不寫死）；打包版另掃內容（作者／私人信箱／個人路徑，含 asar）　2 沒有兩套 IPA 字型與下載制字型　3 授權／隱私／第三方聲明
+# 項目：1 沒有 manifest.json 列為保密的檔（保密模組清單不寫死）；打包版另掃內容（作者／私人信箱／個人路徑，含 asar）；圖片／影音中繼資料沒有作者、版權、序號、GPS（含 asar 與第三方）　2 沒有兩套 IPA 字型與下載制字型　3 授權／隱私／第三方聲明
 #       4（只有匯出樹）git 歷史乾淨、匯出掃描 0 漏網、tools/compliance/precheck.py 0 FAIL
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -74,12 +74,17 @@ is_app = os.path.isdir(os.path.join(top, 'Contents', 'Resources'))
 allow_g, deny_all = export.compile_deny(man)
 def own_check(repo_rel, data, show):
     for name, f, ln, mt in export.packaged_hits(repo_rel, data, allow_g, deny_all):
-        add('內容含 ' + name, '%s:%d「%s」' % (show, ln, mt[:30]))
+        add('內容含 ' + name, '%s:%d「%s」' % (show, ln, export.shown(name, mt)[:30]))
 deny = [(re.compile(e['regex'].encode()), e['name']) for e in man.get('scan', {}).get('deny', []) if '私人信箱' in e['name'] or '家目錄' in e['name']]
 warns = {}
 # 二進位檔（Mach-O／.so）帶 /Users/<人>：失敗。上游 CI 路徑（/Users/runner 等）與文件範例（只掃二進位檔）不算
 mac_users = re.compile(rb'(?<![\w$])/Users/(?!(?:a|b|you|me|xxx|zz|user|USER|USERNAME|name|Shared|runner|test|x)(?:/|\b))[A-Za-z][A-Za-z0-9._-]*')
+media = {}
+def media_check(b, rel):
+    h = export.media_ok(rel.replace('!', '/'), b, man)
+    if h: media[rel] = h
 def content_check(b, rel):
+    media_check(b, rel)
     if b'\0' in b[:8192] and mac_users.search(b): add('二進位檔帶個人建置路徑 /Users/…', rel)
     for rx, name in deny:
         if rx.search(b):
@@ -96,6 +101,7 @@ for d, ds, fs in os.walk(top):
         if is_app and not os.path.islink(p):
             _b = open(p, 'rb').read(); content_check(_b, os.path.relpath(p, top))
             if p.startswith(ws + os.sep): own_check(os.path.relpath(p, ws).replace(os.sep, '/'), _b, os.path.relpath(p, top))
+        elif not os.path.islink(p): media_check(open(p, 'rb').read(), os.path.relpath(p, top))
         rel = os.path.relpath(p, top).replace(os.sep, '/')
         if mod_re.search(rel): add('保密模組', rel)
         if p.startswith(ws + os.sep):
@@ -122,6 +128,8 @@ for d, ds, fs in os.walk(top):
 for cat, ps in hits.items():
     ps = sorted(ps)
     print('FAIL\t%s %d 檔：%s%s' % (cat, len(ps), ' '.join(ps[:20]), ' …' if len(ps) > 20 else ''))
+for p, h in sorted(media.items()): print('FAIL\t中繼資料：%s（%s）' % (p, '、'.join(export.mask_meta(k, v) for k, v in h)))
+if not media: print('PASS\t圖片／影音的中繼資料沒有作者、版權、序號、GPS')
 for cat, ps in warns.items():
     print('WARN\t%s %d 檔：%s' % (cat, len(ps), ' '.join(sorted(ps)[:10])))
 if not hits: print('PASS\t沒有任何保密檔（含 app.asar 檔名清單）' + ('；內容掃描（manifest 全部 deny 規則＋真人名單，含 asar 內自家檔）0 筆' if is_app else ''))

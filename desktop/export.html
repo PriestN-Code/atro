@@ -488,7 +488,7 @@ async function runHand() {
   if (HBUSY || running()) { toast(t('busy')); return; }
   clearFail('hand'); HBUSY = true; render();
   const j = await call('export_hand_run'); HBUSY = false;
-  if (!j || j.canceled) { render(); return; }
+  if (!j || j.canceled) { if (j && j.redo) toast(LC.t('main.seam.sent', null, LANG), 8000); render(); return; }
   if (j.error) { showErr(er('run', { name: pt('tabHand'), btn: hx('go') }), j.error, 'hand'); render(); return; }
   HDONE = { project: j.project, name: j.name || '', caps: j.caps || 0, warn: j.note || '' }; HINFO = await call('export_hand_info') || HINFO; render();
   if (j.backedUp) toast(LC.t('family.hand.backedUp', { name: j.name || '' }, LANG));
@@ -579,6 +579,7 @@ async function runOne(it, quiet, waitDn) {
     return { state: 'done' };
   }
   const t0 = Date.now(); const j = await call('export_run', waitDn ? { step: it.step, wait_dn: true } : { step: it.step });
+  if (j && j.canceled) { BUSY = null; if (j.redo) toast(LC.t('main.seam.sent', null, LANG), 8000); render(); return { state: 'canceled' }; }   /* 接縫空檔變了：使用者選先重跑影音對齊、或取消 */
   if (j && j.error) { BUSY = null; failItem(it, 'start', j.error); return { state: 'failed' }; }
   if (!quiet) toast(t('started') + itName(it) + redoNote(it), 6000);
   const r = await waitStep(it.step, prev); BUSY = null; await load();

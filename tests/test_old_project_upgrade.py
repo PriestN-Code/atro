@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, 'core')); sys.path.insert(0, os.path.join(
 import test_asr_sig as A  # noqa: E402
 import test_retime_followups as R  # noqa: E402
 import test_sync_bigoffset as B  # noqa: E402
+import pubtree  # noqa: E402
 C = B.C
 
 
@@ -21,6 +22,7 @@ class Settings(R.Base):
         self.state(**{k: {'state': 'done'} for k in ('setup', 'sync', 'cam_check', 'transcript', 'captions')}); self.run_pl(*args)
         return [c for n, c in self.ran if n == 'talk_transcribe_mix' and '--retime' not in c]
 
+    @pubtree.skip_if_missing('core/cam_assign.py')
     def test_changed_settings_rehear(self):
         """舊專案（沒有簽章）改了語言：背景重算與 AI 分析都要重聽"""
         for a in (['--auto-stale'], ['--group', 'analyze']):

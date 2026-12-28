@@ -14,19 +14,19 @@ Atro 本身的授權見公開倉庫的 `LICENSING.md`（介面與大部分功能
 
 **取得方式（以第 1 點為主，第 3 點是備案）：**
 
-1. **Release 附的原始碼包（主要方式）**：每個版本的 GitHub Release（<https://github.com/PriestN-Code/atro/releases>）都附一包「第三方對應原始碼包」（`atro-<版本>-third-party-source`，含這些 GPL／LGPL 元件實際出貨版本的原始碼、Homebrew formula、本專案的 patch 與建置參數，以及 `SHA256SUMS` 可核對）。直接從該版 Release 下載即可，不必向任何人申請。
+1. **Release 附的原始碼包（主要方式）**：每個版本的 GitHub Release（<https://github.com/PriestN-Code/atro/releases>）都附一包「第三方對應原始碼包」（`atro-<版本>-third-party-source`；Windows 的是 `atro-<版本>-third-party-source-win`，分成幾個檔；含這些 GPL／LGPL 元件實際出貨版本的原始碼、Homebrew formula、本專案的 patch 與建置參數，以及 `SHA256SUMS` 可核對）。直接從該版 Release 下載即可，不必向任何人申請。
 2. **上游原始碼網址與建置方式（參考）**：下表「原始碼」欄是上游網址；這些元件**未經本專案修改**，直接使用 Homebrew 官方 formula 建置的同版本成品（formula 原始檔：<https://github.com/Homebrew/homebrew-core/tree/HEAD/Formula>）。ffmpeg 的 configure 參數（`ffmpeg -buildconf`）：
    `--enable-shared --enable-pthreads --enable-version3 --enable-ffplay --enable-gpl --enable-libsvtav1 --enable-libopus --enable-libx264 --enable-libmp3lame --enable-libdav1d --enable-libvmaf --enable-libvpx --enable-libx265 --enable-openssl --enable-videotoolbox --enable-audiotoolbox --enable-neon`
    mpv 的建置選項由 Homebrew formula 決定（`mpv -v --version` 的 `Configuration:` 一行）。
 3. **書面索取（備案）**：若 Release 上找不到你要的那一版原始碼包、或包已失效，可向發佈者書面索取，發佈者會提供上列 GPL／LGPL 元件的對應原始碼（連同上面的建置參數），**自本版本發佈起至少三年內有效**。請寄信至 atro.aicut@gmail.com（主旨寫「索取原始碼＋版本號」）；或到公開倉庫 <https://github.com/PriestN-Code/atro> 開 Issue（標題同上）。收到後 30 天內提供，只收實際的媒體與寄送成本，或直接給下載連結。
 
-**Windows 全包版的原始碼取得（H1）**：Windows 全包版內附的 FFmpeg／mpv 是第三方預編譯檔，**未經本專案修改**；對應原始碼如下（也可用上面第 3 點（備案）向發佈者書面索取，同樣三年內有效）：
+**Windows 全包版的原始碼取得（H1）**：Windows 全包版內附的 FFmpeg（ffmpeg.exe、ffprobe.exe）是第三方預編譯檔，**未經本專案修改**；`mpv.exe` 是本專案自行建置，見第 1b 節。對應原始碼如下（也可用上面第 3 點（備案）向發佈者書面索取，同樣三年內有效）：
 
 | 元件 | 版本 | 授權 | 原始碼（上游） | 建置參數／建置者 |
 |---|---|---|---|---|
-| FFmpeg（`bin/ffmpeg.exe`、`ffprobe.exe`，靜態連結 x264、x265、rubberband 等） | 9.1 full_build（commit `74e4393595`） | **GPL v3** | <https://github.com/FFmpeg/FFmpeg/commit/74e4393595>、<https://ffmpeg.org/download.html>；各函式庫原始碼見該建置的 README（`licenses/ffmpeg/README.txt`，列出全部外部函式庫與版本） | 建置參數全文在 `licenses/ffmpeg/README.txt`（`ffmpeg -buildconf` 同內容）；建置者 Gyan.dev <https://www.gyan.dev/ffmpeg/builds/>；下載檔 <https://github.com/GyanD/codexffmpeg/releases/tag/9.1>（sha256 見 `desktop/build/bundle_win.json`） |
-| mpv（`Resources/mpv/mpv.exe`，含 libplacebo 7.387.0、FFmpeg N-128281-ge19fadf1d） | `v0.41.0-1386-g2137d21b2`（2026-11-02 建置） | **GPL v2+**（2026-12-10 在 Windows 跑 `mpv.exe -v`：enabled features 含 `gpl`＝GPL 建置） | <https://github.com/mpv-player/mpv/commit/2137d21b2>、<https://github.com/mpv-player/mpv> | shinchiro mpv-winbuild-cmake <https://github.com/shinchiro/mpv-winbuild-cmake>（內含各相依函式庫來源與編譯腳本） |
-| Python 套件 `av` 自帶的 FFmpeg（`site-packages\av.libs`） | av 16.1.0／FFmpeg 8.0.1（上游建置 pyav-ffmpeg `8.0.1-3`；未逐檔核對出貨實物） | PyAV：BSD-3-Clause；這份 FFmpeg 連結 x264、x265，**依 GPL 處理** | <https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz>、<https://github.com/PyAV-Org/PyAV/tree/v16.1.0>；其餘函式庫的版本與網址見右欄腳本 | <https://github.com/PyAV-Org/pyav-ffmpeg/tree/8.0.1-3>（`scripts/build-ffmpeg.py`、`patches/`） |
+| FFmpeg（`bin/ffmpeg.exe`、`ffprobe.exe`，靜態連結 x264、x265、rubberband 等） | 9.1 essentials_build（commit `74e4393595`） | **GPL v3** | <https://github.com/FFmpeg/FFmpeg/commit/74e4393595>、<https://ffmpeg.org/download.html>；各函式庫的版本見第 3W-1 節 | 建置參數全文在 `bundle/licenses/ffmpeg/README.txt`（`ffmpeg -buildconf` 同內容）；建置者 Gyan.dev <https://www.gyan.dev/ffmpeg/builds/>；下載檔 <https://github.com/GyanD/codexffmpeg/releases/tag/9.1> 的 `ffmpeg-9.1-essentials_build.zip`（sha256 見 `desktop/build/bundle_win.json`） |
+| mpv（`Resources/mon_vsync/` 的 `libmpv-2.dll`、`mpv.exe`） | commit `1eab28e7b5` ＋ 本專案的兩個 patch | **GPL v3**（mpv 本身 GPL v2+，連結的 FFmpeg 是 GPL v3） | 見第 1b 節 | 本專案自行建置，見第 1b 節 |
+| Python 套件 `av` 自帶的 FFmpeg。**不隨安裝檔附**，第一次做逐字稿時由使用者同意後從 PyPI 下載 | av 16.1.0／FFmpeg 8.0.1（上游建置 pyav-ffmpeg `8.0.1-3`） | PyAV：BSD-3-Clause；這份 FFmpeg 連結 x264、x265，**依 GPL 處理** | <https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz>、<https://github.com/PyAV-Org/PyAV/tree/v16.1.0>；其餘函式庫的版本與網址見右欄腳本 | <https://github.com/PyAV-Org/pyav-ffmpeg/tree/8.0.1-3>（`scripts/build-ffmpeg.py`、`patches/`） |
 | Python 套件 `opencv-contrib-python` 自帶的 FFmpeg（`opencv_videoio_ffmpeg*_64.dll`） | 5.1.0.95／FFmpeg 9.0.2（以實際內附的 `*.dist-info` 為準） | LGPL v2.1+ | <https://github.com/FFmpeg/FFmpeg/tree/n9.0.2> | <https://github.com/opencv/opencv_3rdparty/tree/11bef4e1575a7f3c1577e726c1d7845ea02bce45/ffmpeg> |
 | llama.cpp `llama-server.exe`＋DLL | b12726 | MIT（LLVM OpenMP：Apache-2.0 with LLVM Exception） | <https://github.com/ggml-org/llama.cpp/releases/tag/b12726> | 官方預編譯，未修改 |
 
@@ -38,7 +38,7 @@ Atro 本身的授權見公開倉庫的 `LICENSING.md`（介面與大部分功能
 | scipy 1.18.1（Mac）自帶的 `libgfortran`、`libgcc_s` | `site-packages/scipy/.dylibs/` | GPL v3+，附 GCC Runtime Library Exception 3.1 | GCC 13.4.0：<https://ftp.gnu.org/gnu/gcc/gcc-13.4.0/gcc-13.4.0.tar.xz>；Homebrew 的 patch：<https://github.com/Homebrew/homebrew-core/blob/1cf441a09f572566b1b7c4695a4d169d1177248a/Patches/gcc/gcc-13.4.0.diff> |
 | scipy 1.18.1（Mac）自帶的 `libquadmath` | 同上 | LGPL v2.1+（不適用上面的例外條款） | 同上（GCC 13.4.0 的 `libquadmath/`） |
 | numpy 2.4.6、scipy 1.17.1（Windows）自帶的 GCC 執行庫 | 沒有獨立的 DLL，靜態連結在 `numpy.libs`、`scipy.libs` 的 `libscipy_openblas*.dll` 裡 | 同上兩列 | GCC 10.3.0：<https://ftp.gnu.org/gnu/gcc/gcc-10.3.0/gcc-10.3.0.tar.xz>（上游建置環境可能另有 patch，未取得） |
-| av 16.1.0（Windows）自帶的 MinGW 執行庫（`libgcc_s_seh-1.dll` 等） | `site-packages\av.libs` | GPL v3+，附 GCC Runtime Library Exception 3.1 | MSYS2 GCC 15.2.0-8：<https://repo.msys2.org/mingw/sources/mingw-w64-gcc-15.2.0-8.src.tar.zst> |
+| av 16.1.0（Windows）自帶的 MinGW 執行庫（`libgcc_s_seh-1.dll` 等） | **不隨安裝檔附**，由使用者同意後從 PyPI 下載，在使用者資料夾的 `av.libs` | GPL v3+，附 GCC Runtime Library Exception 3.1 | MSYS2 GCC 15.2.0-8：<https://repo.msys2.org/mingw/sources/mingw-w64-gcc-15.2.0-8.src.tar.zst> |
 | opencv-contrib-python 5.1.0.95（Mac）自帶的 FFmpeg 9.0.2 | `site-packages/cv2/.dylibs/` | LGPL v2.1+ | <https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz>；建置方式見第 5 節補充。Windows 版見上表 |
 
 ### 1a. 監視器 vsync 送格（實驗功能）用的 mpv／libplacebo——**經本專案修改**
@@ -56,15 +56,15 @@ Mac 版「實驗功能 → 監視器：照螢幕更新送格」開啟時，App �
 
 ### 1b. Windows 監視器路 A（mpvhost）用的 libmpv／libplacebo——**經本專案修改**
 
-Windows 全包版另附 `Resources/mon_vsync/`（Windows 監視器預設走這條；找不到或起不來時退回第 1 節的 `mpv.exe` 內嵌視窗）。內容：本專案自己寫的 `mpvhost.exe`（原始碼 `desktop/native/mpvhost/mpvhost.cpp`，Atro 自有程式碼，用 MSVC 建置）、自行重新編譯並套 patch 的 `libmpv-2.dll`，以及它連結的函式庫 DLL。
+Windows 全包版另附 `Resources/mon_vsync/`。內容：本專案自己寫的 `mpvhost.exe`（原始碼 `desktop/native/mpvhost/mpvhost.cpp`，Atro 自有程式碼，用 MSVC 建置；Windows 監視器預設走這條）、自行重新編譯並套 patch 的 `libmpv-2.dll`、同一次建置的 `mpv.exe`（`mpvhost.exe` 起不來時的備援），以及它們連結的函式庫 DLL。
 
 | 元件 | 上游版本 | 本專案的修改 | 授權 |
 |---|---|---|---|
-| mpv（`libmpv-2.dll`） | git master commit `1eab28e7b5adab874dbe3dc5bb3883ec34be3d94`（2026-11-26，與 Mac 同一個 commit） | `mpv-render-present-feedback.patch`（render API 新增 `mpv_render_context_report_presented()`、`MPV_RENDER_FRAME_INFO_VSYNC_DUE`）、`mpv-render-frame-pts.patch`（render API 新增 `MPV_RENDER_PARAM_FRAME_PTS`）；`mpv-gl-osd-reupload.patch`、`libplacebo-rect-texturesize.patch` 是 OpenGL／VideoToolbox 專用，Windows（D3D11）**沒有套** | GPL v2+（保守處理，同第 1 節） |
-| libplacebo（`libplacebo-387.dll`） | v7.387.0（`v7.387.0-6-gc4de47c`，建置當時為 dirty 工作樹，**待確認**確切 commit） | 無本專案 patch（取建置環境 MSYS2 套件版本） | LGPL v2.1+ |
-| 相依 DLL（`avcodec-63`、`avformat-63`、`avfilter-12`、`avutil-61`、`swscale-10`、`swresample-7`、libass、libx264、libx265、libvpx、libdav1d、librubberband、libshaderc、vulkan-1、libwhisper-1、ggml 等） | MSYS2 mingw-w64 套件，未修改 | 無 | 各自授權；FFmpeg 系列在此組合下為 GPL v3，原始碼取得方式同第 1 節 |
+| mpv（`libmpv-2.dll`、`mpv.exe`） | git master commit `1eab28e7b5adab874dbe3dc5bb3883ec34be3d94`（2026-11-26，與 Mac 同一個 commit） | `mpv-render-present-feedback.patch`（render API 新增 `mpv_render_context_report_presented()`、`MPV_RENDER_FRAME_INFO_VSYNC_DUE`）、`mpv-render-frame-pts.patch`（render API 新增 `MPV_RENDER_PARAM_FRAME_PTS`）；`mpv-gl-osd-reupload.patch`、`libplacebo-rect-texturesize.patch` 是 OpenGL／VideoToolbox 專用，Windows（D3D11）**沒有套** | GPL v3（mpv 本身 GPL v2+，連結的 FFmpeg 是 GPL v3） |
+| libplacebo（`libplacebo-387.dll`） | MSYS2 套件 `mingw-w64-ucrt-x86_64-libplacebo 7.387.0-1`（上游 tag `v7.387.0`，commit `275f7dea27924cdd34ab2e6c20e448b6bc4fab65`）；檔案的 SHA-256 跟套件裡的相同 | 無 | LGPL v2.1+ |
+| 相依 DLL（連同上一列共 128 個） | MSYS2 ucrt64 套件，未修改；每個檔的 SHA-256 都跟 MSYS2 官方套件裡的相同 | 無 | 逐檔列在第 3W-2 節；FFmpeg 系列在此組合下為 GPL v3 |
 
-patch 全文在開發倉庫 `desktop/native/monvsync/`，Windows 建置腳本是 `desktop/native/mpvhost/build.bat`（需要 VS 2022 Build Tools 與自編的 libmpv dist）。
+patch 全文在 `desktop/native/monvsync/`；`mpvhost.exe` 的建置腳本是 `desktop/native/mpvhost/build.bat`（需要 VS 2022 Build Tools）。`libmpv-2.dll`、`mpv.exe` 用 MSYS2 UCRT64 的 GCC 16.2.0-7 建置，meson 參數：`--buildtype=release -Dlibmpv=true -Dcplayer=true -Dgpl=true -Dd3d11=enabled -Dlua=luajit -Dtests=false -Dmanpage-build=disabled -Dhtml-build=disabled -Dcaca=disabled -Dsixel=disabled -Dvapoursynth=disabled -Dcdda=disabled -Ddvda=disabled -Ddvdnav=disabled -Dlibbluray=disabled -Djavascript=disabled -Dlibarchive=disabled -Dcplugins=disabled`；另加編譯選項 `-ffile-prefix-map`，把建置資料夾換成固定字串，成品不帶編譯機的路徑（不影響功能）。不含 DVD 讀取與解密（libdvdread、libdvdcss）。建置腳本 `desktop/native/mpvhost/libmpv/build_libmpv_81.sh`，套件版本清單 `msys2_packages.sha256` 在同一個資料夾；兩者也在 Release 的原始碼包裡。0.7.0-83 內附的 SHA-256：`libmpv-2.dll` `1b8ee204d8fb527bd9a331809f00a291185bfab594ceb05ff46fe4d38503a679`、`mpv.exe` `bae4841d846c20e2df24eb1f3f9547a1e3985fb3b17271d5d573316da63942b8`。
 
 ---
 
@@ -75,8 +75,8 @@ patch 全文在開發倉庫 `desktop/native/monvsync/`，Windows 建置腳本是
 | Mac 全包版（`allinone`） | **內附**（`Resources/bundle/bin/ffmpeg`、`ffprobe`、`Resources/bundle/lib/*.dylib`） | 本文件第 3 節全部適用 |
 | Mac 一般版 dmg／zip | 不內附（使用者機器上的 Homebrew `ffmpeg`、`mpv`） | Atro 只在執行時呼叫它們；Electron、Python 套件、模型等其他各節仍適用 |
 | Mac 一般版／全包版：監視器 vsync 實驗功能 | **內附修改過的 `libmpv.2.dylib`、`libplacebo.387.dylib`，以及它們的相依庫（FFmpeg、x264、x265 等，同第 3 節那批）**（`Resources/mon_vsync/`，只在開關開啟時載入） | 見第 1a 節（上游 commit＋五個 patch，patch 全文同資料夾；相依庫清單 `BUNDLED_DEPS.txt`）；一般版 dmg 因此也**內附 GPL 的 FFmpeg／x264／x265 函式庫**，第 1 節原始碼取得與第 3 節授權同樣適用 |
-| Windows 全包版（`allinone`） | **內附** `Resources/mpv/mpv.exe`、`Resources/bundle/bin/ffmpeg.exe`、`ffprobe.exe`（Gyan.dev FFmpeg 9.1 full_build，GPL v3；mpv.exe 來自 shinchiro 建置） | 本文件第 1 節（Windows 原始碼取得）與第 3W 節全部適用；`Resources/licenses/` 與 `Resources/bundle/licenses/ffmpeg/` 附授權全文與建置說明 |
-| Windows 一般安裝檔 | 內附 `mpv.exe`（同上）；ffmpeg 由使用者自行安裝（`winget install Gyan.FFmpeg`，GPLv3），**不隨附** | mpv.exe 的授權與原始碼同第 1 節 |
+| Windows 全包版（`allinone`） | **內附** `Resources/bundle/bin/ffmpeg.exe`、`ffprobe.exe`（Gyan.dev FFmpeg 9.1 essentials_build，GPL v3）、`Resources/mon_vsync/` 的 `mpv.exe`、`libmpv-2.dll` 與相依 DLL（本專案自建，GPL v3） | 第 1 節（Windows 原始碼取得）、第 1b 節與第 3W 節全部適用；`Resources/licenses/` 與 `Resources/bundle/licenses/ffmpeg/` 附授權全文與建置說明 |
+| Windows 一般安裝檔 | 內附 `Resources/mon_vsync/`（同上）；ffmpeg 由使用者自行安裝（`winget install Gyan.FFmpeg`，GPLv3），**不隨附** | mpv 的授權與原始碼同第 1b 節 |
 
 ---
 
@@ -132,19 +132,29 @@ patch 全文在開發倉庫 `desktop/native/monvsync/`，Windows 建置腳本是
 
 ---
 
-## 3W. 全包版（Windows）內附的程式（Resources/bundle、Resources/mpv、Resources/voice_follow）
+## 3W. 全包版（Windows）內附的程式（Resources/bundle、Resources/mon_vsync、Resources/voice_follow）
 
 | 位置 | 內容 | 版本 | 授權 | 授權檔／原始碼 |
 |---|---|---|---|---|
-| `bundle/bin/ffmpeg.exe`、`ffprobe.exe` | FFmpeg（內含 x264、x265、libvpx、dav1d、libass、rubberband 等靜態連結函式庫） | 9.1 full_build（Gyan.dev） | **GPL v3**（各內嵌函式庫另依其授權，清單見 `bundle/licenses/ffmpeg/README.txt`） | `bundle/licenses/ffmpeg/`（LICENSE＋README）、`licenses/ffmpeg/`（GPLv2／v3、LGPL 全文）、原始碼見第 1 節 |
-| `mpv/mpv.exe` | mpv（單一執行檔，相依庫靜態連結） | v0.41.0-1386-g2137d21b2 | **GPL v2+**（enabled features 含 `gpl`，2026-12-10 實查） | `licenses/mpv/`、原始碼見第 1 節 |
-| `bundle/llama/{vulkan,cpu}/`、`bundle/python/` 內的 `msvcp140.dll`、`vcruntime140.dll`、`vcruntime140_1.dll` | Microsoft Visual C++ 2015–2022 執行階段（x64） | 14.40 以上（打包機 System32） | Microsoft Visual Studio 授權條款的「可散發程式碼」（Visual C++ Redistributable 檔案，允許隨應用程式 app-local 散布） | 微軟專有、無原始碼；條款見 <https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files>。0.7.0-71 起附上，乾淨 Windows 不必另裝 VC++ |
+| `bundle/bin/ffmpeg.exe`、`ffprobe.exe` | FFmpeg（內含 x264、x265、libvpx、libass、rubberband 等靜態連結函式庫） | 9.1 essentials_build（Gyan.dev） | **GPL v3**（各內嵌函式庫另依其授權，清單見第 3W-1 節） | `bundle/licenses/ffmpeg/`（LICENSE＋README）、`licenses/ffmpeg/`（GPLv2／v3、LGPL 全文）、`licenses/windows/ffmpeg/`；原始碼見第 1 節 |
+| `mon_vsync/` | `libmpv-2.dll`、`mpv.exe`（mpv）、`mpvhost.exe`（Atro）與 128 個相依 DLL | 見第 1b 節 | mpv 組合 **GPL v3**；相依 DLL 逐檔見第 3W-2 節 | `licenses/mpv/`、`licenses/windows/mon_vsync/`、原始碼見第 1b 節 |
+| `d3dcompiler_47.dll`（安裝資料夾最上層） | Microsoft Direct3D HLSL Compiler，由 Electron 45.5.0 官方發行檔附上 | 10.0.28000.2270 | **微軟專有**，不屬於 Atro 的 GPLv3 授權範圍；只有二進位、沒有原始碼。未修改（跟官方 `electron-v45.5.0-win32-x64.zip` 裡的檔逐位元組相同） | 微軟把這個檔名列在 Windows SDK 的可散發檔案清單（REDIST）：<https://learn.microsoft.com/legal/windows-sdk/redist>，條款是同一份 SDK 授權的「Distributable Code」一節：<https://learn.microsoft.com/legal/windows-sdk/license>。Electron 的發行檔沒有另附這個檔的條款；我們沒有查到 Electron 說明它取自哪一版 SDK |
+| `elevate.exe` | elevate（electron-builder 的安裝程式附的小工具） | 1.0，(c) 2007 Johannes Passing | MIT | `licenses/windows/elevate/`；<https://github.com/jpassing/elevate> |
+| `app.asar.unpacked/node_modules/@lydell/node-pty-win32-x64/…/conpty/` | `conpty.dll`、`OpenConsole.exe`（Microsoft Windows Terminal，node-pty 附的） | 1.25.2603.03002 | MIT | `licenses/windows/microsoft-terminal/`；<https://github.com/microsoft/terminal> |
+| `bundle/python/Lib/site-packages/_sounddevice_data/portaudio-binaries/` | PortAudio（`libportaudio*.dll`、`libportaudio.dylib`，Python 套件 sounddevice 0.5.6 附的） | 19.7.0 | MIT | `licenses/windows/portaudio/LICENSE.txt`；<https://github.com/PortAudio/portaudio/tree/v19.7.0>；建置：<https://github.com/spatialaudio/portaudio-binaries> |
+| 同上，`libportaudio*-asio.dll` | PortAudio ＋ Steinberg ASIO SDK | PortAudio 19.7.0；2025-11-14 建置，ASIO SDK 確切版次上游沒有記載 | ASIO SDK 可選 Steinberg ASIO 專有授權或 GPL v3，**Atro 依 GPL v3 散布** | `licenses/windows/portaudio/ASIO_SDK_LICENSE.txt`、`licenses/GNU/gpl-3.0.txt`；<https://www.steinberg.net/asiosdk>。ASIO 是 Steinberg Media Technologies GmbH 的商標 |
+| `bundle/llama/{vulkan,cpu}/`、`bundle/python/` 內的 `msvcp140.dll`、`vcruntime140.dll`、`vcruntime140_1.dll`；`bundle/python/` 另有 `msvcp140_1.dll`；`bundle/python/Lib/site-packages/numpy.libs/` 的 `msvcp140-*.dll`（numpy 官方套件附的） | Microsoft Visual C++ 2015–2022 執行階段（x64） | 14.40 以上（打包機 System32）；numpy 那份由套件帶來，版本以實際內附的檔為準 | Microsoft Visual Studio 授權條款的「可散發程式碼」（Visual C++ Redistributable 檔案，允許隨應用程式 app-local 散布） | 微軟專有、無原始碼；條款見 <https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files>。0.7.0-71 起附上，乾淨 Windows 不必另裝 VC++ |
 | `bundle/python/` | CPython 3.12.8 embeddable＋site-packages（numpy、pillow、scipy、huggingface_hub、opencv-contrib-python、mediapipe 及其相依） | 3.12.8 | PSF License；套件授權見第 5 節（Windows wheel 的實際版本與授權檔在 `bundle/python/Lib/site-packages/*.dist-info`） | <https://www.python.org/downloads/release/python-3128/>；套件原始碼＝各套件的 PyPI／GitHub |
+| `bundle/python/Lib/site-packages/cv2/cv2.pyd` 裡面 | Intel IPP ICV（Intel Integrated Performance Primitives 的電腦視覺子集），由 OpenCV 官方 Windows 套件靜態連結 | 2026.1.0（`cv2.pyd` 內的建置資訊） | **Intel 專有**，不屬於 Atro 的 GPLv3 授權範圍；只提供二進位、沒有原始碼，可以原樣散布，禁止反向工程、反編譯、反組譯和修改 | 見下方「OpenCV 內含的 Intel IPP」 |
 | `bundle/llama/vulkan`、`cpu` | llama.cpp 官方預編譯 | b12726 | MIT；libomp＝Apache-2.0 with LLVM Exception | `bundle/llama/LICENSE-llama.cpp.txt`、各資料夾 `LICENSE-LLVM-OpenMP` |
 | `voice_follow/` | sherpa-onnx-node（win-x64）＋小模型 small-ctc-zh-int8 | 2.0.3 | Apache-2.0 | <https://github.com/k2-fsa/sherpa-onnx> |
 | `models/` | YuNet／SFace（OpenCV Zoo）、MediaPipe 模型 | 見第 6 節 | MIT／Apache-2.0 | 見第 6 節 |
 
-Windows 全包版另在 Python site-packages 內附語音辨識 faster-whisper 1.2.1 與相依套件 ctranslate2、onnxruntime、tokenizers、av（含 FFmpeg 函式庫）、protobuf，以及 pip（授權檔在各套件的 `*.dist-info`）。
+**OpenCV 內含的 Intel IPP**：Windows 版的 OpenCV（opencv-contrib-python 5.1.0.95 官方套件，未經本專案修改）靜態連結了 Intel IPP ICV 2026.1.0。著作權聲明與條款（Intel Simplified Software License，2022 年 10 月版）在 `bundle/python/Lib/site-packages/cv2/LICENSE-3RD-PARTY.txt` 和 `opencv_contrib_python-5.1.0.95.dist-info/LICENSE-3RD-PARTY.txt`。OpenCV 附的那份條款，標題寫的是「Intel IPP 2021 Update 10」；我們沒有查到 2026.1.0 專屬的條款，所以不能確認兩者相同。Copyright (C) 1997 Intel Corporation。
+
+*Intel IPP inside OpenCV*: the OpenCV build for Windows (the official opencv-contrib-python 5.1.0.95 package, not modified by this project) statically links Intel IPP ICV 2026.1.0 into `cv2.pyd`. It is proprietary Intel software, is not covered by Atro's GPLv3 license, and comes in binary form only. It may be redistributed unmodified. Reverse engineering, decompilation, disassembly and modification are not permitted. The copyright notice and terms are in the two `LICENSE-3RD-PARTY.txt` files named above. The terms that OpenCV ships are headed "Intel IPP 2021 Update 10". We found no terms specific to 2026.1.0, so we cannot confirm that they are the same.
+
+Windows 全包版的 Python site-packages 另附下列套件：PyYAML（MIT）、tqdm（MPL-2.0／MIT）、protobuf 7.36.2（BSD-3-Clause）與 pip（MIT），授權檔在各套件的 `*.dist-info`；onnxruntime（MIT），授權檔在套件資料夾 `onnxruntime/LICENSE` 與 `onnxruntime/ThirdPartyNotices.txt`；tokenizers（Apache-2.0），套件沒有附授權檔，全文在 `licenses/python/tokenizers-0.23.3/`。**不附語音辨識本體** faster-whisper 1.2.1、ctranslate2 4.9.1、av 16.1.0（含 FFmpeg 函式庫，GPL）：第一次做逐字稿時由使用者同意條款後，從 PyPI 下載到使用者資料夾（版本與 SHA-256 固定在 `core/models.json` 的 `asr-runtime-win`）。
 
 **Windows 全包版 Python 套件的實際版本（winmon，2026-12-04 逐一對過 `bundle/python/Lib/site-packages/*.dist-info`）**：第 5 節表格的版本是 Mac 全包版的；Windows wheel 有下列幾個版本不同（授權不變，授權檔在各 `*.dist-info`；表上沒列的套件版本與第 5 節相同）。
 
@@ -163,19 +173,201 @@ Windows 全包版另在 Python site-packages 內附語音辨識 faster-whisper 1
 | contourpy | 1.3.3 | 1.4.0 |
 | colorama（Windows 專用，BSD-3-Clause） | 0.4.6 | （Mac 沒有） |
 
-固定版本的項目（`desktop/build/bundle_win.json`）：pip 26.3、faster-whisper 1.2.1、ctranslate2 4.9.1、av 16.1.0；numpy、pillow、scipy、huggingface_hub、opencv-contrib-python、mediapipe 在組裝時抓當時最新的 wheel，所以**以每一包安裝檔實際內附的 `*.dist-info` 為準**；faster-whisper 的其他相依（onnxruntime、tokenizers）版本也是組裝當時解出來的，上表與本段沒有逐版列出，這幾個要等下一次實際打包後再核對（待確認）。
+固定版本的項目（`desktop/build/bundle_win.json`）：pip 26.3、onnxruntime 1.32.0、tokenizers 0.23.3、PyYAML 6.0.4；numpy、pillow、scipy、huggingface_hub、opencv-contrib-python、mediapipe 在組裝時抓當時最新的 wheel，所以**以每一包安裝檔實際內附的 `*.dist-info` 為準**。
 
-Windows 全包版**不內附**：Whisper 的 CUDA 執行庫（cublas／cudnn）、CUDA 版 llama.cpp（系統設定另下載）、看圖模型（第一次用到時下載）。ctranslate2 4.9.1 官方套件附的 `cudnn64_9.dll` 在打包時拿掉：該套件的官方建置沒有啟用 cuDNN（`WITH_CUDNN=OFF`），`ctranslate2.dll` 也沒有引用它。
+Windows 全包版**不內附**：語音辨識本體（見上）、Whisper 的 CUDA 執行庫（有 NVIDIA 顯示卡、使用者同意才從 PyPI 下載 `nvidia-cublas-cu12` 12.9.2.10；cuDNN 不下載）、CUDA 版 llama.cpp（系統設定另下載）、看圖模型（第一次用到時下載）。ctranslate2 4.9.1 官方套件附的 `cudnn64_9.dll` 在解開時拿掉：該套件的官方建置沒有啟用 cuDNN（`WITH_CUDNN=OFF`），`ctranslate2.dll` 也沒有引用它。
 
-### Windows 版內含的專有元件
+### 3W-1. `ffmpeg.exe`、`ffprobe.exe` 靜態連結的函式庫
 
-下列元件只在 Windows 全包版裡，是各公司的專有軟體。它們**不屬於 Atro 的 GPLv3 授權範圍，也沒有原始碼**，各依自己的授權條款（`licenses/` 安裝後在 `resources/licenses/`，在原始碼倉庫是 `desktop/build/licenses/`）：
+版本取自建置者附的 README（`bundle/licenses/ffmpeg/README.txt`）；標「字串」的取自執行檔內的版本字串。授權全文在 `licenses/windows/ffmpeg/<元件>/`。不含 libdvdcss、libdvdread、libdvdnav。
+
+| 元件 | 版本 | 授權 |
+|---|---|---|
+| amf-headers | 1.5.3-1 | MIT |
+| aom | v3.15.3-196-ge0425ecc02 | BSD-2-Clause（另附專利授權） |
+| avisynth+ | v3.7.6-82-gb5ec8855 | GPL-2.0-or-later（只用標頭檔，另有連結例外） |
+| cairo | 1.18.6-9-g07adef44b | LGPL-2.1 或 MPL-1.1 |
+| curl | curl-8_23_0-379-g9637d6b844 | curl（MIT 類） |
+| ffnvcodec | n13.1.15.0-4-gf205307 | MIT（只用標頭檔） |
+| freetype | VER-2-15-0-30-gdbb00e52 | FTL 或 GPL-2.0 |
+| fribidi | v1.0.18 | LGPL-2.1-or-later |
+| game-music-emu | 0.6.3-250-g8238afd | LGPL-2.1-or-later |
+| gsm | 1.0.24-1 | TU Berlin（寬鬆） |
+| harfbuzz | 15.1.0-143-g7621b1cf | MIT（Old MIT） |
+| lame | 4.0-1 | LGPL-2.0-or-later |
+| libass | 0.17.5-25-g21b5a54 | ISC |
+| libssh | 0.12.2-1 | LGPL-2.1-or-later |
+| libvo-amrwbenc | v0.1.3-7-g884dd24 | Apache-2.0 |
+| libvpl | v2.17.0-2-g412c5cf | MIT |
+| libwebp | v1.6.0-398-g7c382bd | BSD-3-Clause |
+| openal-soft | 255a0e2785 | LGPL-2.0-or-later（部分 BSD-3-Clause） |
+| opencore-amr | 0.1.6-1 | Apache-2.0 |
+| openjpeg2 | 2.5.4-2 | BSD-2-Clause |
+| openmpt | libopenmpt-0.2.6774-beta20-11233-g8ec17a9c | BSD-3-Clause |
+| opus | v1.6.1-101-g0145a624 | BSD-3-Clause |
+| rubberband | v4.0.0-2-ge4296ac | GPL-2.0-or-later |
+| SDL | release-3.4.0-1837-gfda4ece27 | Zlib |
+| speex | Speex-1.2.1-58-g09b569d | BSD-3-Clause |
+| srt | v1.5.7-25-g80e0bc4 | MPL-2.0 |
+| theora | v1.2.0alpha1-224-g28fd5ec | BSD-3-Clause |
+| vaapi | 2.11.0.pre1-281-gf052e984 | MIT |
+| vapoursynth | R82-2-gdfe97e09 | LGPL-2.1-or-later |
+| vidstab | v1.1.0-291-ge2445c4 | GPL-2.0-or-later |
+| vmaf | v3.2.1-71-ga6ed0f1 | BSD-2-Clause-Patent |
+| vorbis | v1.3.7-37-g1b75110b | BSD-3-Clause |
+| vpx | v1.17.0-100-ge019cffb8 | BSD-3-Clause |
+| x264 | 0.165.3223 | GPL-2.0-or-later |
+| x265 | 4.3-107-g0aa41217 | GPL-2.0-or-later |
+| xvidcore | 1.3.7-5 | GPL-2.0-or-later |
+| zeromq | 4.3.5-5 | MPL-2.0 |
+| zimg | release-3.0.6-253-g67e0603 | WTFPL |
+| gmp | 6.3.0（字串） | LGPL-3.0-or-later 或 GPL-2.0-or-later |
+| gnutls | 3.8.13（字串） | LGPL-2.1-or-later（部分 GPL-3.0-or-later） |
+| libsodium | 1.0.22（字串） | ISC |
+| libunibreak | 5.1（字串） | Zlib |
+| nettle | 4.0（字串） | LGPL-3.0-or-later 或 GPL-2.0-or-later |
+| openssl | 3.6.3（字串）、3.6.5（字串） | Apache-2.0 |
+| pixman | 0.44.2（字串） | MIT |
+| zlib | 1.3.2（字串） | Zlib |
+
+另含 brotli、bzip2、expat 2.10.0、fontconfig、libiconv、libidn2、libogg、libpng、libpsl、libtasn1、libunistring、libxml2、mpg123 1.33.7、nghttp2、xz、zstd 等間接相依，授權同第 3W-2 節同名元件，全文在 `licenses/windows/mon_vsync/<元件>/`。README 沒有列它們的版本；libiconv、libidn2、libpng、libtasn1 的版本是依建置日期推定，見原始碼包的 `SOURCE_PACK_README.md`。
+
+### 3W-2. `mon_vsync/` 的相依 DLL
+
+全部來自 MSYS2 ucrt64 官方套件，未修改，每個檔的 SHA-256 都跟套件裡的相同。授權欄是套件標示的 SPDX 或名稱；全文在 `licenses/windows/mon_vsync/<元件>/`。原始碼：`https://repo.msys2.org/mingw/sources/` 加上最後一欄的檔名，Release 的原始碼包也附同一份。
+
+| 元件 | 版本 | DLL | 授權 | 原始碼檔名 |
+|---|---|---|---|---|
+| aom | 3.15.3-1 | `libaom.dll` | BSD-2-Clause | `mingw-w64-aom-3.15.3-1.src.tar.zst` |
+| brotli | 1.2.1-1 | `libbrotlicommon.dll`、`libbrotlidec.dll`、`libbrotlienc.dll` | MIT | `mingw-w64-brotli-1.2.1-1.src.tar.zst` |
+| bzip2 | 1.0.8-4 | `libbz2-1.dll` | bzip2（BSD 類） | `mingw-w64-bzip2-1.0.8-4.src.tar.zst` |
+| cairo | 1.18.6-2 | `libcairo-2.dll`、`libcairo-gobject-2.dll` | LGPL-2.1-or-later OR MPL-1.1 | `mingw-w64-cairo-1.18.6-2.src.tar.zst` |
+| curl | 8.23.0-3 | `libcurl-4.dll` | MIT | `mingw-w64-curl-8.23.0-3.src.tar.zst` |
+| dav1d | 1.5.5-1 | `libdav1d-7.dll` | BSD-2-Clause | `mingw-w64-dav1d-1.5.5-1.src.tar.zst` |
+| expat | 2.11.0-1 | `libexpat-1.dll` | MIT | `mingw-w64-expat-2.11.0-1.src.tar.zst` |
+| ffmpeg | 9.1-1 | `avcodec-63.dll`、`avdevice-63.dll`、`avfilter-12.dll`、`avformat-63.dll`、`avutil-61.dll`、`swresample-7.dll`、`swscale-10.dll` | GPL-3.0-or-later | `mingw-w64-ffmpeg-9.1-1.src.tar.zst` |
+| fftw | 3.3.11-2 | `libfftw3-3.dll` | GPL-2.0-or-later | `mingw-w64-fftw-3.3.11-2.src.tar.zst` |
+| fontconfig | 2.18.4-1 | `libfontconfig-1.dll` | MIT 類（HPND 變體） | `mingw-w64-fontconfig-2.18.4-1.src.tar.zst` |
+| freetype | 2.15.0-1 | `libfreetype-6.dll` | GPL-2.0-or-later OR FTL | `mingw-w64-freetype-2.15.0-1.src.tar.zst` |
+| fribidi | 1.0.18-1 | `libfribidi-0.dll` | LGPL-2.1-or-later | `mingw-w64-fribidi-1.0.18-1.src.tar.zst` |
+| gdk-pixbuf2 | 2.44.8-1 | `libgdk_pixbuf-2.0-0.dll` | LGPL-2.1-or-later | `mingw-w64-gdk-pixbuf2-2.44.8-1.src.tar.zst` |
+| gettext-runtime | 1.0-1 | `libintl-8.dll` | GPL-3.0-or-later AND LGPL-2.1-or-later | `mingw-w64-gettext-1.0-1.src.tar.zst` |
+| ggml | 1.0.0-1 | `ggml-1.dll`、`ggml-base-1.dll` | MIT | `mingw-w64-ggml-1.0.0-1.src.tar.zst` |
+| glib2 | 2.90.2-1 | `libgio-2.0-0.dll`、`libglib-2.0-0.dll`、`libgmodule-2.0-0.dll`、`libgobject-2.0-0.dll` | LGPL-2.1-or-later | `mingw-w64-glib2-2.90.2-1.src.tar.zst` |
+| gmp | 6.3.0-2 | `libgmp-10.dll` | LGPL-3.0-or-later 或 GPL-2.0-or-later | `mingw-w64-gmp-6.3.0-2.src.tar.zst` |
+| gnutls | 3.8.14-1 | `libgnutls-30.dll` | GPL-3.0-or-later；LGPL-2.1-or-later | `mingw-w64-gnutls-3.8.14-1.src.tar.zst` |
+| graphite2 | 1.3.15-1 | `libgraphite2.dll` | LGPL-2.1-or-later | `mingw-w64-graphite2-1.3.15-1.src.tar.zst` |
+| gsm | 1.0.24-1 | `libgsm.dll` | TU Berlin（寬鬆） | `mingw-w64-gsm-1.0.24-1.src.tar.zst` |
+| harfbuzz | 15.2.0-1 | `libharfbuzz-0.dll` | MIT | `mingw-w64-harfbuzz-15.2.0-1.src.tar.zst` |
+| highway | 1.4.0-3 | `libhwy.dll` | Apache-2.0 | `mingw-w64-highway-1.4.0-3.src.tar.zst` |
+| jbigkit | 2.1-6 | `libjbig-0.dll` | GPL-2.0-or-later | `mingw-w64-jbigkit-2.1-6.src.tar.zst` |
+| lame | 4.0-1 | `libmp3lame-0.dll` | LGPL-2.1-or-later | `mingw-w64-lame-4.0-1.src.tar.zst` |
+| lcms2 | 2.20-1 | `liblcms2-2.dll` | MIT AND GPL-3.0-or-later | `mingw-w64-lcms2-2.20-1.src.tar.zst` |
+| lerc | 4.1.1-1 | `libLerc.dll` | Apache-2.0 | `mingw-w64-lerc-4.1.1-1.src.tar.zst` |
+| libass | 0.17.5-1 | `libass-9.dll` | ISC | `mingw-w64-libass-0.17.5-1.src.tar.zst` |
+| libbluray | 1.5.0-1 | `libbluray-4.dll` | LGPL-2.1-or-later | `mingw-w64-libbluray-1.5.0-1.src.tar.zst` |
+| libcaca | 0.99.beta20-8 | `libcaca-0.dll` | LGPL-2.1-or-later | `mingw-w64-libcaca-0.99.beta20-8.src.tar.zst` |
+| libdatrie | 0.2.14-1 | `libdatrie-1.dll` | LGPL-2.1-or-later | `mingw-w64-libdatrie-0.2.14-1.src.tar.zst` |
+| libdeflate | 1.26-1 | `libdeflate.dll` | MIT | `mingw-w64-libdeflate-1.26-1.src.tar.zst` |
+| libdovi | 3.4.0-1 | `libdovi.dll` | MIT | `mingw-w64-libdovi-3.4.0-1.src.tar.zst` |
+| libffi | 3.8.2-1 | `libffi-8.dll` | MIT | `mingw-w64-libffi-3.8.2-1.src.tar.zst` |
+| libgcc | 16.2.0-7 | `libgcc_s_seh-1.dll` | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | `mingw-w64-gcc-16.2.0-7.src.tar.zst` |
+| libgme | 0.6.5-3 | `libgme.dll` | LGPL-2.1-or-later | `mingw-w64-libgme-0.6.5-3.src.tar.zst` |
+| libgomp | 16.2.0-7 | `libgomp-1.dll` | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | `mingw-w64-gcc-16.2.0-7.src.tar.zst` |
+| libiconv | 1.19.1-1 | `libiconv-2.dll` | LGPL-2.1-or-later；documentation:GPL-3.0-or-later | `mingw-w64-libiconv-1.19.1-1.src.tar.zst` |
+| libidn2 | 2.3.8-5 | `libidn2-0.dll` | GPL-2.0-or-later；LGPL-3.0-or-later | `mingw-w64-libidn2-2.3.8-5.src.tar.zst` |
+| libjpeg-turbo | 3.2.1-1 | `libjpeg-8.dll` | IJG／BSD-3-Clause／Zlib | `mingw-w64-libjpeg-turbo-3.2.1-1.src.tar.zst` |
+| libjxl | 0.13.0-1 | `libjxl.dll`、`libjxl_cms.dll`、`libjxl_threads.dll` | BSD-3-Clause | `mingw-w64-libjxl-0.13.0-1.src.tar.zst` |
+| liblc3 | 1.1.3-1 | `liblc3-1.dll` | Apache-2.0 | `mingw-w64-liblc3-1.1.3-1.src.tar.zst` |
+| libmodplug | 0.8.9.2-1 | `libmodplug-1.dll` | 公共領域 | `mingw-w64-libmodplug-0.8.9.2-1.src.tar.zst` |
+| libogg | 1.3.6-1 | `libogg-0.dll` | BSD-3-Clause | `mingw-w64-libogg-1.3.6-1.src.tar.zst` |
+| libplacebo | 7.387.0-1 | `libplacebo-387.dll` | LGPL-2.1-or-later | `mingw-w64-libplacebo-7.387.0-1.src.tar.zst` |
+| libpng | 1.6.59-2 | `libpng16-16.dll` | libpng | `mingw-w64-libpng-1.6.59-2.src.tar.zst` |
+| libpsl | 0.21.5-3 | `libpsl-5.dll` | MIT | `mingw-w64-libpsl-0.21.5-3.src.tar.zst` |
+| librsvg | 2.63.4-1 | `librsvg-2-2.dll` | LGPL-2.1-or-later | `mingw-w64-librsvg-2.63.4-1.src.tar.zst` |
+| libsamplerate | 0.2.2-1 | `libsamplerate-0.dll` | BSD-2-Clause | `mingw-w64-libsamplerate-0.2.2-1.src.tar.zst` |
+| libsoxr | 0.1.3-6 | `libsoxr.dll` | LGPL-2.1-or-later | `mingw-w64-libsoxr-0.1.3-6.src.tar.zst` |
+| libssh | 0.12.2-2 | `libssh.dll` | LGPL-2.1-or-later | `mingw-w64-libssh-0.12.2-2.src.tar.zst` |
+| libssh2 | 1.11.1-4 | `libssh2-1.dll` | BSD-3-Clause | `mingw-w64-libssh2-1.11.1-4.src.tar.zst` |
+| libstdc++ | 16.2.0-7 | `libstdc++-6.dll` | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | `mingw-w64-gcc-16.2.0-7.src.tar.zst` |
+| libtasn1 | 4.21.0-2 | `libtasn1-6.dll` | GPL-3.0-or-later AND LGPL-2.1-or-later | `mingw-w64-libtasn1-4.21.0-2.src.tar.zst` |
+| libthai | 0.1.30-1 | `libthai-0.dll` | LGPL-2.1-or-later | `mingw-w64-libthai-0.1.30-1.src.tar.zst` |
+| libtheora | 1.2.0-2 | `libtheoradec-2.dll`、`libtheoraenc-2.dll` | BSD-3-Clause | `mingw-w64-libtheora-1.2.0-2.src.tar.zst` |
+| libtiff | 4.7.2-2 | `libtiff-6.dll` | MIT | `mingw-w64-libtiff-4.7.2-2.src.tar.zst` |
+| libunibreak | 7.0-1 | `libunibreak-7.dll` | Zlib | `mingw-w64-libunibreak-7.0-1.src.tar.zst` |
+| libunistring | 1.5-1 | `libunistring-5.dll` | LGPL-3.0-or-later OR GPL-3.0-or-later | `mingw-w64-libunistring-1.5-1.src.tar.zst` |
+| libva | 2.24.1-1 | `libva.dll`、`libva_win32.dll` | MIT | `mingw-w64-libva-2.24.1-1.src.tar.zst` |
+| libvorbis | 1.3.7-3 | `libvorbis-0.dll`、`libvorbisenc-2.dll` | BSD-3-Clause | `mingw-w64-libvorbis-1.3.7-3.src.tar.zst` |
+| libvpl | 2.17.0-1 | `libvpl-2.dll` | MIT | `mingw-w64-libvpl-2.17.0-1.src.tar.zst` |
+| libvpx | 1.17.0-1 | `libvpx-1.dll` | BSD-3-Clause | `mingw-w64-libvpx-1.17.0-1.src.tar.zst` |
+| libwebp | 1.6.0-1 | `libsharpyuv-0.dll`、`libwebp-7.dll`、`libwebpmux-3.dll` | BSD-3-Clause | `mingw-w64-libwebp-1.6.0-1.src.tar.zst` |
+| libwinpthread | 14.0.0.r598.ge3d18511f-1 | `libwinpthread-1.dll` | MIT AND BSD-3-Clause | `mingw-w64-winpthreads-14.0.0.r598.ge3d18511f-1.src.tar.zst` |
+| libx264 | 0.165.r3222.b35605a-3 | `libx264-165.dll` | GPL-2.0-or-later | `mingw-w64-x264-0.165.r3222.b35605a-3.src.tar.zst` |
+| libxml2 | 2.15.4-3 | `libxml2-16.dll` | MIT | `mingw-w64-libxml2-2.15.4-3.src.tar.zst` |
+| luajit | 2.1.1793275035-1 | `lua51.dll` | MIT | `mingw-w64-luajit-2.1.1793275035-1.src.tar.zst` |
+| mpg123 | 1.33.7-2 | `libmpg123-0.dll` | LGPL-2.1-or-later | `mingw-w64-mpg123-1.33.7-2.src.tar.zst` |
+| nettle | 4.0-1 | `libhogweed-7.dll`、`libnettle-9.dll` | GPL-2.0-or-later；LGPL-3.0-or-later | `mingw-w64-nettle-4.0-1.src.tar.zst` |
+| nghttp2 | 1.71.0-1 | `libnghttp2-14.dll` | MIT | `mingw-w64-nghttp2-1.71.0-1.src.tar.zst` |
+| nghttp3 | 1.19.0-1 | `libnghttp3-9.dll` | MIT | `mingw-w64-nghttp3-1.19.0-1.src.tar.zst` |
+| ngtcp2 | 1.26.0-3 | `libngtcp2-16.dll`、`libngtcp2_crypto_ossl-0.dll` | MIT | `mingw-w64-ngtcp2-1.26.0-3.src.tar.zst` |
+| openal | 1.25.2-1 | `libopenal-1.dll` | GPL-2.0-or-later | `mingw-w64-openal-1.25.2-1.src.tar.zst` |
+| opencore-amr | 0.1.6-1 | `libopencore-amrnb-0.dll`、`libopencore-amrwb-0.dll` | Apache-2.0 | `mingw-w64-opencore-amr-0.1.6-1.src.tar.zst` |
+| openjpeg2 | 2.5.4-2 | `libopenjp2-7.dll` | BSD-2-Clause | `mingw-w64-openjpeg2-2.5.4-2.src.tar.zst` |
+| openssl | 4.1.0-1 | `libcrypto-4-x64.dll`、`libssl-4-x64.dll` | Apache-2.0 | `mingw-w64-openssl-4.1.0-1.src.tar.zst` |
+| opus | 1.6.1-2 | `libopus-0.dll` | BSD-3-Clause | `mingw-w64-opus-1.6.1-2.src.tar.zst` |
+| p11-kit | 0.26.6-1 | `libp11-kit-0.dll` | BSD-3-Clause | `mingw-w64-p11-kit-0.26.6-1.src.tar.zst` |
+| pango | 1.58.2-1 | `libpango-1.0-0.dll`、`libpangocairo-1.0-0.dll`、`libpangoft2-1.0-0.dll`、`libpangowin32-1.0-0.dll` | LGPL-2.1 | `mingw-w64-pango-1.58.2-1.src.tar.zst` |
+| pcre2 | 10.49-2 | `libpcre2-8-0.dll` | BSD-3-Clause | `mingw-w64-pcre2-10.49-2.src.tar.zst` |
+| pixman | 0.46.4-3 | `libpixman-1-0.dll` | MIT | `mingw-w64-pixman-0.46.4-3.src.tar.zst` |
+| rav1e | 0.8.1-1 | `librav1e.dll` | BSD-2-Clause | `mingw-w64-rav1e-0.8.1-1.src.tar.zst` |
+| rtmpdump | 2.6-2 | `librtmp-1.dll` | GPL-2.0-or-later；LGPL-2.1-or-later | `mingw-w64-rtmpdump-2.6-2.src.tar.zst` |
+| rubberband | 4.0.0-1 | `librubberband-3.dll` | GPL-2.0-or-later | `mingw-w64-rubberband-4.0.0-1.src.tar.zst` |
+| shaderc | 2026.4-1 | `libshaderc_shared.dll` | Apache-2.0 | `mingw-w64-shaderc-2026.4-1.src.tar.zst` |
+| speex | 1.2.1-1 | `libspeex-1.dll` | BSD-3-Clause | `mingw-w64-speex-1.2.1-1.src.tar.zst` |
+| spirv-cross | 1~1.4.363.0-1 | `libspirv-cross-c-shared.dll` | Apache-2.0 | `mingw-w64-spirv-cross-1~1.4.363.0-1.src.tar.zst` |
+| srt | 1.5.7-2 | `libsrt.dll` | MPL-2.0 | `mingw-w64-srt-1.5.7-2.src.tar.zst` |
+| svt-av1 | 4.3.0-1 | `libSvtAv1Enc-4.dll` | BSD-3-Clause-Clear | `mingw-w64-svt-av1-4.3.0-1.src.tar.zst` |
+| uchardet | 0.0.8-2 | `libuchardet.dll` | MPL-1.1 | `mingw-w64-uchardet-0.0.8-2.src.tar.zst` |
+| vid.stab | 1.1.2-1 | `libvidstab.dll` | GPL-2.0-or-later | `mingw-w64-vid.stab-1.1.2-1.src.tar.zst` |
+| vulkan-loader | 1~1.4.363.0-1 | `vulkan-1.dll` | Apache-2.0 | `mingw-w64-vulkan-loader-1~1.4.363.0-1.src.tar.zst` |
+| whisper.cpp | 1~1.9.5.r334.g5922450fb-1 | `libwhisper-1.dll` | MIT | `mingw-w64-whisper.cpp-1~1.9.5.r334.g5922450fb-1.src.tar.zst` |
+| x265 | 4.3-1 | `libx265-217.dll` | GPL-2.0-or-later | `mingw-w64-x265-4.3-1.src.tar.zst` |
+| xvidcore | 1.3.7-5 | `xvidcore.dll` | GPL-2.0-or-later | `mingw-w64-xvidcore-1.3.7-5.src.tar.zst` |
+| xz | 5.8.4-1 | `liblzma-5.dll` | 0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later | `mingw-w64-xz-5.8.4-1.src.tar.zst` |
+| zimg | 3.0.6-3 | `libzimg-2.dll` | WTFPL | `mingw-w64-zimg-3.0.6-3.src.tar.zst` |
+| zlib | 1.4-2 | `libz-1.dll`、`zlib1.dll` | Zlib | `mingw-w64-zlib-1.4-2.src.tar.zst` |
+| zstd | 1.6.0-1 | `libzstd.dll` | BSD-3-Clause OR GPL-2.0-or-later | `mingw-w64-zstd-1.6.0-1.src.tar.zst` |
+| zvbi | 0.2.46-1 | `libzvbi-0.dll` | GPL-2.0-or-later AND BSD-2-Clause AND LGPL-2.1-or-later AND MIT | `mingw-w64-zvbi-0.2.46-1.src.tar.zst` |
+
+`mon_vsync/` 的 `librsvg`、`rav1e`、`libdovi` 是 Rust 程式，連結的 crate 依各自授權（多為 MIT、Apache-2.0，librsvg 另有 MPL-2.0），清單在原始碼的 `Cargo.lock`。
+
+### 3W-3. 安裝程式與解除安裝程式（NSIS）
+
+下面這些檔包在安裝程式裡，安裝時才暫時解開，不在 Atro 的程式資料夾。除了 `nsis7z.dll`，其餘外掛也包在解除安裝程式 `Uninstall Atro.exe` 裡。檔案都由打包工具 electron-builder 附上，Atro 沒有修改。
+
+| 檔案 | 內容與版本 | 授權 | 原始碼 |
+|---|---|---|---|
+| 安裝程式與解除安裝程式的外殼 | NSIS，electron-builder 的 nsis-3.0.4.1 | zlib/libpng | 原始碼包附最接近的官方版本 NSIS 3.04（推定）；<https://nsis.sourceforge.io> |
+| `System.dll`、`nsDialogs.dll`、`nsExec.dll` | NSIS 3.04 的外掛 | zlib/libpng | 同上 |
+| `StdUtils.dll` | StdUtils 1.14（檔案版本 1.1.4.0） | **LGPL v2.1 或以上** | 原始碼包；<https://github.com/lordmulder/stdutils> |
+| `nsis7z.dll` | Nsis7z 19.00（以 7-Zip 19.00 為基礎） | **LGPL v2.1 或以上**；7-Zip 的 Rar 相關檔另有 unRAR 限制 | 原始碼包（外掛和 7-Zip 19.00 兩份）；<https://nsis.sourceforge.io/Nsis7z_plug-in> |
+| `UAC.dll` | UAC 0.2.4c | zlib/libpng | 原始碼包 |
+| `WinShell.dll` | 官網標 20121005，作者 Anders | 官網只標「Freeware」，**查不到授權全文** | **查不到原始碼**；<https://nsis.sourceforge.io/WinShell_plug-in> |
+
+LGPL v2.1 全文在 `licenses/ffmpeg/COPYING.LGPLv2.1`。原始碼在 Release 的 Windows 第三方原始碼包 `1-main` 的 `sources/nsis/`、`sources/nsis-plugins/`。
+
+*Installer and uninstaller (NSIS)*: these files are part of the installer and are not in Atro's program folder; all of the plug-ins except `nsis7z.dll` are also inside `Uninstall Atro.exe`. StdUtils and Nsis7z are under the LGPL v2.1 or later, and their source is in the Windows third-party source pack. `WinShell.dll` is labeled only "Freeware" on its official page; we could not find its full license text or source.
+
+### Windows 版語音辨識用到的專有元件（不在安裝檔裡）
+
+下列元件是各公司的專有軟體，第一次做逐字稿時由使用者同意條款後才下載。它們**不屬於 Atro 的 GPLv3 授權範圍，也沒有原始碼**，各依自己的授權條款（`licenses/` 安裝後在 `resources/licenses/`，在原始碼倉庫是 `desktop/build/licenses/`）：
 
 | 元件 | 在哪裡 | 授權全文 |
 |---|---|---|
 | Intel OpenMP Runtime 2025.3.0 | `libiomp5md.dll`（ctranslate2 套件附的） | `licenses/intel-openmp/LICENSE.txt`、`third-party-programs.txt` |
 | Intel oneMKL 2025.3.0 | 靜態連結在 `ctranslate2.dll` 裡 | `licenses/intel-onemkl/LICENSE.txt` |
 | NVIDIA CUDA Runtime 12.8 | 靜態連結在 `ctranslate2.dll` 裡 | `licenses/nvidia-cuda-runtime/License.txt` |
+| NVIDIA cuBLAS 12.9（選用） | `cublas64_12.dll`、`cublasLt64_12.dll`、`nvblas64_12.dll`（`nvidia-cublas-cu12` 套件） | 套件內 `*.dist-info/licenses/License.txt` |
 
 使用或散布這些元件時：
 
@@ -186,17 +378,18 @@ Windows 全包版**不內附**：Whisper 的 CUDA 執行庫（cublas／cudnn）�
 
 `ctranslate2.dll` 本身是 MIT，裡面另外靜態連結 oneDNN 3.1.1（Apache-2.0，開源），授權在 `licenses/ctranslate2/`、`licenses/onednn/`。
 
-核對方式（2026-12-24）：`libiomp5md.dll` 的 SHA-256 跟 Intel 官方套件 `intel-openmp 2025.3.0` 裡的檔相同；`ctranslate2.dll` 跟官方套件 `ctranslate2 4.9.1` 裡的檔相同（SHA-256 `00d677b8eec690ee20fb9415c148f97f13398ca80d29a73ee3f18fa7b7bf04e0`）。靜態連結的元件與版本，依該檔內的字串、匯入表和 CTranslate2 v4.9.1 的官方建置腳本判讀。微軟的專有執行庫另見第 3W 節的表；此外 Electron 官方發行檔附有微軟的 `d3dcompiler_47.dll`（專有，未修改）。
+核對方式（2026-12-24）：`libiomp5md.dll` 的 SHA-256 跟 Intel 官方套件 `intel-openmp 2025.3.0` 裡的檔相同；`ctranslate2.dll` 跟官方套件 `ctranslate2 4.9.1` 裡的檔相同（SHA-256 `00d677b8eec690ee20fb9415c148f97f13398ca80d29a73ee3f18fa7b7bf04e0`）。靜態連結的元件與版本，依該檔內的字串、匯入表和 CTranslate2 v4.9.1 的官方建置腳本判讀。微軟的專有執行庫和 OpenCV 內含的 Intel IPP（在安裝檔裡）另見第 3W 節的表；Electron 附的微軟 `d3dcompiler_47.dll` 也在安裝檔裡，同樣見第 3W 節。
 
-### Proprietary components in the Windows version
+### Proprietary components used for speech recognition on Windows (not in the installer)
 
-The following components are included only in the Windows all-in-one package. They are proprietary software of their respective owners. They are **not covered by Atro's GPLv3 license, and no source code is available for them**. Each is under its own license (`licenses/` is `resources/licenses/` after installation and `desktop/build/licenses/` in the source repository):
+The following components are proprietary software of their respective owners and are downloaded only after the user agrees to the terms, the first time they transcribe. They are **not covered by Atro's GPLv3 license, and no source code is available for them**. Each is under its own license (`licenses/` is `resources/licenses/` after installation and `desktop/build/licenses/` in the source repository):
 
 | Component | Where it is | Full license |
 |---|---|---|
 | Intel OpenMP Runtime 2025.3.0 | `libiomp5md.dll` (shipped with the ctranslate2 package) | `licenses/intel-openmp/LICENSE.txt`, `third-party-programs.txt` |
 | Intel oneMKL 2025.3.0 | Statically linked into `ctranslate2.dll` | `licenses/intel-onemkl/LICENSE.txt` |
 | NVIDIA CUDA Runtime 12.8 | Statically linked into `ctranslate2.dll` | `licenses/nvidia-cuda-runtime/License.txt` |
+| NVIDIA cuBLAS 12.9 (optional) | `cublas64_12.dll`, `cublasLt64_12.dll`, `nvblas64_12.dll` (`nvidia-cublas-cu12` package) | `*.dist-info/licenses/License.txt` in the package |
 
 When you use or redistribute these components:
 
@@ -280,6 +473,7 @@ Python 本體：python-build-standalone（cpython 3.12，PSF License；建置腳
 | numba | 0.68.1 | BSD | `licenses/python/numba-0.68.1/` |
 | numpy | 2.5.4 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | `licenses/python/numpy-2.5.4/` |
 | opencv-contrib-python | 5.1.0.95 | Apache 2.0 | `licenses/python/opencv-contrib-python-5.1.0.95/` |
+| opencc-python-reimplemented | 0.1.7 | Apache-2.0 | `workspace/runtime/pylib/opencc_python_reimplemented-0.1.7.dist-info/LICENSE.txt`（Mac、Windows 都附，逐字稿簡轉繁用；<https://github.com/yichen0831/opencc-python>） |
 | packaging | 26.3 | Apache-2.0 OR BSD-2-Clause | `licenses/python/packaging-26.3/` |
 | pillow | 13.0.0 | MIT-CMU | `licenses/python/pillow-13.0.0/` |
 | pycparser | 3.12 | BSD-3-Clause | `licenses/python/pycparser-3.12/` |
@@ -415,6 +609,10 @@ Python 本體：python-build-standalone（cpython 3.12，PSF License；建置腳
 | electron | LICENSE → `https://raw.githubusercontent.com/electron/electron/main/LICENSE` |
 | koffi | LICENSE.txt → `https://raw.githubusercontent.com/Koromix/koffi/master/LICENSE.txt` |
 | xterm.js | LICENSE → `https://raw.githubusercontent.com/xtermjs/xterm.js/master/LICENSE` |
+| windows/mon_vsync | 取自第 3W-2 節各 MSYS2 套件的 `share/licenses/`；套件沒附的取自同版原始碼（librtmp、LuaJIT、x264 用同授權的標準全文） |
+| windows/ffmpeg | 取自第 3W-1 節各函式庫同版原始碼 |
+| windows/portaudio | PortAudio v19.7.0 的 `LICENSE.txt`；ASIO SDK 2.3.5 的 `LICENSE.txt`（Steinberg 官方下載） |
+| windows/elevate、windows/microsoft-terminal | 各自 GitHub 倉庫的 `LICENSE` |
 | node-pty | LICENSE → 取自套件 `@lydell/node-pty` 發行檔（`node_modules/@lydell/node-pty/LICENSE`） |
 | GNU | gpl-2.0.txt → `https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt`；gpl-3.0.txt → `https://www.gnu.org/licenses/gpl-3.0.txt`（FSF 官方；LGPL 全文用上面 ffmpeg 目錄的 COPYING.LGPLv2.1／LGPLv3） |
 | intel-onemkl | LICENSE.txt → 官方套件 `mkl_static-2025.3.0-py2.py3-none-win_amd64.whl` 的 `dist-info/LICENSE.txt`（2026-12-24，原文未改） |
@@ -429,13 +627,13 @@ Python 本體：python-build-standalone（cpython 3.12，PSF License；建置腳
 
 ## 9. 待確認清單
 
-1. **Windows `mpv.exe`**：~~features 是否含 `gpl`~~ **已收（2026-12-10）**：含 `gpl`，以 GPL v2+ 列。仍待：shinchiro 建置腳本對應的 commit／release（執行檔只看得到 mpv commit 2137d21b2 與建置日 2026-11-02）。
+1. ~~**Windows `mpv.exe`** 的建置 commit~~：**已收（2026-12-25）**。先前的 Windows 測試版附的是 shinchiro 2026-11-02 的發行檔（SHA-256 `badef744b026f374fd1ec625ef6cfc2c2fa6b8331d2fd7634ea5ef6680fa165a`，跟官方 `mpv-x86_64-20261102-git-2137d21b2e.7z` 裡的相同），建置腳本 commit `bda10a2816ce9908d419b3f4b564227330457e76`，建置紀錄 <https://github.com/shinchiro/mpv-winbuild-cmake/actions/runs/41364798085>；它靜態連結的 FFmpeg 開了 `--enable-version3`，整體是 GPL v3，libplacebo 是 commit `c4de47cd94af6ce15573debe84306e01bca33996`。現在用自建的 `mpv.exe`（第 1b 節），不再附這個檔。
 2. ~~**Graphite2** 授權列法~~：**已收（2026-12-15）**：查出貨版 1.3.15 上游原始碼，`src/`、`include/` 全部檔案的 SPDX 標頭一致為 `MIT OR MPL-2.0 OR LGPL-2.1-or-later OR GPL-2.0-or-later`（`COPYING` 舊式標頭＝LGPL-2.1+／MPL／GPL-2+），`LICENSE` 寫四選一；Homebrew SBOM 的「MPL-1.1+」是 SBOM 筆誤，不採用。第 3 節表格已照上游標頭定稿。
 3. **mpg123**：授權檔已與 Homebrew 1.33.7 安裝檔逐字相同（LGPL 2.1）；原始碼來源仍是官方 mpg123.de，但本機找不到 Homebrew formula，下載網址未驗。
 4. **Whisper 轉檔模型**（`whisper-small/medium/base/large-v3-turbo`）：Hugging Face 卡片未標授權，依原模型 MIT。
 5. **sherpa-onnx x-asr-160ms 雙語模型**的授權（App 不附，只影響使用者自放）。
 5a. ~~`licenses/onnxruntime/LICENSE` 對照官方檔~~：**已收（2026-12-09）**，與 <https://github.com/microsoft/onnxruntime/blob/main/LICENSE> 逐字相同。
-6. **bundle 內 `libx264`／`libx265`／`librubberband` 的原始碼版本對應**：以 Homebrew 同版本 formula 為準；若將來改自行建置，需把實際使用的原始碼包放上發佈頁。
+6. **bundle 內 `libx264`／`libx265`／`librubberband` 的原始碼版本對應**：Mac 以 Homebrew 同版本 formula 為準，Windows 見第 3W-1、3W-2 節；若將來改自行建置，需把實際使用的原始碼包放上發佈頁。
 6a. ~~mon_vsync 自帶相依的版本~~：**已收（2026-12-09）**，以 0.7.0-70 的 `BUNDLED_DEPS.txt` 與 `BOTTLES.json` 核對，第 3 節表格已更新（x265 4.3、LAME 4.0 等），44 個庫兩邊版本相同。之後每次重新組裝 bundle 要再對一次。
 7. ~~三年書面提供原始碼的聯絡方式~~：**已收（2026-12-09）**，第 1 節改為公開倉庫 Issue 或聯絡信箱；承諾由發佈者承接；2026-12-15 起以 Release 附原始碼包為主、書面索取為備案。
 8. **專利**（H.264／HEVC／AAC 等編碼器）不在本文件範圍，見 `knowledge/評估_LGPL換版_C5.md` 與 `發佈路線評估_2026-11-17.md`。

@@ -151,7 +151,7 @@ def video_args():
     return v_sw, ext, ' '.join(v_sw[1:2]) + ('（%s Mbps）' % br if br else '（%s）' % q)
 
 
-VARGS, EXT, VDESC = video_args()
+VARGS, EXT, VDESC = video_args(); VARGS = VARGS + common.SEG_V_ONLY      # 段檔只留影像一條軌（帶時間碼／章節的素材不會多一條軌把段的起點變成 0）；成品也不帶時間碼。設定簽章含 VARGS：舊版留下的中繼段會重做
 _jobs_env = os.environ.get('EDITDESK_EXPORT_JOBS', '')
 JOBS = max(1, int(_jobs_env)) if _jobs_env.isdigit() else 3                 # 同時編幾段（量測：小安 4K 926 秒，1 段 552 秒→3 段 460 秒）
 HWDEC = ['-hwaccel', 'videotoolbox'] if has_videotoolbox() else []     # Mac：4K HEVC 用 GPU 解碼（同畫面、約快 3 倍、CPU 少很多）；不支援的格式 ffmpeg 自己退回軟解
@@ -234,7 +234,7 @@ t0 = time.time(); TM = {}                                             # TM＝各
 print(common.msg('ex.059') % (OUT, W, H, FPS_N, FPS_D, VDESC, ' '.join(AARGS[1:]), len(clips), total_frames / FPS, common.msg('ex.060') + os.path.basename(intro) if intro else ''), flush=True)
 
 segs = []
-if intro and os.path.exists(intro): intro_frames = round(float(probe(intro, ['-show_entries', 'format=duration'])) * FPS)
+if intro and os.path.exists(intro): intro_frames = common.intro_frames(intro, (FPS_N, FPS_D), FP)
 
 # ---------- 字幕：燒進畫面（同監視器樣式）----------
 # burnsub（2026-12-02）：caption_style.burn_plan 照監視器那份 ASS 的規則用 Pillow 畫 PNG（同內容同一張）；逐段編碼時每段自己 overlay 它那段時間的字幕
@@ -273,8 +273,8 @@ if intro and os.path.exists(intro):
     ivf, ihk = hdr_vf(intro)
     seg, slst = sub_win(os.path.join(SEGD, 'intro%s.%s' % (ihk.replace('|', '_'), EXT)), 0, intro_frames)
     if not (os.path.exists(seg) and os.path.getsize(seg) > 0):
-        enc_to(add_sub([FF, '-v', 'error', '-y', '-i', intro, '-frames:v', str(intro_frames), '-an', '-vf', (ivf or VF) + PAD] + (CTAGS if ivf else []) + VARGS, slst), seg)
-    segs.append(seg)
+        enc_to(add_sub([FF, '-v', 'error', '-y', '-i', intro, '-frames:v', str(intro_frames), '-an', '-vf', (ivf or VF) + PAD + ',tpad=stop=-1:stop_mode=clone'] + (CTAGS if ivf else []) + VARGS, slst), seg)
+    segs.append(seg)                                                   # tpad：片頭一定剛好 intro_frames 格（交棒檔也是這個數字），差一兩格就停在最後一格，不會整支輸出失敗
     if dp.get('intro_with_audio', True) and probe(intro, ['-select_streams', 'a:0', '-show_entries', 'stream=codec_type']):
         intro_audio = intro
 
@@ -302,7 +302,7 @@ def build_audio():
     aud = os.path.join(SEGD, 'audio.m4a' if AARGS[1] == 'aac' else 'audio.wav')
     inputs = []; parts = []; k = 0
     if intro_audio:
-        inputs += ['-i', intro_audio]; parts.append('[%d:a]atrim=0:%.4f,asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo[a%d]' % (k, intro_frames / FPS, k)); k += 1
+        inputs += ['-i', intro_audio]; parts.append('[%d:a]aresample=async=1:first_pts=0,apad,atrim=0:%.4f,asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo[a%d]' % (k, intro_frames / FPS, k)); k += 1      # 片頭的聲音比畫面晚開始＝前面補靜音、比畫面短＝後面補靜音：這段一定跟片頭畫面一樣長，不然後面的主混音會整段提早，校對也看不出來（總長照樣補滿）
     elif intro_frames:
         parts.append('anullsrc=r=48000:cl=stereo,atrim=0:%.4f[a%d]' % (intro_frames / FPS, k)); k += 1
     if main_audio and os.path.exists(main_audio):

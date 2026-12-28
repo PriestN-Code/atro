@@ -71,29 +71,6 @@ def set_roles(pc, m, off_by_cam):
     return wide_changed, before != snap()
 
 
-def sync_media_map(P, m):
-    """who104：確認過的 media_map（重新掃描會照它走）跟著「人物對應」改：影片的角色 wide／close／unused；主全景排在其他全景前面。
-    同一台拍多人：speaker＝第一位、also＝其他人（who104 #2，確認視窗也能多選）。"""
-    mm = P.get('media_map') or {}; its = mm.get('items')
-    if not mm.get('confirmed') or not isinstance(its, list): return
-    md = _fw(_mdir(P)); K = common.rel_key
-    def rel(f): f = _fw(f); return f[len(md) + 1:] if md and f.lower().startswith(md.lower() + '/') else f
-    by = {K(rel(f)): v for f, v in m.items()}
-    for it in its:
-        v = by.get(K(it.get('rel')))
-        if v is None or it.get('role') not in ('wide', 'close', 'unused', 'intro', 'broll', 'more') or it.get('stream') is not None: continue
-        if v == 'wide': it['role'] = 'wide'; it['speaker'] = ''; it.pop('also', None)
-        elif v in ('unused', 'broll'): it['role'] = v; it['speaker'] = ''; it.pop('also', None)
-        elif isinstance(v, dict): it['role'] = 'more'; it['speaker'] = ''; it['of'] = rel(v.get('more_of')); it.pop('also', None)
-        else:
-            it['role'] = 'close'; it['speaker'] = v[0] if v else ''; it.pop('of', None)
-            if len(v) > 1: it['also'] = list(v[1:])
-            else: it.pop('also', None)
-    w = K(rel((P.get('podcast') or {}).get('wide', {}).get('camera') or ''))
-    iw = next((k for k, it in enumerate(its) if K(it.get('rel')) == w and it.get('role') == 'wide'), None)
-    i0 = next((k for k, it in enumerate(its) if it.get('role') == 'wide'), None)
-    if iw is not None and i0 is not None and iw > i0: its.insert(i0, its.pop(iw))
-
 VEXT = ('.mp4', '.mov', '.mxf', '.mts', '.m4v'); AEXT = ('.wav', '.mp3', '.m4a', '.flac', '.aif', '.aiff', '.aac', '.ogg')   # 跟 new_project.py 一致
 
 
@@ -101,6 +78,24 @@ def _fw(x): return str(x or '').replace('\\', '/').rstrip('/')
 
 
 def _same(a, b): return _fw(a).lower() == _fw(b).lower()
+
+
+def _layout(f):                                                       # 檔案裡每條音軌各幾聲道；讀不到＝None
+    try:
+        import subprocess
+        r = subprocess.run([common.load_tools().get('ffprobe', 'ffprobe'), '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=channels', '-of', 'csv=p=0', f], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=20)
+        return [int(x.strip(',')) for x in (r.stdout or '').split() if x.strip(',').isdigit()] or None
+    except Exception: return None
+
+
+def snd_pick(old, f, full=lambda x: x):
+    """收音要用檔案裡的哪一軌：{stream, channel}。換了檔＝同一種格式的另一份（降噪、重新混音）沿用原本的軌，格式不同就用整支
+    （以前一律沿用：三聲道檔的第 2 聲道換成單聲道檔＝那一位整段沒聲音；相機第 2 條音軌換成 wav＝讀不到）。原本的檔已清掉（刪軌）＝那一軌在新檔裡有才沿用。"""
+    keep = {k: old[k] for k in ('stream', 'channel') if (old or {}).get(k) is not None}
+    if not keep or _same(old.get('file'), f): return keep
+    new = _layout(full(f)); was = _layout(full(old['file'])) if old.get('file') else None; st = int(keep.get('stream') or 0)
+    if not str(f).lower().endswith(VEXT) and not st: keep.pop('stream', None)
+    return keep if new and (new == was if was else st < len(new) and int(keep.get('channel') or 0) < new[st]) else {}
 
 
 def _mdir(P):
@@ -161,7 +156,7 @@ def manual_main(PROJ, args):
         P = common.load_json(os.path.join(PROJ, 'project.json')); _out({'ok': True, 'rows': common.append_candidates(P, [_fw(x) for x in json.loads(APPEND_PLAN) if x])})
     if APPEND:
         pj = os.path.join(PROJ, 'project.json'); P = common.load_json(pj); shutil.copy2(pj, os.path.join(PROJ, 'project.before_append.json'))
-        seams = {}; before = common.more_state(P); T_ = common.load_tools(); ff = T_.get('ffmpeg', 'ffmpeg'); media = P.setdefault('media', {}); done = []
+        seams = {}; say = []; before = common.more_state(P); T_ = common.load_tools(); ff = T_.get('ffmpeg', 'ffmpeg'); media = P.setdefault('media', {}); done = []
         common.cam_unjoin(P); pc = P.setdefault('podcast', {}); K = common._anorm
         pairs = json.loads(APPEND); od = {f: k for k, f in enumerate(common.name_order([os.path.basename(str(x.get('file'))) for x in pairs]))}; pairs.sort(key=lambda x: od[os.path.basename(str(x.get('file')))])
         for pr in pairs:
@@ -176,7 +171,7 @@ def manual_main(PROJ, args):
                 cams = [common.append_full(P, x) for x in [(pc.get('wide') or {}).get('camera')] + [s.get('camera') for s in pc.get('speakers') or []] if x]
                 others = sorted(set(cams + [h['head'] for h in common.append_heads(P).values() if K(h['head']) != K(head['head'])]) - set(parts))
                 try:
-                    gaps = common.rec_seams(parts, [common.rec_info(p_, p_) for p_ in parts], others, to, ff, memo=seams)
+                    gaps = common.rec_seams(parts, [common.rec_info(p_, p_) for p_ in parts], others, to, ff, log=common.seam_say(print, say), memo=seams, peers=[(x['parts'], re.sub(r'\.alt\d(?=\.[^.]+$)', '', x['file'])) for x in joins])
                     out = common.rec_join(parts, to, gaps, ff).replace('\\', '/')
                 except Exception as e: _out({'ok': False, 'reason': 'join', 'file': row['name'], 'detail': str(e)[-160:]})
                 for d, _k in list(common._audio_refs(pc)):
@@ -204,7 +199,7 @@ def manual_main(PROJ, args):
                     if i.get('role') == 'more' and common.rel_key(i.get('rel')) in order: i['seq'] = order[common.rel_key(i['rel'])]
                 if inside and isinstance(mm.get('seen'), list) and rel not in mm['seen']: mm['seen'].append(rel)
             done.append({'file': row['name'], 'of': os.path.basename(head['head']), 'kind': row['kind'], 'shifts': c['shifts']})
-        common.cam_join(P, PROJ, lambda m: print(m, file=sys.stderr))
+        common.cam_join(P, PROJ, common.seam_say(lambda m: print(m, file=sys.stderr), say)); common.seam_note(P, say)
         mark = common.mark_appended(PROJ, before, P)
         common.save_json(pj, P, ensure_ascii=False, indent=1)
         _out({'ok': True, 'done': done, 'grew': bool(mark and mark['grew']), 'shifts': bool(mark and mark['shifts']), 'stale_from': 'sync'})
@@ -315,7 +310,7 @@ def manual_main(PROJ, args):
         if role not in ('wide', 'cam', 'audio', 'mix'): _out({'ok': False, 'error': common.msg('ex.159')})
         pj = os.path.join(PROJ, 'project.json'); P = common.load_json(pj); pc = P.setdefault('podcast', {}); sps = pc.setdefault('speakers', []); md = _fw(_mdir(P))
         def full(x): x = _fw(x); return (md + '/' + x) if x and md and not os.path.isabs(x) else x
-        cleared, dropped = [], []
+        cleared, dropped = [], []; was = common.cam_roles(P)
         sp = next((s for s in sps if s.get('name') == name), None)
         if role in ('cam', 'audio') and not sp: _out({'ok': False, 'error': common.msg('ex.160') + name})
         if role == 'wide':
@@ -345,6 +340,7 @@ def manual_main(PROJ, args):
             for x in os.listdir(T0) if os.path.isdir(T0) else []:
                 if x.startswith('lv_sync_cam_') and x.endswith('.json'): os.replace(os.path.join(T0, x), os.path.join(T0, x + '.old'))
         P.setdefault('deliver', {}).setdefault('project', {})['track_order'] = ['wide'] + [s['name'] for s in sps]
+        common.sync_cam_map(P, was)
         common.save_json(pj, P, ensure_ascii=False, indent=1)
         if cleared: common.cam_mark_stale(PROJ, 'sync')
         _out(dict({'ok': True, 'cleared': cleared, 'dropped': dropped, 'msg': common.msg('ex.162') + (common.msg('ex.163') + common.msg('ex.017').join(dropped) + common.msg('ex.164') if dropped else '')}, **_status(pc)))
@@ -363,7 +359,7 @@ def manual_main(PROJ, args):
             ex = P.setdefault('media', {}).setdefault('extra', [])
             if not any(_same(f, e) for e in ex): ex.append(f)
         cam = f[len(md) + 1:] if inside else f                              # 攝影機：資料夾內存相對路徑（跟 new_project.py 一樣）
-        sp = None; created = ''
+        sp = None; created = ''; was = common.cam_roles(P)
         if role in ('cam', 'audio'):
             name = (t.get('speaker') or '').strip()
             sp = next((s for s in sps if s.get('name') == name), None) if name else None
@@ -406,27 +402,30 @@ def manual_main(PROJ, args):
             for x in os.listdir(T0) if os.path.isdir(T0) else []:
                 if x.startswith('lv_sync_cam_') and x.endswith('.json'): retire(x)
         elif role == 'audio':
-            oa = dict(sp.get('audio') or {}); reuse = try_reuse(oa.get('file'), oa.get('channel'), oa.get('stream'), oa.get('channel'), oa.get('stream'))
-            sp.setdefault('audio', {})['file'] = f
+            oa = dict(sp.get('audio') or {}); pick = snd_pick(oa, f, _abs); reuse = try_reuse(oa.get('file'), oa.get('channel'), oa.get('stream'), pick.get('channel'), pick.get('stream'))
+            sp['audio'] = dict({k: v for k, v in oa.items() if k not in ('stream', 'channel')}, file=f, **pick)
             if reuse:                                                        # 對得上：收音時間＝錄音機秒×(1+ppm)＋offset_s，新檔只是多了一段位移；逐字稿沿用，只有音量快取要重量
                 no = round(float(oa.get('offset_s') or 0) + reuse['delta_s'], 3)
                 if abs(no) >= 0.0005 or 'offset_s' in oa: sp['audio']['offset_s'] = no
                 retire('lv_%s.json' % sp['name'])
-            else: retire('lv_%s.json' % sp['name'], 'transcript_%s.json' % sp['name'])
+            else: retire('lv_%s.json' % sp['name']); common.tx_retire_speaker(PROJ, sp['name'])
             what = sp['name'] + ' 收音 ← ' + os.path.basename(f)
         else:
             om = dict(pc.get('main_audio') or {})
             reuse = try_reuse(om.get('file'), common.main_channel(P, _abs(om['file'])) if om.get('file') else None, om.get('stream'), None, None) if f else None
             if reuse:                                                        # 對得上：主混音時間＝錄音機時間＋offset_s → 新偏移＝舊偏移＋差；錄音機時間不變＝機位偏移、逐字稿、剪輯清單全部沿用
                 pc['main_audio'] = {'file': f, 'offset_s': round(float(om.get('offset_s') or 0) + reuse['delta_s'], 3)}; retire('lv_main.json')
-            else: pc['main_audio'] = {'file': f}; retire('lv_main.json', 'transcript_mix.json')
+            else: pc['main_audio'] = {'file': f}; retire('lv_main.json'); common.tx_retire_mix(PROJ, P)
             what = '主混音 ← ' + (os.path.basename(f) if f else '（無）')
         auto = ''                                                            # 影片拖到 V 軌（with_audio）：講者沒有收音就用影片內嵌聲音；全景沒有主混音就當主混音（2026-11-04 作者）
         if t.get('with_audio') and role in ('wide', 'cam') and _has_audio(f):
-            if role == 'cam' and not (sp.get('audio') or {}).get('file'): sp.setdefault('audio', {})['file'] = f; retire('lv_%s.json' % sp['name'], 'transcript_%s.json' % sp['name']); auto = sp['name'] + ' 收音'
-            elif role == 'wide' and not (pc.get('main_audio') or {}).get('file'): pc['main_audio'] = {'file': f}; retire('lv_main.json', 'transcript_mix.json'); auto = '主混音'
+            if role == 'cam' and not (sp.get('audio') or {}).get('file'): sp.setdefault('audio', {})['file'] = f; retire('lv_%s.json' % sp['name']); common.tx_retire_speaker(PROJ, sp['name']); auto = sp['name'] + ' 收音'
+            elif role == 'wide' and not (pc.get('main_audio') or {}).get('file'): pc['main_audio'] = {'file': f}; retire('lv_main.json'); common.tx_retire_mix(PROJ, P); auto = '主混音'
         P.setdefault('deliver', {}).setdefault('project', {})['track_order'] = ['wide'] + [s['name'] for s in sps]
         P.setdefault('media', {})['added'] = True
+        if role == 'wide': was[pc['wide']['camera']] = None                   # 明確指定的主全景：跟現在同一支也算這次換過（原本那支暫時不在、由它頂替的時候）
+        else: common.gone_taken(P, role, sp['name'] if sp else '')
+        common.sync_cam_map(P, was)
         common.cam_join(P, PROJ, lambda m: print(m, file=sys.stderr))       # ivp2：指到有續錄段的影片當收音＝整串接起來
         common.save_json(pj, P, ensure_ascii=False, indent=1)
         if not reuse: common.cam_mark_stale(PROJ, 'sync')                               # 換了來源：對時要重算，從「影音對齊」重跑（colfix：新音檔對得上舊的＝沿用，不重跑）
@@ -435,7 +434,7 @@ def manual_main(PROJ, args):
 
     if SET or SET_AUDIO:
         pj = os.path.join(PROJ, 'project.json'); shutil.copy2(pj, os.path.join(PROJ, 'project.before_cam_assign.json')); P = common.load_json(pj)
-        sps = P['podcast']['speakers']; changed_cam = changed_aud = changed_wide = False
+        sps = P['podcast']['speakers']; changed_cam = changed_aud = changed_wide = False; was = common.cam_roles(P)
         for n_, f_ in ((json.loads(SET_AUDIO) if SET_AUDIO else {}) or {}).items():   # who104：收音可選影片（機頂麥）；影片沒有聲音就擋下（先擋，什麼都還沒寫）
             if isinstance(f_, dict): continue
             if f_ and str(f_).lower().endswith(VEXT) and f_ != ((next((s for s in sps if s['name'] == n_), {}).get('audio') or {}).get('file')) and not _has_audio(f_ if os.path.isabs(f_) else os.path.join(_mdir(P), f_)):
@@ -461,7 +460,7 @@ def manual_main(PROJ, args):
                 kc = common.closeup_cams(P['podcast'])
                 for cam, who in m.items():
                     if isinstance(who, list) and cam not in kc and cam != (P['podcast'].get('wide') or {}).get('camera'): P['podcast'].setdefault('cameras', []).append({'file': cam, 'offset_s': off_by_cam.get(cam)})
-                sync_media_map(P, m)
+                common.sync_media_map(P, m)
             else:                                                        # 舊格式：講話者 → 攝影機（沒列到的不動；同一台＝共用）
                 want = {n: v for n, v in m.items() if v and n in names}
             changed_cam = common.apply_cam_map(P['podcast'], want, off_by_cam) or changed_role
@@ -487,7 +486,8 @@ def manual_main(PROJ, args):
                     P['podcast'].setdefault('cameras', []).append({'file': y['camera'], 'offset_s': y.get('camera_offset_s')})   # 特寫機留在清單（沒人用）
                 sps.remove(y); merged.append((n_, x['name']))
                 T0 = os.path.join(PROJ, 'talk')
-                for f in ('lv_%s.json' % n_, 'transcript_%s.json' % n_, 'lv_sync_cam_%s.json' % n_):
+                common.tx_retire_speaker(PROJ, n_)
+                for f in ('lv_%s.json' % n_, 'lv_sync_cam_%s.json' % n_):
                     q = os.path.join(T0, f)
                     if os.path.exists(q): os.replace(q, q + '.old')
                 mm_ = P.get('media_map') or {}
@@ -497,14 +497,16 @@ def manual_main(PROJ, args):
                 changed_aud = True
             for sp in sps:
                 if sp['name'] in m and m[sp['name']] and m[sp['name']] != (sp.get('audio') or {}).get('file'):
-                    sp.setdefault('audio', {})['file'] = m[sp['name']]; changed_aud = True
+                    oa = sp.get('audio') or {}; pk = snd_pick(oa, m[sp['name']], lambda x: x if os.path.isabs(x) else os.path.join(_mdir(P), x)); sp['audio'] = dict({k: v for k, v in oa.items() if k not in ('stream', 'channel')}, file=m[sp['name']], **pk); changed_aud = True
                     T0 = os.path.join(PROJ, 'talk')
-                    for f in ('lv_%s.json' % sp['name'], 'transcript_%s.json' % sp['name']):   # 跟分軌綁的快取失效（改名為 .old，不刪）
+                    common.tx_retire_speaker(PROJ, sp['name'])
+                    for f in ('lv_%s.json' % sp['name'],):   # 跟分軌綁的快取失效（改名為 .old，不刪）
                         q = os.path.join(T0, f)
                         if os.path.exists(q): os.replace(q, q + '.old')
             if changed_aud: common.cam_mark_stale(PROJ, 'sync')
         if changed_cam: P['podcast']['cam_manual'] = True
         if (changed_cam or changed_aud or changed_wide) and common.cam_join(P, PROJ, lambda m: print(m, file=sys.stderr)): common.cam_mark_stale(PROJ, 'sync')   # ivp2：續錄／全景改了 → 相機聲音重接
+        common.sync_cam_map(P, was)
         common.save_json(pj, P, ensure_ascii=False, indent=1)
         if SET_AUDIO and merged and os.path.exists(os.path.join(PROJ, 'talk', 'transcript_mix.json')):   # who104 #4：逐字稿只重新分字（不重跑辨識），拿掉的人講的字分回本人
             import subprocess

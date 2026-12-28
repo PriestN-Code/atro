@@ -2318,6 +2318,11 @@ def frames_to_sec(frames, fps):
     return Fraction(int(frames)) / fps_q(fps)
 
 
+# 逐段輸出再串接用的 ffmpeg 輸出選項：段檔只留影像一條軌。素材帶時間碼或章節時，mp4／mov 會多一條從 0 開始的軌，段檔的起點就變成 0；
+# 影像第一格其實在 1 格左右（-ss 往前半格讀），串接時不再歸零＝那段整條晚 1 格。沒有時間碼、章節的素材：段檔跟不加時逐位元組相同。
+SEG_V_ONLY = ['-write_tmcd', '0', '-map_chapters', '-1', '-sn', '-dn']
+
+
 def concat_list(segs, frames, fps):
     """逐段檔 → concat demuxer 清單（exportsync 2026-12-17）：每段寫 duration＝累計格數換算的微秒（先累計再取整＝不累積捨入誤差）。
     concat demuxer 沒寫 duration 時用各段容器自己的長度排下一段起點；容器長度會被空白 edit（段第一格 pts≠0）、最後一格長度、B 格 edit list、
@@ -2338,12 +2343,13 @@ def _probe_rows(ffprobe, path, sel):
 
 def ts_check(path, fps, ffprobe='ffprobe', expect=None):
     """成片影像時間標記校對（exportsync）：只讀封包（不解碼，4K 一小時約讀一次檔的時間），第 k 格（顯示順序）應在 起點＋k÷fps。
-    回 {ok, frames, expect, bad（偏離 >0.1 格的格數）, jumps:[[第幾格, 秒, 偏多少格]]（前 20 個）, njumps, drift（最後一格偏幾格）, v_s, a_s, av_s（影像−聲音秒）, tb, error}。
-    ok＝格數對（有給 expect）、每格都在格線上（±0.1 格內＝時基捨入）、影像與聲音長度差 ≤ 0.1 秒。"""
-    out = {'ok': False, 'frames': 0, 'expect': expect, 'bad': 0, 'jumps': [], 'njumps': 0, 'drift': 0.0, 'v_s': None, 'a_s': None, 'av_s': None, 'tb': None, 'error': None}
+    回 {ok, frames, expect, bad（偏離 >0.1 格的格數）, jumps:[[第幾格, 秒, 偏多少格]]（前 20 個）, njumps, drift（最後一格偏幾格，含 start）, v_s, a_s, av_s（影像−聲音秒）, tb, error}。
+    start＝影像第一格比聲音起點晚幾格（沒有聲音＝比 0 秒晚；AAC 開頭約 21 毫秒的預留不算）。
+    ok＝格數對（有給 expect）、每格都在格線上（±0.1 格內＝時基捨入）、影像與聲音長度差 ≤ 0.1 秒、起點差不到半格。"""
+    out = {'ok': False, 'frames': 0, 'expect': expect, 'bad': 0, 'jumps': [], 'njumps': 0, 'drift': 0.0, 'start': 0.0, 'v_s': None, 'a_s': None, 'av_s': None, 'tb': None, 'error': None}
     try:
         q = fps_q(fps)
-        st = _probe_rows(ffprobe, path, ['-show_entries', 'stream=codec_type,time_base,duration'])
+        st = _probe_rows(ffprobe, path, ['-show_entries', 'stream=codec_type,time_base,start_time,duration'])
         tbs = [r[1] for r in st if r and r[0] == 'video']
         if not tbs: out['error'] = 'no video'; return out
         tn, td = (int(x) for x in tbs[0].split('/')); out['tb'] = tbs[0]
@@ -2360,12 +2366,15 @@ def ts_check(path, fps, ffprobe='ffprobe', expect=None):
                 out['njumps'] += 1
                 if len(out['jumps']) < 20: out['jumps'].append([k, round(float(k / q), 3), round(dv - prev, 2)])
             prev = dv; worst = max(worst, abs(dv))
-        out['drift'] = round(prev, 3)
         out['v_s'] = round(float((pk[-1] - p0) * Fraction(tn, td)) + float(1 / q), 4)
+        try: a0 = float(a[0][2]) if a else 0.0
+        except Exception: a0 = 0.0
+        out['start'] = round((float(p0 * Fraction(tn, td)) - (0.0 if -0.05 < a0 < 0 else a0)) * float(q), 3)      # 以前只看格與格的間距，整條一起晚看不出來
+        out['drift'] = round(prev + out['start'], 3)
         if a:
-            try: out['a_s'] = round(float(a[0][2]), 4); out['av_s'] = round(out['v_s'] - out['a_s'], 4)
+            try: out['a_s'] = round(float(a[0][3]), 4); out['av_s'] = round(out['v_s'] - out['a_s'], 4)
             except Exception: pass
-        out['ok'] = out['bad'] == 0 and (expect is None or n == int(expect)) and (out['av_s'] is None or abs(out['av_s']) <= 0.1)
+        out['ok'] = out['bad'] == 0 and (expect is None or n == int(expect)) and (out['av_s'] is None or abs(out['av_s']) <= 0.1) and abs(out['start']) < 0.5
     except Exception as e: out['error'] = str(e)[:200]
     return out
 
@@ -2411,12 +2420,13 @@ def media_check_text(items, locked=False):
 def ts_fix(path, fps, ffmpeg='ffmpeg', ffprobe='ffprobe', expect=None):
     """無損重標影像時間（exportsync）：只改時間標記、不重新編碼（setts）。第 N 個封包（解碼順序）dts＝原起點＋N 格；
     pts＝新 dts＋原本 pts−dts（B 格重排距離，取整到格）。先寫 <檔>.tsfix.<副檔名>，校對（ts_check）通過才原子替換原檔；沒通過＝刪暫存、原檔不動。
-    回 ts_check 結果＋fixed（True＝已替換）。聲音、字幕軌、metadata 原樣複製。"""
+    影像整條比聲音晚（或早）＝先平移回聲音的起點。回 ts_check 結果＋fixed（True＝已替換）。聲音、字幕軌、metadata 原樣複製。"""
     q = fps_q(fps)
     st = _probe_rows(ffprobe, path, ['-select_streams', 'v:0', '-show_entries', 'stream=time_base'])
     tn, td = (int(x) for x in st[0][0].split('/'))
     fd = Fraction(td, tn) / q; F = '%.9f' % float(fd)
-    bsf = 'setts=dts=STARTDTS+round(N*%s):pts=STARTDTS+round((N+round((PTS-DTS)/%s))*%s)' % (F, F, F)
+    s0 = ts_check(path, fps, ffprobe, expect)['start']; s0 = '%+d' % -round(s0 * float(fd)) if abs(s0) >= 0.5 else ''
+    bsf = 'setts=dts=STARTDTS%s+round(N*%s):pts=STARTDTS%s+round((N+round((PTS-DTS)/%s))*%s)' % (s0, F, s0, F, F)
     root, ext = os.path.splitext(path); tmp = root + '.tsfix' + ext
     r = subprocess.run([ffmpeg, '-v', 'error', '-y', '-i', path, '-map', '0', '-map_metadata', '0', '-c', 'copy', '-bsf:v', bsf, '-movflags', '+faststart', tmp],
                        capture_output=True, text=True, encoding='utf-8', errors='replace', **({'creationflags': 0x08000000} if os.name == 'nt' else {}))
@@ -2845,6 +2855,30 @@ def video_frames(path, fps, ffprobe='ffprobe'):
     return int(d * float(fps_q(fps)) + 0.02) if d else 0
 
 
+def intro_frames(path, fps, ffprobe='ffprobe'):
+    """片頭佔幾格（輸出 MP4、三種交棒檔、交棒檢查共用，不能各算各的）：看畫面那條軌，不看整支檔——聲音比畫面長時檔長會多算，輸出就少那幾格。
+    沒寫軌道長度的檔（MKV、WebM）讀封包量；聲音沒有比較長＝檔長，跟以前同一個數字。"""
+    def ask(*sel):
+        try: return _probe_rows(ffprobe, path, list(sel))
+        except Exception: return []
+    def num(rows, k=0):
+        try: return float(rows[0][k])
+        except (IndexError, ValueError): return 0.0
+    whole = num(ask('-show_entries', 'format=duration')); d = num(ask('-select_streams', 'v:0', '-show_entries', 'stream=duration'))
+    if d <= 0:
+        pk = []
+        for r in ask('-select_streams', 'v:0', '-show_entries', 'packet=pts_time,duration_time,flags'):
+            try: t = float(r[0])
+            except ValueError: continue
+            try: n = float(r[1])
+            except (IndexError, ValueError): n = 0.0
+            if 'D' not in r[-1]: pk.append((t, t + n))                    # D＝剪掉不顯示的格
+        if pk:
+            ts = sorted(t for t, _ in pk); gap = (ts[-1] - ts[0]) / (len(ts) - 1) if len(ts) > 1 else 0.0      # 封包沒寫長度＝用平均間隔當最後一格的長度
+            d = max(max(e for _, e in pk), ts[-1] + gap if all(e == t for t, e in pk) else 0.0) - ts[0]
+    return sec_to_frames(d if 0 < d < whole - 0.002 or whole <= 0 else whole, fps)
+
+
 def lane_media(pc, main, src_s, n, fq, dur_of, vid_of, want=None):
     """lane_parts ＋ 分檔接點的處理，三種交棒共用：[(段內起格, 格數, 檔, a)]。a＝None：照原本的算法取入點；
     a＝整數：接點那一段，入點就是素材第 a 格（保證在畫面範圍內）。vid_of(檔)＝(影像格數, 素材幀率)，只有碰到接點才會問。
@@ -3260,6 +3294,21 @@ def _to_fmt(src, dst, fmt, ff):
     media_write([ff, '-nostdin', '-v', 'error', '-y', '-i', src, '-vn', '-map', '0:a:0', '-af', ','.join(af), '-c:a', ('pcm_f%dle' if flt else 'pcm_s%dle') % bits, '-rf64', 'auto', '-f', 'wav', dst], src, dst)
 
 
+def join_kept(out, parts):
+    """串好的那支還在、各段都是當初那幾支（大小、修改時間沒變），只是現在讀不到（外接碟斷一下、被別的程式占用）→ 回它的路徑，照用；換過檔或沒串過＝空字串"""
+    def bad(p):
+        try: return rec_fmt(p) is None
+        except Exception: return True
+    if len(parts) < 2 or not all(os.path.isfile(p) for p in parts) or not any(bad(p) for p in parts): return ''
+    want = '|'.join(file_sig(p) for p in parts) + '|gaps='
+    for p in alt_names(out):
+        try:
+            with open(p + '.src', encoding='utf-8') as f:
+                if os.path.isfile(p) and f.read().startswith(want): return p
+        except OSError: pass
+    return ''
+
+
 def rec_join(parts, out, gaps=None, ffmpeg=None, log=None):
     """把續錄檔依序無損串成一支（-c copy；格式不同的段先轉成同一種，見 join_fmt；超過 4 GB 自動 RF64、BWF 時間碼沿用第一段）；gaps＝各接縫的空檔秒數（中斷後重開，補同格式的靜音＝時間軸照時間碼銜接）。
     原始素材不動；out 旁的 .src 記各段簽章＋空檔，素材沒變就不重做。
@@ -3413,115 +3462,376 @@ def dur_text(s):
     return msg('syncq.d.' + u).replace('{n}', ('%.0f' if u in 'sd' else '%.1f') % v)
 
 
-def rec_seams(parts, infos, others, out, ffmpeg=None, log=print, memo=None):
+def seam_openable(p):
+    """量空檔用的檔現在打不打得開（讀頭尾，太久沒反應＝打不開）。打得開、只是解不出聲音＝檔本身的問題，等也沒用，不必一直重量"""
+    if stalled(p) or media_ahead([p]): return False
+    try:
+        with open(p, 'rb') as f: f.read(1)
+        return True
+    except OSError: return False
+
+
+def _seam_rec(path, head, n, cam=False):
+    """讀一份接縫紀錄（錄音機＝<串好的>.seam.json、相機聲音＝<接好的>.json）；段變了（sig 開頭不是 head）、接縫數不對、欄位型別不對（改壞、寫到一半）＝None，當成沒有紀錄。
+    多給：others＝量的時候別台那幾支的簽章、by＝聽過哪些檔（簽章）、unread＝那次讀不到的、solid＝各接縫有沒有聲音依據（舊版沒有 heard：有空檔才算有）、
+    votes＝各接縫 {檔的簽章: 單獨拿它量到幾秒}（舊版沒有＝None）、kept＝各接縫是不是在沿用、又沒有證據在場（None＝不是；清單＝是，裡面是換過、還沒重新確認的那幾段的簽章）、
+    held＝各接縫 [原本幾秒, [支持它的檔的簽章]]：支持的那台只是不見，先改用別台比較短的秒數；放回來就改回去（None＝沒有）。"""
+    try:
+        m = load_json(path); num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+        some = lambda v, ok, k=None: isinstance(v, list) and (k is None or len(v) == k) and all(ok(x) for x in v); text = lambda x: isinstance(x, str)
+        if not isinstance(m, dict) or not text(m.get('sig')) or not m['sig'].startswith(head) or not some(m.get('gaps'), lambda x: num(x) and (cam or x >= 0), n): return None
+        o = m['sig'][len(head):]; t = o.split('|'); hd = m.get('heard', [x != 0 for x in m['gaps']]); by = m.get('by', ['|'.join(t[k:k + 3]) for k in range(0, len(t) - 2, 3)]); un = m.get('unread', [])
+        if not some(hd, lambda x: isinstance(x, bool), n) or not some(by, text) or not some(un, text) or not some(m.get('len', []), num): return None
+        vs = m.get('votes')
+        if vs is not None and not some(vs, lambda d: isinstance(d, dict) and all(num(x) for x in d.values()), n): return None
+        kp = m.get('kept', [None] * n)
+        if not some(kp, lambda x: x is None or some(x, text), n): return None
+        hl = m.get('held', [None] * n)
+        if not some(hl, lambda x: x is None or isinstance(x, list) and len(x) == 2 and num(x[0]) and some(x[1], text), n): return None
+        if cam and not (some(m.get('parts'), text, n + 1) and some(m.get('starts'), num, n + 1) and some(m.get('clock_diff_s', [None] * n), lambda x: x is None or num(x), n)): return None
+        return dict(m, others=o, heard=hd, by=by, unread=un, votes=vs, kept=kp, held=hl, clock_diff_s=m.get('clock_diff_s', [None] * n), solid=[bool(h or x) for h, x in zip(hd, m['gaps'])])
+    except Exception: return None
+
+
+def _seam_was(out, psig, n):
+    """上次這幾段（內容、支數、順序都一樣）量到的空檔（見 _seam_rec）；沒有 .seam.json（以前跟另一支分軌共用接縫的那支）看串好的那支旁邊的 .src，那就不知道聽過哪些檔（by＝None）。"""
+    r = _seam_rec(out + '.seam.json', '2|%s|' % psig, n)
+    if r: return r
+    for p in alt_names(out):
+        try:
+            with open(p + '.src', encoding='utf-8') as f: s = f.read()
+            g = [float(x) for x in s[len(psig) + 6:].split('|')[0].split(',')] if s.startswith(psig + '|gaps=') else []
+            if len(g) == n and all(math.isfinite(x) for x in g): return {'gaps': g, 'heard': [x > 0 for x in g], 'solid': [x > 0 for x in g], 'by': None, 'unread': [], 'votes': None, 'kept': [None] * n, 'held': [None] * n, 'others': None, 'clock_diff_s': [None] * n}
+        except (OSError, ValueError): pass
+
+
+def _seam_before(path, pre, psig, n, cam=False):
+    """各段只是重新複製過（大小一樣，路徑或修改時間有一項一樣）時的上次紀錄：不能沿用空檔，只拿來知道原本幾秒、靠哪一台量的"""
+    try:
+        tri = lambda t: [t[k:k + 3] for k in range(0, 3 * (n + 1), 3)]; q = load_json(path)['sig'][len(pre):].split('|'); a, b = tri(q), tri(psig.split('|'))
+        return _seam_rec(path, pre + '|'.join(q[:3 * (n + 1)]) + '|', n, cam) if all(x[1] == y[1] and (x[0] == y[0] or x[2] == y[2]) for x, y in zip(a, b)) else None
+    except Exception: return None
+
+
+def _seam_merge(recs, own=None):
+    """同一組（錄音機的各分軌、同一台相機的各音軌）的舊紀錄併成一份：每個接縫取有聲音依據的那支。先看哪支不看檔名；own＝差不到 0.1 秒就用自己的（檔案不必重做）。"""
+    recs = sorted([r for r in recs if r], key=lambda r: (sum(r['solid']), len(r['by'] or []), r['gaps']), reverse=True)
+    if not recs: return None
+    o = dict(recs[0], **{k: list(recs[0][k]) for k in ('gaps', 'heard', 'solid', 'clock_diff_s')}); by = [r['by'] for r in recs if r['by'] is not None]
+    for k in range(len(o['gaps'])):
+        r = next((r for r in recs if r['solid'][k]), recs[0])
+        if own and own['solid'][k] and abs(own['gaps'][k] - r['gaps'][k]) <= 0.1: r = own
+        for f in ('gaps', 'heard', 'solid', 'clock_diff_s'): o[f][k] = r[f][k]
+    vs = [r['votes'] for r in recs if r['votes'] is not None]
+    kp = [[r['kept'][k] for r in recs if r['kept'][k] is not None] for k in range(len(o['gaps']))]
+    hl = [max((r['held'][k] for r in recs if r['held'][k]), key=lambda h: h[0], default=None) for k in range(len(o['gaps']))]
+    return dict(o, held=hl, kept=[sorted({x for l in ls for x in l}) if ls else None for ls in kp], votes=[{x: g for v in vs[::-1] for x, g in v[k].items()} for k in range(len(o['gaps']))] if vs else None, by=sorted({x for b in by for x in b}) if by else None, unread=sorted({x for r in recs for x in r['unread']}))
+
+
+def seam_by_clock(gaps, clock, slack):
+    """幾台量到的空檔不一樣時，時間碼說的 clock 靠近哪一個 → 那個秒數；沒有時間碼、離每個都超過 2 秒（時鐘不可信）、或分不出來（遠近差不到 slack）＝None"""
+    if clock is None or not gaps: return None
+    g = sorted(gaps, key=lambda x: abs(x - clock)); d = [abs(x - clock) for x in g if abs(x - g[0]) > SEAM_SAME_S]
+    return g[0] if abs(g[0] - clock) <= 2.0 and (not d or min(d) - abs(g[0] - clock) > slack) else None
+
+
+SEAM_SAME_S = 0.5            # 兩台量到的空檔差這麼多秒以內＝說的一樣
+
+
+class SeamEar:
+    """接縫空檔用新量的還是沿用上次的（錄音機續錄、相機自己的聲音共用）。每一台單獨量、記在 votes。各段都沒變時：
+    ① 上次有聲音依據的接縫：只聽「上次沒聽過」的檔。新檔證明不了、或跟上次說的一樣＝沿用上次的。
+       說的不一樣：先看時間碼靠近哪個；沒時間碼可比，支持上次的那台還在＝照上次的，並講是哪兩支不一樣（clash）；不在了＝用新的。
+       不一樣的那台是以前就聽過的、支持的那台後來才不見：取長的（自己漏錄的相機只會把空檔量短，不會量長）。
+       支持上次的那台被使用者停用（off＝檔還好好的在，只是這次沒列進來）：它說過的不算數，改用還在的那台，長短都可以。檔不見、讀不到的不算停用。
+       支持上次的那台只是不見、讀不到，改用了比較短的秒數＝原本的秒數記在 held；那台放回來、再聽一次還是說一樣的＝改回去（被停用就不改回去）。
+    ② 上次沒有依據的（again＝同組有一支沒有自己的紀錄、或兩份紀錄不一樣，force＝舊規則接的，也一樣）：現在有的檔全部聽一次；不一樣時先看時間碼，再看哪台最像，像的程度分不出來取長的。
+    聽過＝大小一樣，而且路徑或修改時間有一項一樣（改名、搬資料夾、重新複製不算新的）。now＝{簽章: 路徑}、load(路徑)＝取音量包絡。"""
+    def __init__(self, was, now, load, log, n, force=False, again=False, before=None):
+        self.base = was or before; self.n = n; self.was, self.now, self.load, self.log = was, now, load, log; self.all = force or again; self.env = {}; self.bad = []; self.kept = False; self.sure = False
+        cut = lambda x: x.rsplit('|', 2); by = [(o, cut(o)) for o in (was or {}).get('by') or [] if o.count('|') >= 2]; self.known = {}
+        same = lambda q, p: q[1] == p[1] and (q[0] == p[0] or q[2] == p[2]); here = [cut(x) for x in now]; self.cut, self.same = cut, same
+        for x in sorted(now):
+            p = cut(x); o = x if any(o == x for o, _q in by) else next((o for o, q in by if same(q, p)), None)
+            if o: self.known[x] = o
+        old = (was or {}).get('votes'); self.votes = [dict(v) for v in old] if old else [{} for _ in range(n)]
+        for v in self.votes: v.update({x: v[o] for x, o in self.known.items() if o in v})
+        off = [q for _o, q in by if not any(same(q, p) for p in here) and file_sig(q[0]).rsplit('|', 1)[0] == '|'.join(q[:2]) and seam_openable(q[0])]; self.off = {o for o, q in by if any(same(q, p) for p in off)}      # 改過名的，以前的名字也算
+
+    def at(self, sig):
+        """支持原本秒數的那台現在怎麼了 → 它在 now 裡的簽章（打得開）、'off'＝停用（檔還好好的在，沒列進來）、''＝不見或讀不到"""
+        if sig.count('|') < 2: return ''
+        q = self.cut(sig); s = next((x for x in sorted(self.now) if x == sig), None) or next((x for x in sorted(self.now) if self.same(q, self.cut(x))), None)
+        if s: return s if seam_openable(self.now[s]) else ''
+        return 'off' if file_sig(q[0]).rsplit('|', 1)[0] == '|'.join(q[:2]) and seam_openable(q[0]) else ''
+
+    def hold(self, k, gap):
+        """這個接縫現在用 gap 秒：原本比較長的那個秒數要不要（繼續）記著"""
+        if not self.base: return None
+        h = self.base['held'][k]
+        if not h and self.base['solid'][k]:
+            v = self.base['votes']; g = self.base['gaps'][k]; h = [g, sorted(s for s, x in v[k].items() if abs(x - g) <= SEAM_SAME_S) if v is not None else [s for s in self.base['by'] or [] if not self.at(s)]]
+        if not h or h[0] - gap <= SEAM_SAME_S or not h[1]: return None
+        L = {s: self.at(s) for s in h[1]}
+        if any(x not in ('', 'off') for x in L.values()): return None                  # 放回來了：改回去了，或再聽一次說的已經不一樣
+        L = [s for s in h[1] if not L[s]]; return [h[0], L] if L else None
+
+    def held_text(self, k, gap, h):
+        """改用別台秒數時要講的：原本靠哪一支、它現在不在、只剩哪一支"""
+        name = lambda L: msg('cm.058').join(dict.fromkeys(os.path.basename(s.rsplit('|', 2)[0]) for s in L)); L = sorted(s for s, g in self.votes[k].items() if s in self.now and abs(g - gap) <= SEAM_SAME_S)
+        return msg('cm.113') % (name(h[1]), h[0], name(L), gap) if h and L else ''
+
+    def solid(self, k): return bool(self.was) and self.was['solid'][k]
+
+    def odds(self, k): return [s for s, g in self.votes[k].items() if s in self.now and abs(g - self.was['gaps'][k]) > SEAM_SAME_S]
+
+    def benched(self, k):
+        """支持上次空檔的只剩停用的那台"""
+        v = {s for s, g in self.votes[k].items() if abs(g - self.was['gaps'][k]) <= SEAM_SAME_S}
+        return bool(self.off) if self.was['votes'] is None else bool(v) and v <= self.off
+
+    def listen(self, L):
+        def go(s):
+            try: return self.load(self.now[s])
+            except Exception as e: return e
+        todo = [s for s in L if s not in self.env]; self.env.update(zip(todo, lv_ahead([lambda s=s: go(s) for s in todo])))
+        for s in todo:
+            if isinstance(self.env[s], Exception): self.bad.append(s); self.log(msg('cm.051') % (os.path.basename(self.now[s]), str(self.env[s])[-80:])); self.env[s] = None
+
+    def pick(self, k, hear, clock, slack):
+        """hear(一台的包絡) → 接縫 (秒, 相關, …)，不能證明＝None。回 (hit, 是不是沿用)；兩個都沒有＝沒有依據"""
+        every = self.all or not self.solid(k); hits = {}; far = lambda g: abs(g - prev) > SEAM_SAME_S
+        def ask(L):
+            self.listen(L)
+            for s in L:
+                h = hear(self.env[s]) if self.env[s] is not None and len(self.env[s]) else None
+                if h: hits[s] = h; self.votes[k][s] = h[0]
+        last = dict(self.votes[k]); h = self.base['held'][k] if self.base else None; back = [s for s in map(self.at, h[1] if h else ()) if s not in ('', 'off')]; self.back = ''
+        if every: self.votes[k] = {s: g for s, g in last.items() if self.solid(k) and s not in self.now}      # 不在場的留著上次說的
+        ask([s for s in sorted(self.now) if every or s not in self.known])
+        def top(L):                                            # 最像的；分數分不出來（差不到 0.02）又說得不一樣＝取長的
+            m = max(hits[s][1] for s in L); g = max(hits[s][0] for s in L if hits[s][1] >= m - 0.02); return max((hits[s] for s in L if abs(hits[s][0] - g) <= SEAM_SAME_S), key=lambda h: (h[1], h[0]))
+        def near(L, g): return max((hits[s] for s in L if abs(hits[s][0] - g) <= SEAM_SAME_S), key=lambda h: (h[1], h[0]))
+        ask([s for s in dict.fromkeys(back) if s not in hits]); back = [s for s in back if s in hits and abs(hits[s][0] - h[0]) <= SEAM_SAME_S]
+        def again(): self.back = msg('cm.114') % (os.path.basename(self.now[back[0]]), hits[back[0]][0]); return hits[back[0]], False
+        if not self.solid(k):
+            if not hits: return None, False
+            g = [h[0] for h in hits.values()]; c = seam_by_clock(g, clock, slack) if max(g) - min(g) > SEAM_SAME_S else None
+            if back and c is None: return again()
+            return (top(hits) if c is None else near(hits, c)), False
+        prev = self.was['gaps'][k]
+        if not every and self.was['votes'] is None and (self.off or self.odds(k)): ask(sorted(self.known))      # 舊紀錄沒記每台各說幾秒：有人說得不一樣、有一台被停用才補聽
+        dis = self.odds(k); use = None; self.sure = any(not far(h[0]) for h in hits.values())
+        if dis:
+            v = self.votes[k]; c = seam_by_clock([prev] + [v[s] for s in dis], clock, slack); new = [s for s in dis if s in hits and not (s in last and abs(last[s] - v[s]) <= SEAM_SAME_S)]      # 再聽一次還是說一樣的＝不是新證據
+            if c is not None: use = c if far(c) else None
+            elif back: return again()
+            elif any(s in self.now and not far(g) for s, g in v.items()): pass
+            elif new: use = top(new)[0]
+            else: use = max(v[s] for s in dis); use = use if use > prev or self.benched(k) else None
+            if use is not None:
+                L = [s for s in dis if abs(v[s] - use) <= SEAM_SAME_S]; ask([s for s in L if s not in hits]); L = [s for s in L if s in hits]
+                if L: return near(L, use) if any(abs(hits[s][0] - use) <= SEAM_SAME_S for s in L) else top(L), False
+        self.kept = True; return None, True
+
+    def clash(self, k, gap, clock, slack):
+        """現在在場的檔裡，有的支持這個空檔、有的說不一樣，又沒有時間碼可以判斷 → 講是哪兩支"""
+        v = {s: g for s, g in self.votes[k].items() if s in self.now}; yes = sorted(s for s, g in v.items() if abs(g - gap) <= SEAM_SAME_S); no = sorted((s for s in v if s not in yes), key=lambda s: (-abs(v[s] - gap), s))
+        if yes and no and seam_by_clock(list(v.values()), clock, slack) is None: self.log(msg('cm.111') % (os.path.basename(self.now[yes[0]]), v[yes[0]], os.path.basename(self.now[no[0]]), v[no[0]], gap))
+
+    def lost(self, k):
+        """支持這個空檔的檔現在一支都讀不到、或都沒用到：沿用要講"""
+        near = [s for s, g in self.votes[k].items() if abs(g - self.was['gaps'][k]) <= SEAM_SAME_S]
+        if any(s in self.now and seam_openable(self.now[s]) for s in near): return False
+        if self.was['kept'][k] is not None or self.was['votes'] is not None and self.votes[k]: return True
+        return self.was['by'] is None or any(o not in self.known.values() for o in self.was['by']) or not all(seam_openable(self.now[s]) for s in self.known)
+
+    def stay(self, k, new=()):
+        """沿用上次的空檔：(要講的話, 紀錄的 kept)。new＝這個接縫兩邊換過、這次沒辦法重新確認的段（簽章）"""
+        if new: return msg('cm.112') % (msg('cm.058').join(os.path.basename(x.rsplit('|', 2)[0]) for x in new), self.was['gaps'][k]), list(new)
+        return (msg('cm.108') % self.was['gaps'][k], []) if self.lost(k) else ('', None)
+
+    def notes(self):
+        """存進紀錄的 by、votes、unread（打不開的；打得開卻解不出聲音的算聽過）"""
+        un = [s for s in self.bad if not seam_openable(self.now[s])]; return {'by': sorted(set((self.was or {}).get('by') or []) | set(self.known) | {s for s in self.env if s not in un}), 'votes': [dict(sorted(v.items())) for v in self.votes], 'unread': sorted(un)}
+
+
+def seam_back(was, now): return bool(was) and any(s in now and seam_openable(now[s]) for s in was['unread'])      # 上次量的時候讀不到、現在打得開了＝要重量
+
+
+def seam_unsure(unread, log):
+    """有檔讀不到、空檔還不能當定案：講一次是哪幾支"""
+    if unread: log(msg('cm.109') % msg('cm.058').join(os.path.basename(s.rsplit('|', 2)[0]) for s in unread))
+
+
+def rec_seams(parts, infos, others, out, ffmpeg=None, log=print, memo=None, peers=()):
     """ivp3：錄音機續錄的接縫要不要留空（作者改 12/01 決定）：只有別的設備那段時間仍在錄（同一支檔的聲音同時對得上前段尾與後段頭）才留空，
     全部都停了就直接相接。parts＝各段路徑、infos＝rec_info（判斷用）、others＝同場其他影音檔。回每個接縫的空檔秒。時間碼／起錄時間說無縫的不量。
-    結果記在 <out>.seam.json（素材沒變不重量）。"""
-    ff = ffmpeg or load_tools().get('ffmpeg', 'ffmpeg')
-    judged = [cont_judge(x, y) for x, y in zip(infos, infos[1:])]
-    if all(j['rel'] == 'seamless' and not j.get('blind') for j in judged): return [0.0] * len(judged)
+    結果記在 <out>.seam.json（素材沒變不重量）；沿用或重量的規則見 SeamEar。peers＝同場其他續錄 [(各段路徑, 串好的檔)]：各段長度一樣的＝同一台的分軌，
+    舊紀錄共用、每支都拿來比對，結果跟誰先算無關。"""
+    ff = ffmpeg or load_tools().get('ffmpeg', 'ffmpeg'); n = len(parts) - 1; sigs = lambda ps: '|'.join(file_sig(p) for p in ps); lens = lambda inf: tuple(round(float(i.get('dur') or 0), 1) for i in inf)
+    key = lens(infos); team = [(parts, infos, out)]
+    for ps, to in peers if all(key) else ():
+        if len(ps) != len(parts) or to == out: continue
+        inf = [rec_info(p, p) for p in ps]
+        if lens(inf) == key: team.append((ps, inf, to))
+        elif not all(lens(inf)) and (_seam_was(to, sigs(ps), n) or {}).get('len') == list(key): team.append((ps, None, to))      # 有一段現在讀不到：長度看紀錄
+    recs = [_seam_was(o, sigs(ps), n) for ps, _i, o in team]
+    def fresh(ps, o, r):
+        """這支分軌裡還沒有用聲音確認過的段（簽章）：沒有自己的紀錄＝跟舊紀錄對不上的那幾段（新加的＝全部）；有＝上次沒辦法確認、還記著的"""
+        L = [file_sig(p) for p in ps]
+        if r: return {x for l in r['kept'] for x in l or () if x in L}
+        try: old = str(load_json(o + '.seam.json')['sig']).split('|'); old = {'|'.join(old[k:k + 3]) for k in range(1, len(old) - 2, 3)}
+        except Exception: old = set()
+        return set(L) - old
+    new = [fresh(ps, o, r) if t_ else set() for (ps, t_, o), r in zip(team, recs)]; ask = [t for t, r, x in zip(team, recs, new) if t[1] and (x or not r)] or [t for t in team if t[1]]      # 有一支沒有自己的紀錄（換過、新加的）、或還沒確認過：拿它來量，不然別支的舊聲音會蓋過它
+    rank = lambda j: (j['rel'] == 'seamless' and not j.get('blind'), j['rel'] == 'gap', j.get('gap_s') or 0)
+    judged = [max(js, key=rank) for js in zip(*[[cont_judge(x, y) for x, y in zip(inf, inf[1:])] for _p, inf, _o in ask])]
+    if all(rank(j)[0] for j in judged): return [0.0] * len(judged)
     def _mine(p):                                      # ivp4：長度跟某一段一模一樣的 WAV＝同一台錄音機的分軌，會跟著一起停，不能當「別台還在錄」
         if not p.lower().endswith('.wav'): return False
         try: m_ = wav_meta(p); d_ = m_['nsamp'] / float(m_['sr'])
         except Exception: return False
         return any(abs(d_ - float(i.get('dur') or 0)) < 0.05 for i in infos)
-    others = [p for p in others if not _mine(p)]
-    key = tuple(round(float(i.get('dur') or 0), 1) for i in infos)
-    if memo is not None and key in memo: return memo[key]      # 同一台的各軌（各段長度相同）接縫要一樣長，不然分軌對不齊
-    gaps = _rec_seams(parts, infos, judged, others, out, ffmpeg=ff, log=log)
-    if memo is not None: memo[key] = gaps
-    return gaps
+    now = {file_sig(p): p for p in others if not _mine(p)}; now.pop('', None); ostr = '|'.join(sorted(now))
+    if memo is not None and key in memo: m = memo[key]         # 同一台的各軌（各段長度相同）接縫要一樣長，不然分軌對不齊
+    else: m = _rec_seams(ask, recs, set().union(*new), judged, now, ostr, ff, log, None if any(recs) else _seam_merge([_seam_before(o + '.seam.json', '2|', sigs(ps), n) for ps, _i, o in team]))
+    if memo is not None: memo[key] = m
+    rec = dict(m, sig='2|%s|%s' % (sigs(parts), ostr), len=list(key))
+    try: same = load_json(out + '.seam.json') == rec
+    except Exception: same = False
+    if not same: os.makedirs(os.path.dirname(out) or '.', exist_ok=True); save_json(out + '.seam.json', rec, ensure_ascii=False, indent=1)      # 共用接縫的那支也要留紀錄，之後才有得沿用
+    return m['gaps']
 
 
-def _rec_seams(parts, infos, judged, others, out, ffmpeg, log):
-    ff = ffmpeg
-    sig = '2|%s|%s' % ('|'.join(file_sig(p) for p in parts), '|'.join(sorted(file_sig(p) for p in others)))
-    meta = out + '.seam.json'
-    try:
-        m = load_json(meta)
-        if m.get('sig') == sig: return m['gaps']
-    except Exception: pass
-    oenv = None; gaps = []
-    for k, j in enumerate(judged):
-        if j['rel'] == 'seamless' and not j.get('blind'): gaps.append(0.0); continue
-        if oenv is None:
-            oenv = []
-            for p in others:
-                try: oenv.append(track_levels(p, None, None, ff, 0.0, None))
-                except Exception as e: log(msg('cm.051') % (os.path.basename(p), str(e)[-80:]))
-            oenv = [e for e in oenv if len(e)]
-        clock = j['gap_s'] if j['rel'] == 'gap' else None; hit = None
-        if oenv:
-            win = CAM_SEAM['wins_s'][0]; dur = float(infos[k].get('dur') or 0)
-            tail = track_levels(parts[k], None, None, ff, max(0.0, dur - win), None); head = track_levels(parts[k + 1], None, None, ff, 0.0, win)
-            hit = cam_seam(tail, head, oenv)
-        gap = 0.0
-        if seam_ok(hit, clock):
-            if hit[0] >= CAM_SEAM['apply_s']: gap = round(clock if clock is not None and abs(hit[0] - clock) <= 0.5 else hit[0], 3)
+def _rec_seams(ask, recs, new, judged, now, ostr, ff, log, before=None):
+    n = len(judged); was = _seam_merge(recs); need = [k for k, j in enumerate(judged) if j['rel'] != 'seamless' or j.get('blind')]
+    slack = 0.25 if all(i.get('tref') is not None for _p, inf, _o in ask for i in inf) else 1.0; clock = [j['gap_s'] if j['rel'] == 'gap' else None for j in judged]      # 起錄時間只到秒
+    ear = SeamEar(was, now, lambda p: track_levels(p, None, None, ff, 0.0, None), log, n, again=bool(new) or not all(recs) or any(abs(x - y) > 0.1 for r in recs for x, y in zip(r['gaps'], was['gaps'])), before=before); gaps = []; heard = []; held = [None] * n; win = CAM_SEAM['wins_s'][0]
+    kept = [None] * n; ps0 = ask[0][0]; swap = lambda k: sorted({x for ps, _i, _o in ask for x in map(file_sig, ps[k:k + 2]) if x in new})      # 這個接縫兩邊換過、還沒確認的段
+    tell = lambda k, why: log(msg('cm.056') % (os.path.basename(ps0[k]), os.path.basename(ps0[k + 1]), why)) if why else None
+    if was: was['kept'] = [x and (swap(k) or None) if x else x for k, x in enumerate(was['kept'])]      # 換過的那支後來整組拿掉了＝不用再確認
+    if was and not seam_back(was, now) and all(r and r['others'] == ostr and r['gaps'] == was['gaps'] for r in recs) and not any(ear.benched(k) and ear.odds(k) for k in need):
+        if not all(was['solid'][k] for k in need): seam_unsure(was['unread'], log)
+        for k in need:
+            if was['kept'][k] is not None: why, kept[k] = ear.stay(k, was['kept'][k]); tell(k, why)
+            held[k] = ear.hold(k, was['gaps'][k]); tell(k, ear.held_text(k, was['gaps'][k], held[k]))
+            ear.clash(k, was['gaps'][k], clock[k], slack)
+        return dict({k: was[k] for k in ('gaps', 'heard', 'by', 'unread')}, kept=kept, held=held, **({'votes': was['votes']} if was['votes'] is not None else {}))
+    for k in range(n):
+        if k not in need: gaps.append(0.0); heard.append(False); continue
+        ends = []
+        def hear(e):                                           # 每支分軌都比一次，取最像的那支
+            if not ends: ends.extend((track_levels(ps[k], None, None, ff, max(0.0, float(inf[k].get('dur') or 0) - win), None), track_levels(ps[k + 1], None, None, ff, 0.0, win)) for ps, inf, _o in ask)
+            hits = [h for h in (cam_seam(t, h_, [e]) for t, h_ in ends) if seam_ok(h, clock[k])]; return max(hits, key=lambda h: (h[1], h[0])) if hits else None
+        hit, keep = ear.pick(k, hear, clock[k], slack); gap = 0.0; why = msg('cm.055')
+        if keep: gap = was['gaps'][k]; why, kept[k] = ear.stay(k, () if ear.sure else swap(k))
+        elif hit:
+            if hit[0] >= CAM_SEAM['apply_s']: gap = round(clock[k] if clock[k] is not None and abs(hit[0] - clock[k]) <= 0.5 else hit[0], 3)
             why = (msg('cm.052') % gap if gap else msg('cm.053')) + msg('cm.054') % hit[1]
-            if clock is not None and abs(hit[0] - clock) > CAM_SEAM['clock_tol_s']: why += seam_clock_text(hit[0] - clock)
-        else: why = msg('cm.055')
-        log(msg('cm.056') % (os.path.basename(parts[k]), os.path.basename(parts[k + 1]), why)); gaps.append(gap)
-    os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
-    save_json(meta, {'sig': sig, 'gaps': gaps}, ensure_ascii=False, indent=1)
-    return gaps
+            if clock[k] is not None and abs(hit[0] - clock[k]) > CAM_SEAM['clock_tol_s']: why += seam_clock_text(hit[0] - clock[k])
+        gaps.append(gap); heard.append(bool(keep or hit)); tell(k, why); held[k] = ear.hold(k, gap); tell(k, ear.back); tell(k, ear.held_text(k, gap, held[k]))
+        if keep or hit: ear.clash(k, gap, clock[k], slack)
+    x = ear.notes()
+    if not was or not all(heard[k] for k in need): seam_unsure(x['unread'], log)
+    return dict(x, gaps=gaps, heard=heard, kept=kept, held=held)
 
 
-def _cam_build(spec, proj, head, parts, stream, others, ff, ffprobe, log, recheck=False, look=None):
-    """parts＝[(rel, 路徑)]（主檔在前）→ <專案>/audio/….cam.wav。回 {file, parts, starts, gaps}；素材沒變直接用上次的。
+def _cam_out(proj, head, stream): return os.path.join(proj, 'audio', re.sub(r'[\\/:*?"<>|]+', '_', os.path.splitext(head)[0].lstrip('/')) + ('.a%d' % stream if stream else '') + '.cam.wav').replace('\\', '/')
+
+
+def _cam_kept(proj, head, parts, stream):
+    """同 join_kept，相機聲音那一種：各段沒換過、只是現在讀不到 → 沿用上次接好的"""
+    for out in alt_names(_cam_out(proj, head, stream)):
+        try:
+            at = dict(parts); m = _seam_rec(out + '.json', '1|%s|%s|' % (stream, '|'.join(file_sig(at[r]) for r in load_json(out + '.json')['parts'])), len(parts) - 1, True)
+            if m and os.path.exists(out) and set(m['parts']) == set(at): return {'file': out, 'parts': m['parts'], 'starts': m['starts'], 'gaps': m['gaps']}
+        except Exception: pass
+
+
+def _cam_was(out0, stream, psig, n):
+    """同 _seam_was，相機聲音那一種：(紀錄, 那支檔)；段本身變了、沒接過＝(None, '')"""
+    for out in alt_names(out0):                                           # 備用檔名＝上次正式檔被播放器開著換不掉時寫的那支（Windows，見 put_file）
+        m = _seam_rec(out + '.json', '1|%s|%s|' % (stream, psig), n, True) if os.path.exists(out) else None
+        if m: return m, out
+    return None, ''
+
+
+def _cam_build(spec, proj, head, parts, stream, others, ff, ffprobe, log, recheck=False, look=None, streams=()):
+    """parts＝[(rel, 路徑)]（主檔在前）→ <專案>/audio/….cam.wav。回 {file, parts, starts, gaps}；素材沒變直接用上次的，空檔沿用或重量的規則見 SeamEar。
+    streams＝這台相機有用到的各條音軌：舊紀錄共用（每條的空檔要一樣長）。
     syncfix：recheck＝舊規則接的、又有「直接相接」的接縫 → 重量一次（影音對齊才會這樣做）；look＝(取包絡的函式, 整場排位的函式, [已接好的基準整串])。"""
     import shutil
     info = [_cam_probe(p, stream, ffprobe) for _, p in parts]
     if not info[0]['ch'] or not all(i['dur'] > 0 for i in info): return None
     od = {r: k for k, r in enumerate(name_order([r for r, _p in parts[1:]]))}      # 沒有拍攝時間＝照檔名（數字照大小、換卷接在後面）
     tail = sorted(zip(parts[1:], info[1:]), key=lambda t: (t[1]['ctime'], od[t[0][0]]) if all(i['ctime'] for i in info[1:]) else od[t[0][0]])
-    parts = [parts[0]] + [t[0] for t in tail]; info = [info[0]] + [t[1] for t in tail]
-    name = re.sub(r'[\\/:*?"<>|]+', '_', os.path.splitext(head)[0].lstrip('/')) + ('.a%d' % stream if stream else '') + '.cam.wav'
-    out0 = os.path.join(proj, 'audio', name).replace('\\', '/')
-    sig = '1|%s|%s|%s' % (stream, '|'.join(file_sig(p) for _, p in parts), '|'.join(sorted(file_sig(p) for p in others)))
-    for out in alt_names(out0):                                           # 備用檔名＝上次正式檔被播放器開著換不掉時寫的那支（Windows，見 put_file）
-        try:
-            m = load_json(out + '.json')
-            if m.get('sig') == sig and os.path.exists(out) and not (recheck and look and others and m.get('v') != 3 and min(m['gaps']) <= 0): return {'file': out, 'parts': m['parts'], 'starts': m['starts'], 'gaps': m['gaps']}
-        except Exception: pass
-    sr, ch = info[0]['sr'], info[0]['ch']; tmp = os.path.join(proj, 'audio', '.cam_parts'); os.makedirs(tmp, exist_ok=True)
+    parts = [parts[0]] + [t[0] for t in tail]; info = [info[0]] + [t[1] for t in tail]; n = len(parts) - 1
+    out0 = _cam_out(proj, head, stream); psig = '|'.join(file_sig(p) for _, p in parts); now = {file_sig(p): p for p in others}; now.pop('', None); ostr = '|'.join(sorted(now))
+    own, wout = _cam_was(out0, stream, psig, n); was = _seam_merge([own] + [_cam_was(_cam_out(proj, head, x), x, psig, n)[0] for x in streams if x != stream], own)
+    cur = bool(own) and own['others'] == ostr and own['gaps'] == was['gaps'] and not seam_back(was, now); force = cur and bool(recheck and look and others) and own.get('v') != 3 and min(own['gaps']) <= 0
+    clocks = [(b['ctime'] - a['ctime']).total_seconds() - a['dur'] if a['ctime'] and b['ctime'] else None for a, b in zip(info, info[1:])]
+    ear = SeamEar(was, now, look[0] if look else lambda p: track_levels(p, None, None, ff, 0.0, None), log, n, force, bool(was) and not own, None if was else _seam_merge([_seam_before(o + '.json', '1|%s|' % x, psig, n, True) for x in dict.fromkeys([stream] + list(streams)) for o in alt_names(_cam_out(proj, head, x)) if os.path.exists(o)])); gaps, diff, heard = [], [], []      # diff＝聲音量到的空檔比拍攝時間多幾秒（沒得比＝None）；heard＝這個接縫有沒有聲音依據
+    kept, held = [None] * n, [None] * n; names = [os.path.basename(r) for r, _ in parts]
+    def tell(k, why):
+        if why: log(msg('cm.056') % (names[k], names[k + 1], why))
+    if cur and not force and not any(ear.benched(k) and ear.odds(k) for k in range(n)):
+        if not all(own['solid']): seam_unsure(own['unread'], log)
+        for k, g in enumerate(own['gaps']):
+            if own['kept'][k] is not None:
+                why, kept[k] = ear.stay(k); tell(k, why)
+            held[k] = ear.hold(k, g); tell(k, ear.held_text(k, g, held[k])); ear.clash(k, g, clocks[k], 1.0)
+        if (kept, held) != (own['kept'], own['held']): save_json(wout + '.json', dict(load_json(wout + '.json'), kept=kept, held=held), ensure_ascii=False, indent=1)
+        return {'file': wout, 'parts': own['parts'], 'starts': own['starts'], 'gaps': own['gaps']}
+    sr, ch = info[0]['sr'], info[0]['ch']; tmp = os.path.join(proj, 'audio', '.cam_parts'); env = []
+    wavs = [os.path.join(tmp, '%s.%d.wav' % (os.path.splitext(x)[0], k)) for k, x in enumerate(names)]
+    def split():                                                          # 各段的聲音解成暫存檔（要量、要重接時才做一次）
+        if not os.path.isdir(tmp):
+            os.makedirs(tmp)
+            for k, (_, p) in enumerate(parts): _cam_part(p, wavs[k], stream, sr, ch, info[k]['dur'], 0.0, ff)
     try:
-        wavs = [os.path.join(tmp, '%s.%d.wav' % (os.path.splitext(os.path.basename(r))[0], k)) for k, (r, _) in enumerate(parts)]
-        for k, (_, p) in enumerate(parts): _cam_part(p, wavs[k], stream, sr, ch, info[k]['dur'], 0.0, ff)
-        lv = look[0] if look else lambda p: track_levels(p, None, None, ff, 0.0, None)
-        env = lv_ahead([lambda w=w: track_levels(w, None, None, ff, 0.0, None) for w in wavs]) if others else []; oenv = []      # 暫存檔不進快取
-        if any(e is None for e in env): raise RuntimeError('讀不到接續錄用的聲音')
-        if look: lv_ahead([lambda p=p: lv(p) for p in others])
-        for p in others:
-            try: oenv.append(lv(p))
-            except Exception as e: log('接縫量測：讀不到 %s 的聲音（%s）' % (os.path.basename(p), str(e)[-80:]))
-        starts, gaps, diff, heard = [0.0], [], [], []; raw = len(oenv)       # diff＝聲音量到的空檔比拍攝時間多幾秒（沒得比＝None）；heard＝這個接縫有沒有聲音依據
-        if look: oenv += look[2]
-        for k in range(1, len(parts)):
-            a, b = info[k - 1], info[k]; clock = (b['ctime'] - a['ctime']).total_seconds() - a['dur'] if a['ctime'] and b['ctime'] else None
-            hit = cam_seam(env[k - 1], env[k], oenv) if oenv else None; gap = 0.0; why = '沒有別的設備在這段時間一直錄，直接相接'
-            near = bool(hit) and -CAM_SEAM['overlap_s'] <= hit[0] <= CONT_GAP_MAX_S and (clock is None or abs(hit[0] - clock) <= CAM_SEAM['clock_tol_s']); g = None
-            if not near and look and oenv:                                       # syncfix：沒有一台單獨撐過這個接縫，或量到的很長／跟拍攝時間說的不一樣 → 看整場所有檔排起來的位置
-                pos, grp = look[1](); x, y = parts[k - 1][1], parts[k][1]; same = x in pos and y in pos and grp[x] == grp[y]
-                if x in pos and y in pos and (same or not seam_ok(hit, clock) or hit[3] >= raw): g = pos[y] - pos[x] - a['dur']
-            if near or g is None and seam_ok(hit, clock):
-                gap = round(hit[0], 3) if abs(hit[0]) >= CAM_SEAM['apply_s'] else 0.0
-                why = ('別台一直在錄：留空 %.2f 秒' % gap if gap > 0 else '照別台的聲音，兩段重疊 %.2f 秒，裁掉' % -gap if gap < 0 else '照別台的聲音是無縫的') + '（相關 %.2f）' % hit[1]
-                if gap < 0: _cam_part(parts[k][1], wavs[k], stream, sr, ch, b['dur'], -gap, ff)
-                ok = hit[3] < raw
-            elif g is not None:
-                if g >= CAM_SEAM['apply_s']: gap = round(g, 3); why = '照整場各台的聲音排起來：留空 %.2f 秒' % gap
-                ok = same
-            else: ok = False
-            d = round(gap - clock, 1) if ok and clock is not None and abs(gap - clock) > CAM_SEAM['clock_tol_s'] else None
-            if d is not None: why += seam_clock_text(d)
-            diff.append(d); heard.append(ok)
-            log('相機聲音接縫 %s → %s：%s' % (os.path.basename(parts[k - 1][0]), os.path.basename(parts[k][0]), why))
-            gaps.append(gap); starts.append(round(starts[-1] + a['dur'] + gap, 4))
-        out = rec_join(wavs, out0, [max(0.0, g) for g in gaps], ff, log); meta = out + '.json'      # 正式檔換不掉（被開著）會寫到備用檔名，用它回傳的那支：以前換不掉＝整串不接、只用第一段，後面幾段的聲音默默沒用到
+        shutil.rmtree(tmp, ignore_errors=True)
+        for k in range(n):
+            a = info[k]; clock = clocks[k]; base = list(look[2]) if look and now and (force or not ear.solid(k)) else []
+            def ends():
+                if not env:
+                    split(); env.extend(lv_ahead([lambda w=w: track_levels(w, None, None, ff, 0.0, None) for w in wavs]))      # 暫存檔不進快取
+                    if any(e is None for e in env): raise RuntimeError('讀不到接續錄用的聲音')
+                return env[k], env[k + 1]
+            def hear(e): h = cam_seam(*ends(), [e]); return h if seam_ok(h, clock) else None
+            def whole(hit):
+                """第一次量（沒有上次的可沿用）：再加上已接好的基準、整場排位。回 (空檔, 有沒有聲音依據, 說明)，沒有＝None"""
+                hb = cam_seam(*ends(), base) if base else None; mine = bool(hit) and not (hb and hb[1] > hit[1]); hit = hit if mine else hb; g = None
+                near = bool(hit) and -CAM_SEAM['overlap_s'] <= hit[0] <= CONT_GAP_MAX_S and (clock is None or abs(hit[0] - clock) <= CAM_SEAM['clock_tol_s'])
+                if not near and look and now:                                    # syncfix：沒有一台單獨撐過這個接縫，或量到的很長／跟拍攝時間說的不一樣 → 看整場所有檔排起來的位置
+                    pos, grp = look[1](); x, y = parts[k][1], parts[k + 1][1]; same = x in pos and y in pos and grp[x] == grp[y]
+                    if x in pos and y in pos and (same or not seam_ok(hit, clock) or not mine): g = pos[y] - pos[x] - a['dur']
+                if near or g is None and seam_ok(hit, clock):
+                    gap = round(hit[0], 3) if abs(hit[0]) >= CAM_SEAM['apply_s'] else 0.0
+                    return gap, mine, ('別台一直在錄：留空 %.2f 秒' % gap if gap > 0 else '照別台的聲音，兩段重疊 %.2f 秒，裁掉' % -gap if gap < 0 else '照別台的聲音是無縫的') + '（相關 %.2f）' % hit[1]
+                if g is None: return None
+                gap = round(g, 3) if g >= CAM_SEAM['apply_s'] else 0.0; return gap, same, '照整場各台的聲音排起來：留空 %.2f 秒' % gap if gap else '沒有別的設備在這段時間一直錄，直接相接'
+            hit, keep = ear.pick(k, hear, clock, 1.0); why = ''
+            if keep:
+                gap, ok, d = was['gaps'][k], was['heard'][k], was['clock_diff_s'][k]; why, kept[k] = ear.stay(k)
+            else:
+                gap, ok, why = whole(hit) or (0.0, False, '沒有別的設備在這段時間一直錄，直接相接'); d = round(gap - clock, 1) if ok and clock is not None and abs(gap - clock) > CAM_SEAM['clock_tol_s'] else None
+                if d is not None: why += seam_clock_text(d)
+            gaps.append(gap); heard.append(ok); diff.append(d)
+            if why: log(msg('cm.056') % (names[k], names[k + 1], why) if keep else '相機聲音接縫 %s → %s：%s' % (names[k], names[k + 1], why))
+            held[k] = ear.hold(k, gap); tell(k, ear.back); tell(k, ear.held_text(k, gap, held[k]))
+            if ok or gap: ear.clash(k, gap, clock, 1.0)
+        if own and own['gaps'] == gaps: out, rels, starts = wout, own['parts'], own['starts']      # 空檔一樣＝聲音一模一樣，那支檔不重做
+        else:
+            split(); starts = [0.0]; rels = [r for r, _ in parts]
+            for k, g in enumerate(gaps):
+                if g < 0: _cam_part(parts[k + 1][1], wavs[k + 1], stream, sr, ch, info[k + 1]['dur'], -g, ff)
+                starts.append(round(starts[-1] + info[k]['dur'] + g, 4))
+            out = rec_join(wavs, out0, [max(0.0, g) for g in gaps], ff, log)      # 正式檔換不掉（被開著）會寫到備用檔名，用它回傳的那支：以前換不掉＝整串不接、只用第一段，後面幾段的聲音默默沒用到
     finally: shutil.rmtree(tmp, ignore_errors=True)
-    rels = [r for r, _ in parts]
-    save_json(meta, {'sig': sig, 'v': 3, 'parts': rels, 'starts': starts, 'gaps': gaps, 'clock_diff_s': diff, 'heard': heard}, ensure_ascii=False, indent=1)
+    x = ear.notes(); v = was.get('v') if ear.kept and not force else 3
+    if not was or not all(h or g for h, g in zip(heard, gaps)): seam_unsure(x['unread'], log)
+    save_json(out + '.json', dict({'sig': '1|%s|%s|%s' % (stream, psig, ostr), 'parts': rels, 'starts': starts, 'gaps': gaps, 'clock_diff_s': diff, 'heard': heard, 'kept': kept, 'held': held}, **x, **({'v': v} if v else {})), ensure_ascii=False, indent=1)
     return {'file': out, 'parts': rels, 'starts': starts, 'gaps': gaps}
 
 
@@ -3565,21 +3875,28 @@ def cam_join(spec, proj, log=print, recheck=False):
         def alive(p_):                                                   # 讀得到長度＝這一段能接（0 位元組、沒複製完、壞檔＝不能）
             try: return _cam_probe(p_, stream, fp)['dur'] > 0
             except Exception: return False
-        dead = [r for r, p_ in parts[1:] if not alive(p_)]
+        dead = [r for r, p_ in parts if not alive(p_)]; kept = _cam_kept(proj, head, parts, stream) if dead and len(parts) > 1 else None
+        if kept: built.append([head, stream, refs, kept, None]); continue
+        dead = [r for r in dead if r != head]
         if dead:                                                         # 以前鏈裡有一段讀不了就整串不接，後面好的幾段聲音也跟著沒用到，而且沒有任何訊息
             log(msg('syncq.deadPart') % (os.path.basename(head), '、'.join(os.path.basename(r) for r in dead)))
             parts = [x for x in parts if x[0] not in dead]
         if len(parts) < 2 or parts[0][0] != head: continue
         cand = [(pc.get('wide') or {}).get('camera')] + [s.get('camera') for s in pc.get('speakers') or []] + [c.get('file') for c in pc.get('cameras') or [] if isinstance(c, dict) and c.get('role') not in ('broll', 'unused')] + [d['file'] for d, _ in _audio_refs(pc)]
         mine = {norm(r) for r in chain}; others = list({norm(f): full(f) for f in cand if f and norm(f) not in mine and os.path.isfile(full(f))}.values())
-        try: j = _cam_build(spec, proj, head, parts, stream, others, ff, fp, log, recheck, (lv_, layout, list(base)))
+        go = lambda a=(head, parts, stream, others), b_=list(base): _cam_build(spec, proj, *a, ff, fp, log, recheck, (lv_, layout, b_), [x for h, x in uses if h == a[0]])
+        try: j = go()
         except Exception as e: log('「%s」的相機聲音接不起來（%s），先只用第一段' % (os.path.basename(head), str(e)[-160:])); continue
-        if j: built.append((head, stream, refs, j))
+        if j: built.append([head, stream, refs, j, go])
         else: log(msg('syncq.joinFail') % os.path.basename(head))
         if j and any(k in ('main', 'implicit') for _, k in refs):
             try: base.append(lv_(j['file']))
             except Exception: pass
-    for head, stream, refs, j in built:                                     # 全部接完才改指向：量接縫時看到的永遠是原本的素材
+    for x in built:                                                          # 同一台相機不只一條音軌：後面那條量得出來的，前面那條也用（結果跟先接哪條無關；沒有要改的馬上就回）
+        if x[4] and sum(y[0] == x[0] for y in built) > 1:
+            try: x[3] = x[4]() or x[3]
+            except Exception as e: log('「%s」的相機聲音接不起來（%s），先只用第一段' % (os.path.basename(x[0]), str(e)[-160:]))
+    for head, stream, refs, j, _go in built:                                # 全部接完才改指向：量接縫時看到的永遠是原本的素材
         implicit = refs[0][1] == 'implicit'; src = full(head) if implicit else refs[0][0]['file']
         if implicit: pc['main_audio'] = dict(pc.get('main_audio') or {}, file=j['file'], offset_s=0.0)
         else:
@@ -3604,6 +3921,39 @@ def cam_join(spec, proj, log=print, recheck=False):
                     if c.get('role') == 'more': c['offset_s'] = round(-at[c['file']], 4); c.pop('drift_ppm', None)
                     elif c['file'] == r['cam'] and c.get('offset_s') is not None: c['offset_s'] = 0.0
     return json.dumps(pc, sort_keys=True, ensure_ascii=False) != before
+
+
+def seam_say(log, say):
+    """接聲音用的記錄函式：照樣記；使用者要知道的（沿用上次的空檔、有檔讀不到還不能定案）另外放進 say，之後交給 seam_note"""
+    ks = [msg(k).split('%')[0] for k in ('cm.108', 'cm.109', 'cm.111', 'cm.113', 'cm.114')] + [msg('cm.112').split('%.2f')[0].split('%s')[1]]; return lambda m: (log(m), say.append(m) if any(k in m for k in ks) else None)
+
+
+def seam_state(spec):
+    """每一串接好的聲音現在的空檔 {哪一串: (各段, 各接縫空檔秒)}：重新掃描前後各看一次，比得出空檔有沒有變"""
+    pc = spec.get('podcast') or {}; o = {}
+    for j in pc.get('audio_joins') or []:
+        try:
+            with open(j['file'] + '.src', encoding='utf-8') as f: o['a', os.path.basename(j['parts'][0]), tuple(map(_anorm, j['parts']))] = [float(x) for x in f.read().split('|gaps=')[1].split('|')[0].split(',') if x]
+        except (OSError, IndexError, ValueError, KeyError, TypeError): pass
+    for j in pc.get('cam_joins') or []: o['c', os.path.basename(j['cam']), (j.get('stream'),) + tuple(j['parts'])] = j['gaps']
+    return o
+
+
+def seam_note(spec, say=(), before=None, proj=None):
+    """podcast.seam_note＝{say: [句子], redo: 句子}：App 的任務區顯示（desktop/main.js seamPoll）。before＝重新掃描前的 seam_state：各段一樣、空檔卻變了，而且已經對齊過
+    → redo＝要重跑影音對齊。只標記，不動偏移也不寫 stale_from（那個會讓 App 馬上自己重算）；使用者按了才重算，影音對齊跑完拿掉（seam_note_done）。"""
+    pc = spec.setdefault('podcast', {}); old = pc.pop('seam_note', None); old = old if isinstance(old, dict) else {}; now = seam_state(spec) if before else {}
+    moved = [k[1] for k, g in now.items() if k in before and any(abs(x - y) > 0.02 for x, y in zip(g, before[k]))] if before and os.path.exists(os.path.join(proj, 'talk', 'av_sync.json')) else []
+    n = {k: v for k, v in (('say', list(dict.fromkeys(say))[:6]), ('redo', msg('cm.110') % msg('cm.058').join(dict.fromkeys(moved)) if moved else old.get('redo'))) if v}
+    if n: pc['seam_note'] = dict(n, hidden=True) if old.get('hidden') and n == {k: v for k, v in old.items() if k != 'hidden'} else n
+    return n
+
+
+def seam_note_done(spec):
+    """影音對齊重跑完：空檔變過的提示拿掉"""
+    n = (spec.get('podcast') or {}).get('seam_note')
+    if isinstance(n, dict): n.pop('redo', None)
+    if not (isinstance(n, dict) and n.get('say')) and 'seam_note' in (spec.get('podcast') or {}): spec['podcast'].pop('seam_note')
 
 
 def cam_join_note(rec):
@@ -6109,6 +6459,7 @@ NAME_RULES = {
     'camorig': re.compile(r'^(?:[A-Za-z]\d{3,4}(?:[_\-]|\b)|C\d{4}|MVI_\d+|DSC\w?\d+|IMG_\d+|GOPR\d+|GX\d+|GH\d+|DJI_\d+|MAH\d+|P\d{7}|PXL_\d+|VID_\d+)', re.I),   # 攝影機原始檔命名（A001_4K_C002、C0001、MVI_1234…）：不當輸出檔
     'intro': re.compile(_tok('intro', 'opening', 'bumper', 'logo') + '|片頭', re.I),
     'mix': re.compile(r'(?<![A-Za-z])(?:mix|stereo|master)|混音|主音', re.I),                                      # 主混音（Premix／Remix 的 mix 不算；StereoMix 算）
+    'lr': re.compile(_NL + r'l_?r' + _NR, re.I),                                                                 # 錄音機的左右聲道檔（ZOOM0007_LR.WAV）：弱證據，旁邊有別的收音軌才當主混音（new_project）
     'test': re.compile(r'(^|[^a-z])(test|tmp|temp|sample|試拍|測試|test\d*)([^a-z]|$)', re.I),
     'reelmix': re.compile(r'(?<![A-Za-z])(?:mix|stereo|master|record(?:ing|er|ed)?|rec)(?![A-Za-z])|混音|主音|錄音|預錄', re.I),   # 短片模式像主混音／錄音檔的音檔
 }
@@ -6526,6 +6877,36 @@ def label_frames(levels, v, grp=None):
 
 
 # ---------- 機位對應共用小函式（2026-12-05 拆法：原在閉源的 cam_assign.py；自動判斷與手動入口 cam_override.py 都用，行為不變） ----------
+def tx_edited(proj, spec):
+    """使用者改過幾句（講者逐字稿跟原始辨識比；跟 desktop/autosave.js txEdited 同一套算法）。講者檔剛因為換收音退到 talk/_stale（還沒重新分字）＝看那一份。"""
+    T = os.path.join(proj, 'talk')
+    def rd(n):
+        for d in (T, os.path.join(T, '_stale')):
+            p = os.path.join(d, 'transcript_%s.json' % n)
+            if n in who and not os.path.exists(p): continue
+            try: x = load_json(p)
+            except Exception: return None
+            return [g for g in x if isinstance(g, dict)] if isinstance(x, list) else None
+    who = [str(sp['name']) for sp in get_path(spec, 'podcast.speakers', []) or [] if get_path(sp, 'audio.file')]
+    key = lambda g: (int(round(float(g.get('s') or 0) * 1000)), ''.join(str(w[2]) for w in g.get('w') or [])); base = rd('mix' if who else 'mix.orig')
+    if base is None: return 0
+    base = {key(g) for g in base}; return sum(bool(key(g) not in base or g.get('kept')) for n in who or ['mix'] for g in rd(n) or [])
+
+
+def tx_retire_speaker(proj, name):
+    """這位講話者的收音換了 → 他的逐字稿退到 talk/_stale（不刪），流程會重新分字。放這裡：重新分字從這裡接回改過的字、對齊平移時間也會一起移（以前改名 .old，兩邊都看不到＝改過的字不見；A7）。"""
+    n = 'transcript_%s.json' % name; p = os.path.join(proj, 'talk', n)
+    if os.path.exists(p): os.makedirs(os.path.join(proj, 'talk', '_stale'), exist_ok=True); os.replace(p, os.path.join(proj, 'talk', '_stale', n))
+
+
+def tx_retire_mix(proj, spec):
+    """總混音換成另一段聲音（spec＝換之前或之後都可以）。改過字＝逐字稿留在原位，只留「整支重聽」記號，逐字稿那步照 77fix5 先問（A7：以前一律改名 .old，那一步以為是新專案就直接重聽、蓋掉改過的字）；沒改過字＝照舊退成 .old、直接重聽。"""
+    p = os.path.join(proj, 'talk', 'transcript_mix.json')
+    if not os.path.exists(p): return
+    if tx_edited(proj, spec): save_json(os.path.join(proj, 'talk', 'transcript_extend.json'), {'full': True, 'sound': True, 'swap': True})
+    else: os.replace(p, p + '.old')
+
+
 def cam_mark_stale(proj, step):                                           # 讓 run_pipeline 知道要從哪步重跑（logic.json 的 stale_from）
     lp = os.path.join(proj, 'logic.json')
     try: lg = json.load(open(lp, encoding='utf-8'))
@@ -6553,6 +6934,80 @@ def cam_remap_proxies(proj, pc, offsets):
     except Exception as e: print(msg('ex.154'), e, flush=True)
 
 def cam_role(c): return (c.get('role') or '') if isinstance(c, dict) else ''   # who104：podcast.cameras[].role＝'wide'（備用全景）／'unused'（不使用）／'broll'（B-roll 素材）／空＝特寫機
+
+def sync_media_map(P, m):
+    """who104：確認過的 media_map（重新掃描會照它走）跟著「人物對應」改：影片的角色 wide／close／unused；主全景排在其他全景前面。
+    同一台拍多人：speaker＝第一位、also＝其他人（who104 #2，確認視窗也能多選）。"""
+    mm = P.get('media_map') or {}; its = mm.get('items')
+    if not mm.get('confirmed') or not isinstance(its, list): return
+    K = rel_key; rel = lambda f: append_rel(P, f)
+    by = {K(rel(f)): v for f, v in m.items()}
+    for it in its:
+        v = by.get(K(it.get('rel')))
+        if v is None or it.get('role') not in ('wide', 'close', 'unused', 'intro', 'broll', 'more') or it.get('stream') is not None: continue
+        if v == 'wide': it['role'] = 'wide'; it['speaker'] = ''; it.pop('also', None)
+        elif v in ('unused', 'broll'): it['role'] = v; it['speaker'] = ''; it.pop('also', None)
+        elif isinstance(v, dict): it['role'] = 'more'; it['speaker'] = ''; it['of'] = rel(v.get('more_of')); it.pop('also', None)
+        else:
+            it['role'] = 'close'; it['speaker'] = v[0] if v else ''; it.pop('of', None)
+            if len(v) > 1: it['also'] = list(v[1:])
+            else: it.pop('also', None)
+    w = K(rel((P.get('podcast') or {}).get('wide', {}).get('camera') or ''))
+    iw = next((k for k, it in enumerate(its) if K(it.get('rel')) == w and it.get('role') == 'wide'), None)
+    i0 = next((k for k, it in enumerate(its) if it.get('role') == 'wide'), None)
+    if iw is not None and i0 is not None and iw > i0: its.insert(i0, its.pop(iw))
+
+
+def cam_roles(P):
+    """專案現在每支影片的角色 {檔: 'wide'｜[講話者…]｜'unused'｜'broll'｜{'more_of': 主檔}}；主檔已經沒在用的續錄段＝unused"""
+    pc = P.get('podcast') or {}; out = {}; w = (pc.get('wide') or {}).get('camera')
+    if w: out[w] = 'wide'
+    for s in pc.get('speakers') or []:
+        if s.get('camera') and out.get(s['camera']) != 'wide': out.setdefault(s['camera'], []).append(s.get('name') or '')
+    cs = [c for c in pc.get('cameras') or [] if isinstance(c, dict) and c.get('file')]
+    for c in cs:
+        if cam_role(c) != 'more' and c['file'] not in out: out[c['file']] = cam_role(c) or []
+    for c in cs:
+        if cam_role(c) == 'more': out[c['file']] = {'more_of': c.get('of')} if out.get(c.get('of')) == 'wide' or isinstance(out.get(c.get('of')), list) else 'unused'
+    return out
+
+
+def map_gone(P):
+    """上次重新掃描時不在、到現在專案裡也還沒有的檔（rel_key；new_project.py 掃描當下記在 media_map.gone）"""
+    Q = json.loads(json.dumps(P)); cam_unjoin(Q); pc = Q.get('podcast') or {}; g = {rel_key(x) for x in (P.get('media_map') or {}).get('gone') or []}
+    return g - {rel_key(append_rel(Q, f)) for f in [(pc.get('wide') or {}).get('camera'), *(s.get('camera') for s in pc.get('speakers') or []), *(c.get('file') for c in pc.get('cameras') or [] if isinstance(c, dict)), *(d['file'] for d, _ in _audio_refs(pc)), *(x for j in pc.get('audio_joins') or [] for x in j.get('parts') or [])] if f} if g else g
+
+
+def gone_taken(P, role, name=''):
+    """檔不在的時候，使用者自己把那個角色（mix／audio／cam）換成別支：原本那支放回來不再搶位子（它還有別的用途、後面還接著續錄段的照舊等它回來）"""
+    mm = P.get('media_map') or {}; its = mm.get('items') or []
+    mine = lambda i: i.get('role') == 'main' if role == 'mix' else i.get('role') == ('close' if role == 'cam' else 'speaker') and not i.get('backup') and [n for n in (i.get('speaker'), *(i.get('also') or [])) if n] == [name]
+    drop = {rel_key(i.get('rel')) for i in its if mine(i)} - {rel_key(x) for i in its if i.get('role') != 'unused' and not mine(i) for x in (i.get('rel'), i.get('of')) if x}
+    if mm.get('gone'): mm['gone'] = [x for x in mm['gone'] if rel_key(x) not in drop]
+
+
+def sync_cam_map(P, was):
+    """自動人物對應、時間軸拖放／刪除軌道改了機位 → 確認過的對應照套用後的全部機位寫（was＝改之前的 cam_roles，拿掉的那幾支才認得出來）。
+    整支拿掉的＝不使用；它的聲音還有人在用（左右各一人、相機收音）＝留成沒指定人的特寫，不然下次在確認視窗改別的，那位的聲音會一起不見。
+    片頭那支也在這次要寫的裡面（被拖去當機位，或剛換下來；一列只能寫一個角色）＝整份不寫，照 -79 原本的路，回 True。"""
+    mm = P.get('media_map') or {}; its = mm.get('items')
+    if not mm.get('confirmed') or not isinstance(its, list) or not P.get('podcast'): return      # 影片剪輯專案沒有 podcast
+    Q = json.loads(json.dumps(P)); cam_unjoin(Q); snd = {rel_key(append_rel(P, d['file'])) for d, _ in _audio_refs(Q['podcast'])}; keep = lambda f: [] if rel_key(append_rel(P, f)) in snd else 'unused'
+    for f in was:
+        if keep(f) == [] and f not in cam_roles(Q): Q['podcast'].setdefault('cameras', []).append({'file': f})
+    now = cam_roles(Q); m = dict(now, **{f: 'unused' for f in was if f not in now}); io = {rel_key(i.get('rel')) for i in its if i.get('role') == 'intro'}
+    if any(rel_key(append_rel(P, f)) in io for f in m): return True
+    ns = {s.get('name') for s in P['podcast'].get('speakers') or []} | {i.get('speaker') for i in its if i.get('role') == 'speaker' and rel_key(i.get('rel')) in snd}      # 後半：那條收音還有人在用＝只是改了名
+    gone = map_gone(P); away = {i.get('speaker') for i in its if i.get('role') == 'speaker' and rel_key(i.get('rel')) in gone}
+    for i in its:                                                    # 整位不在專案裡的人（錄音檔暫時不在、收音設成不使用）：這次沒動到他的相機，對應表就照樣記著他，收音回來時特寫才接得回去；錄音檔不在的（away），那支這次換給別人也一起記著
+        ps = [n for n in (i.get('speaker'), *(i.get('also') or [])) if n]; f = next((x for x, v in m.items() if isinstance(v, list) and rel_key(append_rel(P, x)) == rel_key(i.get('rel'))), None) if i.get('role') == 'close' and set(ps) - ns else None
+        if f: same = was.get(f, m[f]) == m[f]; m[f] = [n for n in ps if n in m[f] or n not in ns and (same or n in away)] + [n for n in m[f] if n not in ps]
+    hold = {rel_key(i.get('rel')) for i in its if i.get('role') == 'more' and rel_key(i.get('of')) in gone}; m = {f: v for f, v in m.items() if rel_key(append_rel(P, f)) not in hold or v != 'unused' or was.get(f, v) != v}      # 接的那支暫時不在：續錄照樣記著
+    w1 = lambda d: next((f for f, v in d.items() if v == 'wide'), None); top = next((rel_key(i.get('rel')) for i in its if i.get('role') == 'wide'), None) in gone and w1(was or now) == w1(now)      # 主全景暫時不在、這次也沒換：不拿頂替的那支排到前面
+    have = {rel_key(i.get('rel')) for i in its if i.get('stream') is None}
+    its += [{'rel': append_rel(P, f), 'channel': None, 'role': 'unused', 'speaker': ''} for f in m if rel_key(append_rel(P, f)) not in have]
+    sync_media_map(dict(P, podcast={}) if top else P, m)
+
 
 def closeup_cams(pc):
     """特寫機清單：podcast.cameras（「人物對應」記下的，沒人用的那台也留著；role＝wide／unused 的不算）＋講話者目前的 camera；回傳 {檔名: 偏移或 None}"""

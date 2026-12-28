@@ -20,7 +20,7 @@ const CODE = [
   "const taskUpd = (id, p) => { const t = Object.assign(TASKS.get(id) || { id }, p); TASKS.set(id, t); return t; }, flowDef = async () => DEF, svc = async (cmd, a) => { CALLS.push(Object.assign({ cmd }, a)); return { ok: true }; };",
   "const queueStart = async (proj, items) => { CALLS.push({ cmd: 'queue', items }); return { ok: true, items }; };",
   lineOf('function readJson('), lineOf('const pidAlive = '), lineOf('let PROCB = '), fnOf('procBorn'), fnOf('pidOurs'), fnOf('lockAlive'), fnOf('flowAliveNow'), fnOf('flowStateBad'),
-  lineOf('function localStamp('), lineOf('const FLOWX = '), lineOf('const FLOW_DONE_ST = '), fnOf('flowIds'), fnOf('flowDoneN'), fnOf('flowWriteState'), fnOf('flowKillVlm'), fnOf('flowStop'), fnOf('flowResume'), fnOf('flowCrashCheck'),
+  lineOf('function localStamp('), lineOf('const FLOWX = '), lineOf('const FLOW_DONE_ST = '), fnOf('flowIds'), fnOf('flowDoneN'), fnOf('flowWriteState'), fnOf('flowKillVlm'), fnOf('flowStop'), lineOf('const SEAM_STEPS = '), fnOf('seamGate'), fnOf('flowResume'), fnOf('flowCrashCheck'),
   lineOf('const autoStale = '), lineOf('const AUTO_DELAY_MS = '), fnOf('autoStaleKill'), fnOf('autoStaleTick'),
   'return { TASKS, LOGS, CALLS, MW, FLOWX, autoStale, procBorn, pidOurs, pidAlive, lockAlive, flowAliveNow, flowStateBad, flowStop, flowResume, flowCrashCheck, autoStaleKill, autoStaleTick, setProject: p => { PROJECT = p; } };',
 ].join('\n');

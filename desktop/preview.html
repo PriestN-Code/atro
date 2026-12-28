@@ -1493,6 +1493,7 @@ function txTail() {
    打字中還沒存的行寫 captions/edit.tmp.json（cap_edit_tmp），存好就清；當掉重開 boot 時從暫存檔補存（capTmpRecover）。上一版 SRT 留成 captions.prev.srt。 */
 let capWarnMsg = '';
 function capWarn(msg) { capWarnMsg = msg || ''; txTail(); }
+function capOldWarn() { if (CAP && CAP.cut_old) { capWarn(LC.t('prev.s.capCutOld')); toast(LC.t('prev.s.capCutOld'), { ms: 8000 }); } }   /* 字幕跟目前的剪輯對不上：只提示 */
 const capHasWk = () => !!(CAP && CAP.cues && CAP.cues.length && CAP.cues.every(c => Array.isArray(c.wk)));
 const cueWho = c => (c.who || [])[0], cueA = c => c.wk.length ? c.wk[0][0] : c.ws, cueText = c => (c.lines || []).join('');
 const capMaster = () => { const M = CAP && CAP.master, C = CAP && CAP.cues; if (!Array.isArray(M) || !M.length || !Array.isArray(C) || !M.every(m => Array.isArray(m.wk) && Array.isArray(m.out))) return null;   /* 字幕母版（captions_master.json，2026-11-11 作者「第一版＝原始逐字稿全部內容，剪接後可修復」）：每條輸出（SRT）都要對得上母版的 out，不然（舊檔／別台機器舊版產的）不用 */
@@ -3471,7 +3472,7 @@ async function openQueueGo(F) {   /* 先列出這次會跑哪些步驟、哪些�
   return { needs_confirm: true, items: ids, rows: rows.map(r => r.s.id + ':' + (r.run ? 'run' : 'skip')) };
 }
 async function queueGo(ids, n) {
-  const j = await window.APP.call('queue_run', { items: ids });
+  const j = await window.APP.call('queue_run', { items: ids }); if (j && j.canceled) return;
   if (j && j.error) { toast(LC.t('queue.startFail', { e: String(j.error) }), { ms: 6000 }); return; }
   toast(LC.t('queue.started', { n }), { ms: 6000 }); showTab('flow'); pollFlow(true);
 }
@@ -3595,7 +3596,7 @@ async function runStep(action, step, label) {
     if (!SLOTS) await loadSlots();
     if (!slotsReady()) { toast(noTracks() ? LC.t('prev.c.runStep.01', { label: label + '' }) : LC.t('prev.c.runStep.02', { label: label + '' }), { ms: 4000 }); return; } }
   let est = ''; try { if (action === 'group' && window.TASKS_UI) est = await window.TASKS_UI.estimateText(step); } catch (e) {}   /* C2：按〔AI分析〕前預估總時間（一起寫在「已開始」吐司裡） */
-  const j = await window.APP.call('run_step', { action, step });
+  const j = await window.APP.call('run_step', { action, step }); if (j && j.canceled) return;
   if (j && j.error) { toast(LC.t('shared.x.pair', { a: label + '', b: j.error + '' })); return; }
   toast(LC.t('prev.c.runStep.03', { label: label + '', v: (est ? LC.t('prev.x.008', { est: est + '' }) : '') + '' }), est ? { ms: 6000 } : undefined); showTab('flow'); pollFlow(true);
 }
@@ -4287,7 +4288,7 @@ async function bootRun(reload, at) {   /* at：呼叫端指定重載後播放頭
   if (at && at.at_rec != null && isFinite(at.at_rec)) rec = Number(at.at_rec); else if (at && at.at_tl != null && isFinite(at.at_tl) && (D.pieces || []).length) rec = tlToRec(Math.max(0, Math.min(D.total_s, Number(at.at_tl))));
   famProj = j.proj; const fam = await famArrive(j.proj); if (fam) { m = 'prog'; mc = null; rec = fam.rec; }
   const fast = !!(keep && editBusy); if (fast && auPrev.length === auN()) audioTracks = auPrev;   /* 增量重載沿用上次的音軌 id（loadFast 帶進 loadfile；背景會再對一次） */
-  let capRe = false, capFirst = false; if (!capLoad.done) { capLoad.done = capFirst = true; await capLoad(); if (CAP && CAP.cues && CAP.cues.length && !capHasWk() && T && T.length) { CAP.stale = true; capRe = true; } } else if (keep && CAP) { CAP.stale = true; capRe = true; } else if (keep && !CAP) await capLoad();   /* 2026-11-21：字幕進自動流程——開頁時還沒有字幕，流程跑完才產生的要讀進來（已是照目前剪輯產的，不用重產） */   /* #20：舊專案的字幕沒有 wk（逐字稿對不回 SRT）→ 開頁照現在的逐字稿重產一次（遷移） */   /* 字幕：開頁讀一次；剪輯後照新的剪輯重產（字幕跟著節目時間走）——先標 stale，loadMode 不掛舊檔 */
+  let capRe = false, capFirst = false; if (!capLoad.done) { capLoad.done = capFirst = true; await capLoad(); if (CAP && CAP.cues && CAP.cues.length && !capHasWk() && T && T.length) { CAP.stale = true; capRe = true; } else capOldWarn(); } else if (keep && CAP) { CAP.stale = true; capRe = true; } else if (keep && !CAP) { await capLoad(); capOldWarn(); }   /* 2026-11-21：字幕進自動流程——開頁時還沒有字幕，流程跑完才產生的要讀進來（已是照目前剪輯產的，不用重產） */   /* #20：舊專案的字幕沒有 wk（逐字稿對不回 SRT）→ 開頁照現在的逐字稿重產一次（遷移） */   /* cut_old＝字幕跟目前的剪輯對不上（舊版在還沒切機位時手動剪）：只提示，不自動重產 */   /* 字幕：開頁讀一次；剪輯後照新的剪輯重產（字幕跟著節目時間走）——先標 stale，loadMode 不掛舊檔 */
   if (D.talk_mon) await tmLoad(); else TM.st = null;   /* S0：量過整集＝先拿每軌設定與上次增益，接音軌時直接掛雙邊圖 */
   if (!reload || TM.side == null) { TM.side = D.talk_side === 'b' ? 'b' : 'a'; AU.bsolo.clear(); AU.bmute.clear(); } if (!tmDual() && TM.side === 'b') TM.side = 'a'; tmUi();   /* 開專案＝停在專案平常聽的那一邊；增量重載保留現在聽的 */
   if (keep && !fam && loadMode._pick !== pk0) { m = mode; mc = m === 'cmp' ? cmpCam : null; }   /* 2026-12-23：上面那次檢查之後還有幾個 await（讀字幕、每軌設定），這段空檔換的畫面也照使用者的，不拉回 */

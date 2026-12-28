@@ -832,7 +832,7 @@ def apply(proj, req):
 
 def handoff_old(proj):
     """上次交棒（exports 的 XML／FCPXML）之後 Atro 的剪輯又改過＝PR／FCP 那邊是舊剪輯，要用「更新外部 SRT」（計畫 §5.1 第 6 步）"""
-    ex = os.path.join(proj, 'exports'); cl = os.path.join(proj, 'speaker_switch', 'cutlist_final.json')
+    ex = os.path.join(proj, 'exports'); cl = common.final_cutlist(proj)
     if not os.path.isdir(ex) or not os.path.exists(cl): return False
     xs = [os.path.getmtime(os.path.join(ex, f)) for f in os.listdir(ex) if f.lower().endswith(('.xml', '.fcpxml', '.otio'))]
     try:   # onb34：交棒檔搬到「影片/Atro」後也要算

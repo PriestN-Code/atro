@@ -1,6 +1,6 @@
 # Atro 授權說明（LICENSING）
 
-> 版本：2026-12-24。這是白話整理，各部分以授權原文（`LICENSE`、`LICENSE-atro-alg`、第三方授權全文）為準。
+> 版本：2026-12-25。這是白話整理，各部分以授權原文（`LICENSE`、`LICENSE-atro-alg`、第三方授權全文）為準。
 > English summary at the end. If the Chinese and English differ, the English text controls.
 
 ## 1. 一句話
@@ -41,15 +41,23 @@ Atro 介面程式碼的著作權人（神父（PriestN））在 GPLv3 之外另�
 
 ## 4. 取得原始碼
 
-安裝檔內附的 GPL／LGPL 元件，**對應原始碼**放在同一個發佈頁（Release）。目前公開的只有 Mac 版。Windows 版的原始碼包跟 Windows 安裝檔一起提供。
+安裝檔內附的 GPL／LGPL 元件，**對應原始碼**放在同一個發佈頁（Release），Mac 和 Windows 分開放：Mac 安裝檔 0.7.0-78 的在 [v0.7.0-78](https://github.com/PriestN-Code/atro/releases/tag/v0.7.0-78)，Windows 安裝檔 0.7.0-83 的在 [v0.7.0-83](https://github.com/PriestN-Code/atro/releases/tag/v0.7.0-83)。
+
+Atro 自己的原始碼：Windows 0.7.0-83 對應標籤 `v0.7.0-83`，Mac 0.7.0-78 對應標籤 `v0.7.0-78`。
 
 | 原始碼包 | 對應安裝檔裡的 |
 |---|---|
 | `atro-<版本>-third-party-source`（Mac） | FFmpeg、mpv 和它們連結的函式庫；Atro 修改過的 mpv、libplacebo（含修改內容）；Python 套件 opencv 自帶的 FFmpeg；Python 套件 scipy 自帶的 GCC 執行庫；Electron 自帶的 FFmpeg |
+| `atro-<版本>-third-party-source-win`（Windows，分成幾個檔） | FFmpeg 和它連結的函式庫；Atro 修改過的 mpv（含修改內容）和它連結的函式庫；Python 套件 opencv 自帶的 FFmpeg；Python 套件 numpy、scipy 自帶的 GCC 執行庫；Electron 自帶的 FFmpeg；Python 套件 sounddevice 自帶的 PortAudio（其中支援 ASIO 的版本含 Steinberg ASIO SDK，依 GPLv3 散布）；安裝程式用的 NSIS 和它的外掛 StdUtils、nsis7z（LGPL）、UAC |
 
-Windows 版另外內含 Intel 和 NVIDIA 的專有元件，不屬於 GPLv3 授權範圍，也沒有原始碼，條款見 `THIRD_PARTY_NOTICES.md` 的「Windows 版內含的專有元件」。
+Windows 版會用到兩組專有元件，都不屬於 GPLv3 授權範圍，也沒有原始碼：
 
-包裡的 `SOURCE_PACK_README.md` 列出元件、版本、授權和檔名，`SHA256SUMS` 可以核對檔案。找不到完全相同版本的元件，會在包裡寫明，不拿別的版本代替。建置參數寫在 `THIRD_PARTY_NOTICES.md` 第 1 節。上游網址失效或要本版實際使用的那份，可在公開倉庫開 Issue 或寫信索取（自該版發佈起三年內有效），收到後 30 天內提供。
+- **不在安裝檔裡**：語音辨識用到的 Intel 和 NVIDIA 元件。第一次做逐字稿時，經你同意才下載。條款見 `THIRD_PARTY_NOTICES.md` 的「Windows 版語音辨識用到的專有元件」。
+- **在安裝檔裡**：Python 套件 OpenCV 內含的 Intel IPP（官方套件原樣附上，禁止反向工程），以及微軟的執行階段檔案和 `d3dcompiler_47.dll`。條款見 `THIRD_PARTY_NOTICES.md` 第 3W 節。
+
+安裝程式和解除安裝程式另外用到 `WinShell.dll`，官網只標示「Freeware」，查不到授權全文和原始碼。安裝程式用的元件列在 `THIRD_PARTY_NOTICES.md` 第 3W-3 節。
+
+包裡的 `SOURCE_PACK_README.md` 列出元件、版本、授權和檔名，`SHA256SUMS` 可以核對檔案。找不到完全相同版本的元件，會在包裡寫明。Windows 的包裡，libpng、libiconv、libidn2、libtasn1 和 ASIO SDK 查不到同版的原始碼，附的是最接近的版本，並標明「推定」。建置參數寫在 `THIRD_PARTY_NOTICES.md` 第 1 節和第 1b 節。上游網址失效或要本版實際使用的那份，可在公開倉庫開 Issue 或寫信索取（自該版發佈起三年內有效），收到後 30 天內提供。
 
 ## 5. 聯絡
 
@@ -60,8 +68,10 @@ Windows 版另外內含 Intel 和 NVIDIA 的專有元件，不屬於 GPLv3 授�
 ## English summary
 
 - **Atro's interface and most features are open source under GPLv3** (see `LICENSE`, plus the additional permission in section 3 above). **The automatic-editing algorithm `atro-alg` is a separate, independent program that is not open source; it is free for personal and noncommercial use.** Commercial use of `atro-alg` requires a separate license (open an Issue at https://github.com/PriestN-Code/atro). These terms apply to `atro-alg` only, not to Atro as a whole; see `LICENSE-atro-alg`. Unmodified copies of `atro-alg` may be redistributed together with Atro.
+- Atro's own source code: Windows 0.7.0-83 corresponds to the tag `v0.7.0-83`, and Mac 0.7.0-78 to the tag `v0.7.0-78`.
 - Atro works without `atro-alg` (open, edit manually, export). The two programs communicate only through command-line arguments, files in the project folder, and exit codes (`knowledge/atro-alg協定.md`).
-- Third-party components (ffmpeg, mpv, x264, x265, Electron, Python packages, models, fonts) are under their own licenses; see `THIRD_PARTY_NOTICES.md`. Corresponding source code for the GPL/LGPL components in the installer is attached to the same release. Only the Mac version is public for now; the Windows source pack is provided together with the Windows installer. The Windows version also contains proprietary Intel and NVIDIA components, which are not covered by GPLv3 and have no source code; see "Proprietary components in the Windows version" in `THIRD_PARTY_NOTICES.md`. The Mac pack also covers the FFmpeg copies bundled inside Electron and the Python package opencv, and the GCC runtime libraries bundled inside scipy. Any component whose exact source could not be found is listed in the pack.
+- Third-party components (ffmpeg, mpv, x264, x265, Electron, Python packages, models, fonts) are under their own licenses; see `THIRD_PARTY_NOTICES.md`. Corresponding source code for the GPL/LGPL components in the installer is attached to the same release, with a separate pack for each system (the Windows pack is split into several files): the Mac pack for 0.7.0-78 is on [v0.7.0-78](https://github.com/PriestN-Code/atro/releases/tag/v0.7.0-78), and the Windows pack for 0.7.0-83 is on [v0.7.0-83](https://github.com/PriestN-Code/atro/releases/tag/v0.7.0-83). Both packs also cover the FFmpeg copies bundled inside Electron and the Python package opencv, and the GCC runtime libraries bundled inside scipy (and numpy, on Windows). The Windows pack also covers the mpv that Atro modified, and PortAudio from the Python package sounddevice. Its ASIO builds contain the Steinberg ASIO SDK and are distributed under GPLv3. The Windows version uses two groups of proprietary components. Neither is covered by GPLv3, and neither has source code. The Intel and NVIDIA components for speech recognition are not in the installer; Atro downloads them only after you agree, the first time you transcribe (see "Proprietary components used for speech recognition on Windows" in `THIRD_PARTY_NOTICES.md`). Intel IPP, which is built into the official OpenCV package, is in the installer, and so are the Microsoft runtime files and `d3dcompiler_47.dll` (see section 3W of `THIRD_PARTY_NOTICES.md`). Intel IPP may not be reverse engineered. Any component whose exact source could not be found is listed in the pack. In the Windows pack, no source of the exact same version could be found for libpng, libiconv, libidn2, libtasn1 and the ASIO SDK, so the closest version is included and marked as presumed (推定).
+- The Windows installer is built with NSIS and uses the plug-ins StdUtils and nsis7z (LGPL), UAC and `WinShell.dll`. `WinShell.dll` is labeled only "Freeware" on its official page; we could not find its full license text or source. See section 3W-3 of `THIRD_PARTY_NOTICES.md`.
 - Some fonts (LXGW Neo XiHei, Neo ZhiSong, WenKai TC Light) are downloaded on demand from their authors and are not distributed here.
 - No patent license is provided or implied for H.264/HEVC/AAC or other codecs.
 - Corresponding source for GPL/LGPL components can also be requested through the public repository or by email for three years from each release.

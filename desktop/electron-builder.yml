@@ -12,6 +12,7 @@ files:
   - home_migrate.js           # rename14：App 資料夾改名 Atro 的自動搬移（main.js 一開始就 require，少了 App 開不起來；cli.js 也用）
   - ai_chat.js                # AI 對話框＋主動建議（W12；main.js 一開始就 require，少了 App 開不起來）
   - ai_replay.js              # AI 回合快照比對＋重播動作清單（main.js require）
+  - asrrt.js                  # winasr79：Windows 語音辨識元件的判斷與確認框（main.js、setup_env.js 一開始就 require，少了 App 開不起來）
   - autosave.js               # 原子存檔／自動存檔／當機復原（main.js 一開始就 require，少了 App 開不起來）
   - scan_rules.js            # flow92 素材掃描規則（讀 core/scan_rules.json；main.js 一開始就 require，少了 App 開不起來）
   - commands.js               # 指令登錄表（preview.html <script src>）
@@ -94,7 +95,7 @@ win:
     - { from: ../runtime/alg, to: alg, filter: ["atro-alg.exe", "LICENSE-atro-alg"] }     # winpack：Windows 版 atro-alg（打包前跑 desktop/scripts/stage_alg.ps1）→ Resources/alg/atro-alg.exe，main.js 設 EDITDESK_ALG_BIN
     - { from: winraise.py, to: winraise.py }
     - { from: ../runtime/bin_win, to: workspace/runtime/bin, filter: ["deep-filter.exe"] }     # dfn2 AI 降噪：DeepFilterNet deep-filter（Rust 單一執行檔，內嵌模型，約 27 MB；MIT／Apache-2.0，授權在 licenses/deepfilternet）→ Resources/workspace/runtime/bin，core/common.py dn_bin() 找它。runtime/bin_win 不進 git，各台自己放（Mac 交叉編的 gnu 版，**Windows 未驗**）；沒放＝降噪選單照出、狀態字寫「這個安裝沒有降噪元件」，不報錯。Mac 由 mac 區塊的 runtime/bin 整夾帶
-    - { from: ../runtime/mpv, to: mpv, filter: ["mpv.exe"] }     # win71：只帶 mpv.exe；d3dcompiler_43.dll 不再散布（Win10／11 內建 D3DCompiler 47，實測 mpv d3d11 正常改用系統那份；省掉 DirectX 再散布條款問題）
+    # 81：不再另帶 mpv\mpv.exe（shinchiro 建置含 libdvdcss）；備援用的 mpv.exe 跟 libmpv 同一次自編，在下面的 mon_vsync 裡。d3dcompiler_43.dll 照舊不散布
     - { from: ../runtime, to: ., filter: ["voice_follow/**/*", "!voice_follow/node_modules/sherpa-onnx-darwin-arm64/**", "!voice_follow/**/test_wavs/**", "!**/.DS_Store"] }      # vf1：「跟著我講」語音元件（sherpa-onnx-node 2.0.3＋small-ctc-zh-int8 模型；版本與 sha256 見 desktop/build/voice_follow.json，取得腳本 desktop/scripts/fetch_voice_follow.sh；runtime/voice_follow 不進 git，打包前要在）→ Resources/voice_follow，vofollow_host.js 優先找它（from 要用 ../runtime 再濾 voice_follow/**：electron-builder 一定丟掉 from 根目錄下的 node_modules，多一層才帶得進去）；Windows 只收 win-x64 套件
     - { from: ../runtime/mon_vsync, to: mon_vsync }     # wa1 Windows 監視器路 A（實驗開關 exp_mon_vsync）：mpvhost.exe＋自編 libmpv（mpv 1eab28e＋LuaJIT，GPL）＋相依 DLL（約 190 MB；runtime/mon_vsync 不進 git，打包前跑 desktop/native/mpvhost/build.bat；沒放＝開關開也照舊走 mpv.exe，log 一行）→ resources/mon_vsync，main.js monA()
     # C4-8（2026-11-26，Windows 機驗過）：llama.cpp 官方預編譯 build b12726 的 Vulkan 版與 CPU 版各一份（清單、sha256、保留檔見 desktop/build/llama_bundle.json 的 win-vulkan-x64／win-cpu-x64）。

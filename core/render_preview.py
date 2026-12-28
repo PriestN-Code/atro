@@ -26,7 +26,7 @@ try:
         seg = os.path.join(tmp, 'seg%04d.mp4' % c['id'])
         subprocess.run([tools['ffmpeg'], '-v', 'error', '-y', '-ss', '%.4f' % c['in_s'], '-i', common.source_path(spec, c),
                         '-frames:v', str(c['frames']), '-an', '-vf', 'scale=-2:%d,fps=%s/%s' % (H, spec['output']['fps_num'], spec['output']['fps_den']),
-                        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '30', '-pix_fmt', 'yuv420p', seg], check=True)
+                        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '30', '-pix_fmt', 'yuv420p'] + common.SEG_V_ONLY + [seg], check=True)
         lst.append("file '%s'" % seg.replace('\\', '/'))
     lf = os.path.join(tmp, 'list.txt')
     open(lf, 'w', encoding='utf-8').write('\n'.join(lst))

@@ -546,7 +546,6 @@ def _suggest_rows(media, mode, unsup, session=None, extra=()):
         items = items2
         notes.append(_t('np.066') % (len(sessions), _t('np.067') if session is None else _t('np.068'), sessions[chosen]['label'], _mmss(sessions[chosen]['dur'])))
     V = [it for it in items if it['kind'] == 'video']; A = [it for it in items if it['kind'] == 'audio']
-    is_mix = lambda f: name_hit('mix', f)
     # 影片：先挑出不當機位的，再用「同一場錄影」的長度群組／拍攝時間／解析度排除外圍檔
     cand = []; xrows = []
     span, tails = chain_spans(V)
@@ -598,15 +597,20 @@ def _suggest_rows(media, mode, unsup, session=None, extra=()):
     if wide_i is None and keep: wide_i, wide_face = wide_by_faces(keep)   # who104：檔名看不出來 → 用畫面（臉數＋臉大小）
     if wide_i is None and keep: wide_i = max(range(len(keep)), key=lambda k: (L(keep[k][0]), -k))
     # 音軌
-    mixes = [it for it in A if is_mix(it['name'])]
+    mixes = [it for it in A if name_hit('mix', it['name'])]; weak = not mixes
+    # 錄音機的 _LR：有寫 Mix 的檔就讓它；沒有才當主混音（挑最長的，試音那場不算）。旁邊沒有別的收音軌＝照一般音檔判斷（可能左右各一個人）
+    heard = [it for it in A if it['ok'] and it['channels'] and it['dur'] >= MIN_TALK_S and not name_hit('mix', it['name']) and not name_hit('aux', it['name']) and (not it['db'] or any(d >= SILENT_DB for d in it['db']))]
+    lrs = [it for it in heard if name_hit('lr', it['name'])]; mics = [it for it in heard if not name_hit('lr', it['name'])]
+    if mixes or mics: mixes += sorted(lrs, key=lambda it: -it['dur'])
     sess = os.path.dirname(mixes[0]['rel']) if mixes else None
+    if mixes and weak and not any(os.path.dirname(it['rel']) == sess for it in mics): sess = None      # _LR 自己一個資料夾、麥克風在別的資料夾：不能拿資料夾排除麥克風
     spk_items = []; pair_main = None
     for it in A:
         n = it['name']; ch = it['channels']
         if not it['ok'] or not ch: rows.append(mk(it, conf=0.9, reason=_t('np.080'))); continue
         if it['dur'] < MIN_TALK_S: rows.append(mk(it, conf=0.85, reason=_t('np.058') % it['dur'])); continue
-        if is_mix(n):
-            rows.append(mk(it, role='main', conf=0.9 if it is mixes[0] else 0.5, reason=_t('np.081') if it is mixes[0] else _t('np.082')))
+        if any(it is m for m in mixes):
+            rows.append(mk(it, role='main', conf=(0.55 if weak else 0.9) if it is mixes[0] else 0.5, reason=(_t('np.185') + _t('np.089') if weak else _t('np.081')) if it is mixes[0] else _t('np.082')))
             if it is not mixes[0]: rows[-1]['role'] = 'unused'
             continue
         if name_hit('aux', n):                                       # stop91：排除的軌有人聲（整檔不是靜音）→ 信心 0.5 標黃，不是 0.7 默默丟掉
@@ -722,7 +726,7 @@ def suggest_rows(media, mode, session=None, extra=()):
     unsup = []; rows, notes = _suggest_rows(media, mode, unsup, session, extra); good = []
     for r in rows:
         if (r['kind'] == 'video' and not r.get('ok')) or (r['kind'] == 'audio' and (not r.get('ok') or not r.get('channels'))):
-            unsup.append({'rel': r['rel'], 'ext': os.path.splitext(r['rel'])[1].lower(), 'what': _t('np.122'), 'hint': _t('np.123')})
+            unsup.append({'rel': r['rel'], 'ext': os.path.splitext(r['rel'])[1].lower(), 'what': _t('np.122'), 'hint': _t('np.123'), 'unread': True})
         else: good.append(r)
     for u in unsup:
         p = os.path.join(media, u['rel']); u.update(path=p.replace('\\', '/'), name=os.path.basename(u['rel']), dir=os.path.dirname(u['rel']))
@@ -775,15 +779,19 @@ def local_dt_(s):
 def _mmss(s): s = int(round(s)); return '%d:%02d' % (s // 60, s % 60) if s < 3600 else '%d:%02d:%02d' % (s // 3600, s % 3600 // 60, s % 60)
 
 
-def overlay_current(rows, old, media, mode, proj=None):
+def overlay_current(rows, old, media, mode, proj=None, unsup=()):
     """既有專案：把「目前專案實際用的對應」蓋到建議上（讓視窗重開時顯示現況）。有確認過的 media_map 直接用它；舊專案沒有就由 podcast／media.files 反推。"""
     mm = old.get('media_map') or {}
     if mm.get('confirmed') and mm.get('items'):
         K = common.rel_key   # L24：NFC（Windows 另外不分大小寫）才比
+        io_ = False
+        if mode == 'talk': old = json.loads(json.dumps(old)); io_ = common.sync_cam_map(old, {}); mm = old['media_map']      # 影片的角色照專案現況（之前的版本換過機位沒寫回對應表）；只給視窗看，不寫檔
         byk = {(K(i.get('rel')), i.get('stream'), i.get('channel')): i for i in mm['items']}
         more_, seen_ = {K(i.get('rel')) for i in mm['items'] if i.get('role') == 'more'}, set()      # ivp4
+        use_ = {K(common.append_rel(old, d['file'])) for d, _ in common._audio_refs(old.get('podcast') or {})}      # 續錄段那支相機的聲音還有人在用：照舊擋下（還沒選接在哪一支後面），放行的話那個人會不見
+        vid_ = {K(r['rel']) for r in rows if not r.get('trk')} - use_
         for r in [r for r in rows if K(r['rel']) in more_]:
-            if K(r['rel']) in seen_: rows.remove(r)
+            if K(r['rel']) in seen_ or r.get('trk') and K(r['rel']) in vid_: rows.remove(r)
             else: seen_.add(K(r['rel'])); r.update(channel=None, stream=None); r.pop('trk', None); r.pop('vs', None)
         for r in rows:
             i = byk.get((K(r['rel']), r.get('stream'), r.get('channel'))) or (byk.get((K(r['rel']), r.get('stream'), None)) if r.get('channel') is None else None)
@@ -792,6 +800,27 @@ def overlay_current(rows, old, media, mode, proj=None):
             elif r.get('trk'): r.update(role='unused', speaker='', conf=0.9)                     # ivp3：確認過的專案多列出來的相機音軌，不算新檔
             else: r.update(role='unused', speaker='', conf=0.5, reason=_t('np.129'))
             if i and r.get('vs'): r['vs'] = dict(r['vs'], on=bool(i.get('vs')), **({'L': i['vs']['L'], 'R': i['vs']['R']} if i.get('vs') else {}))
+        pos_ = {(K(i.get('rel')), i.get('stream'), i.get('channel')): n for n, i in enumerate(mm['items'])}; at_ = lambda r: pos_.get((K(r['rel']), r.get('stream'), r.get('channel')), -1)      # 確認過、檔還在、只是這次讀不到：原本的指定附給視窗（keep），按確定照舊送回來，不當成「不使用」
+        for u in unsup:
+            kp_ = [dict(i, rel=u['rel'], kind=common._media_kind(u['rel'])) for i in mm['items'] if u.get('unread') and K(i.get('rel')) == K(u['rel']) and i.get('role') != 'unused']
+            if kp_: u['keep'] = kp_
+        if any(u.get('keep') for u in unsup):                          # 少了那幾支，其他列的自動排法會跟著變：照確認過的順序排回去
+            n_ = -1; od_ = {}
+            for r in rows: n_ = at_(r) if at_(r) >= 0 else n_; od_[id(r)] = n_
+            rows.sort(key=lambda r: od_[id(r)])
+        heads_ = lambda rs: {(K(r['rel']), r['kind']) for r in rs if r['role'] in (('speaker', 'main') if r['kind'] == 'audio' else ('wide', 'close'))}
+        head_ = heads_(rows) | heads_([i for u in unsup for i in u.get('keep') or []])
+        for r in rows:                                               # 接的那一支已經沒在用的續錄段＝不使用（不然改別的一列也按不了確定）；片頭那支正當機位（io_）＝照舊擋下，不然主全景會不見
+            if not io_ and r['role'] == 'more' and (K(r.get('of')), r['kind']) not in head_ and not (r['kind'] == 'audio' and K(r['rel']) in use_): r['role'] = 'unused'; r.pop('of', None)
+        ws_ = [n for n, r in enumerate(rows) if r['role'] == 'wide' and r['kind'] == 'video']; mw_ = next((K(i.get('rel')) for i in mm['items'] if i.get('role') == 'wide'), ''); mw_ = mw_ if mw_ in common.map_gone(old) else K(((old.get('podcast') or {}).get('wide') or {}).get('camera') or ''); w_ = next((n for n in ws_ if K(rows[n]['rel']) == mw_), None)
+        if w_ is not None and w_ != ws_[0]: rows.insert(ws_[0], rows.pop(w_))      # 多支全景：第一支＝主全景（照檔名排的話，改別的一列再按確定，主全景會跟著換掉）
+        for u in unsup:                                              # 讀不到的那幾支放回原本的位置（at＝插在第幾列前面）：機位的順序、哪支是主全景都照舊
+            if not u.get('keep'): continue
+            u['keep'] = [i for i in u['keep'] if i['role'] != 'more' or (K(i.get('of')), i['kind']) in head_]
+            w0_ = next((n for n, r in enumerate(rows) if r['role'] == 'wide' and r['kind'] == 'video'), len(rows))
+            for i in u['keep']:
+                i['at'] = next((n for n, r in enumerate(rows) if at_(r) > at_(i)), len(rows))
+                if i['role'] == 'wide': i['at'] = min(i['at'], w0_) if K(i['rel']) == mw_ else max(i['at'], w0_ + 1) if w_ is not None else i['at']; i['main'] = K(i['rel']) == mw_
         return rows
     ab = lambda rel: _norm(os.path.join(media, rel))
     if mode == 'reel':
@@ -869,6 +898,26 @@ def mm_doc(items, media, mode):
     return {'confirmed': True, 'at': dt.datetime.now().isoformat(timespec='seconds'), 'items': items, 'seen': sorted(x['rel'] for x in common.scan_media(media, mode, ONLY))}
 
 
+native_talk = lambda P: '訪談' in str(P.get('mode', ''))
+
+
+def map_asis(old, rows, unsup):
+    """視窗沒有改就按確定時能不能什麼都不做：確認過、沒有新的檔、專案也已經有機位或講話者（影片剪輯＝有素材）。"""
+    mm = old.get('media_map') or {}; pc = old.get('podcast') or {}; md = old.get('media') or {}
+    if not mm.get('confirmed') or not mm.get('items') or old.get('import_pending'): return False
+    if not (((pc.get('wide') or {}).get('camera') or pc.get('speakers') or pc.get('cameras')) if native_talk(old) else (md.get('files') or md.get('images'))): return False
+    q = json.loads(json.dumps(old)); common.cam_unjoin(q); pq = q.get('podcast') or {}; jn = {_norm(j['file']): j['parts'][0] for j in pq.get('audio_joins') or [] if j.get('file') and j.get('parts')}
+    use = {common.rel_key(common.append_rel(q, jn.get(_norm(d['file']), d['file']))) for d, _ in common._audio_refs(pq)}; has = {s.get('name') for s in pq.get('speakers') or [] if (s.get('audio') or {}).get('file')}; ma = pq.get('main_audio') or {}
+    ns_ = lambda r: [r.get('speaker')] if r['kind'] == 'audio' and r['role'] == 'speaker' and not r.get('backup') else [r['vs'].get(k) for k in 'LR'] if r['role'] in ('wide', 'close') and (r.get('vs') or {}).get('on') else []      # 這一列在視窗裡是哪幾位的收音
+    if native_talk(old) and not ma.get('file') and not ma.get('auto') and (any(r['role'] == 'main' for r in rows) or len({n for r in rows for n in ns_(r) if n}) >= 2): return False      # 時間軸刪掉主混音：視窗還顯示在用（或寫明會自動混音）→ 按確定照舊放回來
+    for r in rows:                                                   # 時間軸刪掉某人的收音：同上；換過麥、合併成備援的不算（那位有別的收音，或那條聲音還有人用）
+        if any(n and n not in has for n in ns_(r)) and common.rel_key(r['rel']) not in use: return False
+    gone_ = common.map_gone(old)
+    if any(r['role'] != 'unused' and common.rel_key(r['rel']) in gone_ for r in rows): return False      # 重新掃描時不在、現在放回來的檔：按確定照舊放回專案
+    known = {common.rel_key(i.get('rel')) for i in mm['items']} | {common.rel_key(x) for x in mm.get('seen') or []}
+    return all(common.rel_key(r['rel']) in known for r in list(rows) + list(unsup))
+
+
 def pend_write(spec, pending):
     """flow92：不經確認視窗建／重掃的專案，把低信心（標黃）的項目寫進 project.json 的 notes（給人看的句子）與 import_pending（項目＋原因）；開專案時狀態列提示一次「有 N 項素材判斷待確認」。
     沒有待確認＝清掉舊的。使用者之後經確認視窗確認（media_map confirmed）就不再有 pending。"""
@@ -936,6 +985,14 @@ def more_order(rels, seq):
     return out + sorted((r for r in rels if s[r] is not None and s[r] >= 1000), key=lambda r: (s[r], rk[r]))
 
 
+SEAM_SAY = []                                                  # 這次要讓使用者看到的接縫訊息（沿用上次的空檔、有檔讀不到還不能定案）→ podcast.seam_note
+
+
+def seam_log(notes):
+    """接聲音時的記錄函式：照樣印；使用者要知道的另外寫進 notes 與 SEAM_SAY（App 不留一般輸出）"""
+    return common.seam_say(common.seam_say(lambda m: print(m, flush=True), notes), SEAM_SAY)
+
+
 def build_talk_assign(spec, media, items, notes, scanned, join_dir=None):
     """用確認過的對應填訪談專案 spec（跟自動偵測同一種欄位寫法）；回 (機位清單)。
     join_dir（f6join）：錄音機續錄檔無損串接到這裡（<專案>/audio），講話者／主混音改指串好的那支，podcast.audio_joins 記來源各段。"""
@@ -966,10 +1023,12 @@ def build_talk_assign(spec, media, items, notes, scanned, join_dir=None):
     def afile(rel):                                       # 講話者／主混音的收音檔絕對路徑：續錄的第一段 → 串好的那支（中斷後重開的空檔依時間碼補靜音）
         if rel not in joins or not join_dir: return mp(rel)
         if rel not in jdone:
-            ps = [os.path.join(media, r) for r in joins[rel]]; inf = [common.rec_info(p_, r) for p_, r in zip(ps, joins[rel])]
+            ps = [os.path.join(media, r) for r in joins[rel]]; kept = common.join_kept(os.path.join(join_dir, jname(rel)), ps)
+            if kept: jdone[rel] = kept.replace('\\', '/'); return jdone[rel]
+            inf = [common.rec_info(p_, r) for p_, r in zip(ps, joins[rel])]
             try:
                 to = os.path.join(join_dir, jname(rel)); ff = _tools().get('ffmpeg', 'ffmpeg')
-                gaps = common.rec_seams(ps, inf, others_of(rel), to, ff, memo=seam_memo) if len(ps) > 1 else []      # ivp3：別台那段仍在錄才留空
+                gaps = common.rec_seams(ps, inf, others_of(rel), to, ff, log=seam_log(notes), memo=seam_memo, peers=[([os.path.join(media, r) for r in joins[h]], os.path.join(join_dir, jname(h))) for h in joins if h != rel]) if len(ps) > 1 else []      # ivp3：別台那段仍在錄才留空
                 jdone[rel] = common.rec_join(ps, to, gaps, ff).replace('\\', '/')
             except Exception as e:
                 notes.append(_t('np.137') % (os.path.basename(rel), str(e)[-120:])); jdone[rel] = mp(rel); return jdone[rel]
@@ -1050,7 +1109,7 @@ def build_talk_assign(spec, media, items, notes, scanned, join_dir=None):
 
 def cam_audio_join(spec, proj, notes):
     """ivp2：聲音在相機裡又切檔 → 各段聲音接成一支（common.cam_join），記進專案備註"""
-    if common.cam_join(spec, proj): notes.extend(common.cam_join_note(r) for r in spec['podcast'].get('cam_joins') or [])
+    if common.cam_join(spec, proj, seam_log(notes)): notes.extend(common.cam_join_note(r) for r in spec['podcast'].get('cam_joins') or [])
 
 
 def mix_preview(req):
@@ -1202,13 +1261,14 @@ if '--suggest' in sys.argv:
     rows_, notes_, unsup_ = suggest_rows(mdir, mmode, int(arg('--session')) if arg('--session') not in (None, '') else None, extra_)
     for r_ in rows_: r_['sug'] = {'role': r_['role'], 'speaker': r_['speaker'], 'channel': r_['channel'], 'conf': r_['conf'], 'reason': r_['reason'], 'vs': dict(r_['vs']) if r_.get('vs') else None}
     native_ = ('talk' if '訪談' in str(old_.get('mode', '')) else 'reel') if old_ is not None else None
-    if old_ is not None and native_ == mmode: overlay_current(rows_, old_, mdir, mmode, os.path.abspath(arg('--project')))   # mm91：專案原本是另一種類型（短片專案要用訪談建議）＝純建議，不蓋現況
+    if old_ is not None and native_ == mmode: overlay_current(rows_, old_, mdir, mmode, os.path.abspath(arg('--project')), unsup_)   # mm91：專案原本是另一種類型（短片專案要用訪談建議）＝純建議，不蓋現況
     if old_ is not None and native_ == mmode == 'talk': after_hint(rows_, old_)
+    asis_ = bool(old_ is not None and native_ == mmode and map_asis(old_, rows_, unsup_))
     hint_ = detect_kind(rows_, mmode)
     if not rows_ and not unsup_: notes_.append(_t('np.164') % (_t('np.165') if mmode != 'talk' else _t('np.166'), common.SCAN_RULES.get('max_depth', 3)))
     mix_ = mix_hint(rows_) if mmode == 'talk' else {'auto': False}
     if old_ is not None and native_ == mmode and mix_.get('auto'): mix_['strength'] = ((old_.get('podcast') or {}).get('main_audio') or {}).get('automix', {}).get('strength') or '標準'
-    print(json.dumps({'ok': True, 'media': mdir, 'mode': mmode, 'rows': rows_, 'notes': notes_, 'mix': mix_, 'strengths': list(common.AM_STRENGTH), 'project': (os.path.abspath(arg('--project')).replace('\\', '/') if old_ is not None else ''), 'low_conf': LOW_CONF, 'excl_conf': EXCL_CONF, 'unsupported': unsup_, 'only': sorted(ONLY) if ONLY is not None else None, 'hint': hint_, 'sessions': LAST_SESS['list'] if mmode == 'talk' else [], 'session': LAST_SESS['chosen']}, ensure_ascii=False)); sys.exit(0)
+    print(json.dumps({'ok': True, 'media': mdir, 'mode': mmode, 'rows': rows_, 'notes': notes_, 'mix': mix_, 'strengths': list(common.AM_STRENGTH), 'project': (os.path.abspath(arg('--project')).replace('\\', '/') if old_ is not None else ''), 'low_conf': LOW_CONF, 'excl_conf': EXCL_CONF, 'unsupported': unsup_, 'asis': asis_, 'only': sorted(ONLY) if ONLY is not None else None, 'hint': hint_, 'sessions': LAST_SESS['list'] if mmode == 'talk' else [], 'session': LAST_SESS['chosen']}, ensure_ascii=False)); sys.exit(0)
 
 RESCAN = '--rescan' in sys.argv
 if RESCAN:
@@ -1220,6 +1280,7 @@ if RESCAN:
         print(json.dumps({'project': proj.replace('\\', '/'), 'rescan': True, 'skipped': True, 'speakers': [s.get('name') for s in (common.load_json(pj).get('podcast') or {}).get('speakers') or []], 'cameras': [], 'notes': [common.family_locked(proj)]}, ensure_ascii=False)); sys.exit(0)
     import shutil; shutil.copyfile(pj, pj[:-5] + '.before_rescan.json')
     old = common.load_json(pj); media = (old.get('media') or {}).get('dir') or media
+    SEAM0 = common.seam_state(old)                             # 重掃前各接縫的空檔：變了要提示重跑影音對齊
     PREV = common.more_state(old)                              # ivp4：重掃前的續錄狀態（比對有沒有多接段落）
     common.cam_unjoin(old)                                     # ivp2：接好的相機聲音先改回影片，比對舊指定才認得（最後會重接）
     if ONLY is None and (old.get('media') or {}).get('only'): ONLY = set(old['media']['only'])
@@ -1236,7 +1297,9 @@ if arg('--assign'):
     _aj = json.load(open(arg('--assign'), encoding='utf-8')); amap = clean_items(_aj.get('items') if isinstance(_aj, dict) else _aj)
     AMIX = ((_aj.get('mix') or {}).get('strength') if isinstance(_aj, dict) else None) or '標準'
     if ONLY is None and isinstance(_aj, dict) and isinstance(_aj.get('only'), list): ONLY = {str(x).replace('\\', '/') for x in _aj['only'] if x}   # stop91：確認視窗當時只列拖進來的檔
-elif RESCAN and (old.get('media_map') or {}).get('confirmed'): amap = clean_items(old['media_map'].get('items'))
+elif RESCAN and (old.get('media_map') or {}).get('confirmed'):
+    if mode == 'talk': common.sync_cam_map(old, {})              # 之前的版本換過機位沒寫回對應表：照專案現況補上再掃，不然重新掃描會換回去
+    amap = clean_items(old['media_map'].get('items'))
 AUTO = False; PENDING = []; SESS_NOTES = []                                      # flow92：不經確認視窗的入口（命令列 --media、重新掃描沒有 media_map、自動測試）＝跑 suggest_rows 照建議直接 assign，只剩一套判斷引擎
 if amap is None and media and os.path.isdir(media):
     _rows, _sn, _un = suggest_rows(media, mode); SESS_NOTES = [n for n in _sn if n.startswith(_t('np.066').split('%')[0])]
@@ -1270,6 +1333,7 @@ if not RESCAN:                                                  # 專案資料�
     stem = '%s_%s' % (dt.datetime.now().strftime('%Y%m%d'), safe(name)); out = os.path.join(pdir, stem); k = 2
     while os.path.exists(out): out = os.path.join(pdir, '%s_%d' % (stem, k)); k += 1
 if mode == 'talk' and amap is not None:
+    have_ = {common.rel_key(x) for x in vids + auds}; gone_ = [i['rel'] for i in amap if i['role'] != 'unused' and common.rel_key(i['rel']) not in have_ and not os.path.exists(os.path.join(media, i['rel']))]
     vids = build_talk_assign(spec, media, amap, notes, vids + auds, os.path.join(proj if RESCAN else out, 'audio'))
 elif mode == 'talk':                                           # 沒有素材資料夾（空白專案）：沒東西可判斷，給空的機位／收音（有素材資料夾一律走上面的 suggest_rows）
     spec['podcast']['speakers'] = []; spec['podcast']['wide'] = {'camera': '', 'offset_s': 0.0}; spec['podcast']['cameras'] = []; spec['podcast']['main_audio'] = {'file': ''}
@@ -1335,6 +1399,8 @@ if RESCAN:                                                      # 只搬掃描�
         if o_ and not ASSIGNED and o_.get('camera') in vids: s_['camera'] = o_['camera']
         if s_.get('camera') in old_off: s_['camera_offset_s'] = old_off[s_['camera']]
         if old_dr.get(s_.get('camera')): s_['camera_drift_ppm'] = old_dr[s_['camera']]
+        o_ = next((x for x in opc.get('speakers') or [] if x.get('name') == s_['name']), None) or (o_ if o_ and not any(x['name'] == o_.get('name') for x in spec['podcast']['speakers']) else None) or {}      # 每人的調音、校正跟名字走，改了名字的照聲音認（以前改一項按確定，大家的都不見）
+        s_.update({k_: v_ for k_, v_ in o_.items() if k_ not in s_ and k_ != 'audio_backup' and (k_ not in ('camera_drift_ppm', 'sync_src') or s_.get('camera') == o_.get('camera'))})
     ow = (opc.get('wide') or {}).get('camera') or ''
     if not ASSIGNED and opc.get('cam_manual') and ow in vids and spec['podcast']['wide'].get('camera') != ow:   # who104：使用者在「人物對應」指定過的全景，重新掃描不重猜
         gw = spec['podcast']['wide'].get('camera') or ''
@@ -1369,6 +1435,12 @@ if RESCAN:                                                      # 只搬掃描�
             if o_ and (o_.get('audio') or {}).get('channel') == s_['audio'].get('channel'):
                 for k_ in ('offset_s', 'drift_ppm'):
                     if k_ in (o_.get('audio') or {}): s_['audio'][k_] = o_['audio'][k_]
+    _snd = lambda a: (_head(a['file']), a.get('stream') or 0, tuple(a.get('channels') or ([] if a.get('channel') is None else [a['channel']]))) if (a or {}).get('file') and not a.get('auto') else None
+    if ASSIGNED and _snd(oma) and _snd(oma) == _snd(spec['podcast'].get('main_audio')):      # 主混音沒換：同一條收音的對時結果照舊（以前按一次確定就不見，跟主混音不同時鐘的收音會錯位）
+        _oa = {k_: s_['audio'] for s_ in reversed(opc.get('speakers') or []) if _snd(s_.get('audio')) for k_ in (_snd(s_['audio']), (s_.get('name'), _snd(s_['audio'])))}      # 先認名字＋聲音，沒有才只認聲音
+        for s_ in spec['podcast']['speakers']: s_['audio'].update({k_: v_ for k_, v_ in (_oa.get((s_['name'], _snd(s_['audio']))) or _oa.get(_snd(s_['audio'])) or {}).items() if k_ in ('offset_s', 'drift_ppm')})
+    _dp, _op = spec['deliver']['project'], (old.get('deliver') or {}).get('project') or {}
+    if _dp.get('intro_file') and _op.get('intro_enabled') is False and _norm(_dp['intro_file']) == _norm(_op.get('intro_file') or ''): _dp['intro_enabled'] = False      # 同一支片頭、使用者關掉的照舊關著
     for k in ('speakers', 'wide', 'main_audio', 'cameras', 'audio_joins'): old.setdefault('podcast', {})[k] = spec['podcast'].get(k)
     cam_audio_join(old, proj, notes)
     old.setdefault('deliver', {}).setdefault('project', {})['track_order'] = spec['deliver']['project']['track_order']
@@ -1377,9 +1449,13 @@ if RESCAN:                                                      # 只搬掃描�
     if vids: old.setdefault('media', {})['glob'] = spec['media'].get('glob', old.get('media', {}).get('glob'))
     if 'audio_check' in spec.get('media', {}): old.setdefault('media', {})['audio_check'] = spec['media']['audio_check']      # f6join
     if arg('--assign'): old['media_map'] = mm_doc(amap, media, mode); old.pop('import_pending', None)
+    elif ASSIGNED:                                                 # 記下這次哪幾支不在：放回來時才知道該接回去，不拿缺檔的現況去改對應表
+        old['media_map'].pop('gone', None)
+        if mode == 'talk' and gone_: old['media_map']['gone'] = gone_
     if CROSS: fill_missing(old, spec)
     if AUTO: pend_write(old, PENDING)
     mark_ = common.mark_appended(proj, PREV, old) if mode == 'talk' else None      # ivp4：多接了段落 → 從影音對齊重跑、逐字稿只補新增段
+    if mode == 'talk': common.seam_note(old, SEAM_SAY, None if mark_ else SEAM0, proj)      # 接了新段＝本來就會從影音對齊重跑
     common.save_json(pj, old, ensure_ascii=False, indent=1)
     _td, _nsp = os.path.join(proj, 'talk'), [x for x in spec['podcast']['speakers'] if (x.get('audio') or {}).get('file')]
     _reas = None
@@ -1399,7 +1475,7 @@ if mode == 'talk': talk_output(spec, media, notes)
 if mode == 'reel' and arg('--assign') and (json.load(open(arg('--assign'), encoding='utf-8')) or {}).get('orient') == 'h':   # H1：確認視窗選了橫式（output_reel＝這個專案的影片剪輯預設，切版面不改回直式）
     spec.setdefault('output', {}).update(width=1920, height=1080); spec['output_reel'] = {'width': 1920, 'height': 1080}
 if mode == 'reel' and amap is not None: reel_voice_sync(out, media, amap, auds)
-if mode == 'talk' and amap is not None: cam_audio_join(spec, out, notes)
+if mode == 'talk' and amap is not None: cam_audio_join(spec, out, notes); common.seam_note(spec, SEAM_SAY)
 if AUTO: pend_write(spec, PENDING)
 if amap is not None and not AUTO: spec['media_map'] = mm_doc(amap, media, mode)
 common.save_json(os.path.join(out, 'project.json'), spec, ensure_ascii=False, indent=1)

@@ -1,11 +1,11 @@
 # Windows 全包版：把「內附工具」組進 runtime/（不進 git），再由 electron-builder.allinone.win.yml 帶進 Resources。
 # 用法（在 desktop/ 或任何位置都行）：  pwsh -NoProfile -File desktop\scripts\build_bundle_win.ps1 [-MpvFrom <含 mpv.exe 的資料夾>] [-Force]
 # 產出（都在 runtime/，可重跑；已就緒的段落會跳過，-Force 全部重做）：
-#   runtime/bundle/bin/{ffmpeg,ffprobe}.exe + licenses     ← Gyan.dev FFmpeg 9.1 full_build（GPL v3）
+#   runtime/bundle/bin/{ffmpeg,ffprobe}.exe + licenses     ← Gyan.dev FFmpeg 9.1 essentials_build（GPL v3；full 版含 libdvdcss，不用）
 #   runtime/bundle/python/                                  ← python.org 3.12.8 embeddable + site-packages（pip --target，wheel only）
 #   runtime/llama-win/{vulkan,cpu}/                         ← llama.cpp b12726 官方預編譯（版本與 sha256 見 desktop/build/llama_bundle.json）
 #   runtime/voice_follow/                                   ← sherpa-onnx-node（win-x64）＋小模型（版本與 sha256 見 desktop/build/voice_follow.json）
-#   runtime/mpv/mpv.exe                                     ← 沿用工作區現有（-MpvFrom），不重新下載
+#   runtime/mon_vsync/（mpvhost.exe、libmpv-2.dll、mpv.exe） ← 不在這裡產，見 desktop/native/mpvhost/build.bat；-MpvFrom 只給開發環境放舊的 runtime/mpv
 # 所有下載檔的 sha256 釘在 desktop/build/bundle_win.json；對不上就停。
 param([string]$MpvFrom = '', [switch]$Force)
 $ErrorActionPreference = 'Stop'
@@ -62,6 +62,8 @@ if (-not (Test-Path (Join-Path $sp 'pip'))) {
 Set-Content (Join-Path $sp 'atro_extra.pth') -Encoding ASCII -Value "import os, site; d = os.environ.get('EDITDESK_PYEXTRA'); p = os.path.join(d, 'Lib', 'site-packages') if d else ''; p and os.path.isdir(p) and site.addsitedir(p)"
 # winlic（2026-12-24）：ctranslate2 套件附的 cudnn64_9.dll 是上游殘留（ctranslate2.dll 沒有引用），專有元件不出貨；已經組好的 bundle 重跑也會拿掉
 Get-ChildItem $py -Recurse -File | Where-Object { $_.Name -like 'cudnn*.dll' -or $_.Name -like 'cublas*.dll' } | ForEach-Object { Write-Host "  拿掉 $($_.Name)"; Remove-Item $_.FullName -Force }
+# winasr79（2026-12-25）：語音辨識套件不附（第一次做逐字稿時由使用者同意條款後下載）；沿用以前組好的 bundle 時一併拿掉
+foreach ($n in 'faster_whisper', 'ctranslate2', 'av', 'av.libs', 'faster_whisper-*.dist-info', 'ctranslate2-*.dist-info', 'av-*.dist-info') { Get-ChildItem $sp -Directory -Filter $n | ForEach-Object { Write-Host "  拿掉 $($_.Name)"; Remove-Item $_.FullName -Recurse -Force } }
 # ---- 3. llama.cpp（Vulkan＋CPU）----
 $lj = Get-Content (Join-Path $root 'desktop\build\llama_bundle.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($k in 'vulkan', 'cpu') {
@@ -97,7 +99,7 @@ if ($Force -or -not (Test-Path (Join-Path $vf "$mdl\model.int8.onnx"))) {
 # ---- 5. mpv ----
 if ($MpvFrom -and ($Force -or -not (Test-Path (Join-Path $rt 'mpv\mpv.exe')))) { New-Item -ItemType Directory -Force (Join-Path $rt 'mpv') | Out-Null; Copy-Item "$MpvFrom\*" (Join-Path $rt 'mpv') -Recurse -Force }
 # ---- 檢查 ----
-$need = 'bundle\python\Lib\site-packages\faster_whisper', 'bundle\python\Lib\site-packages\pip', 'bundle\bin\ffmpeg.exe', 'bundle\bin\ffprobe.exe', 'bundle\python\python.exe', 'llama-win\vulkan\llama-server.exe', 'llama-win\cpu\llama-server.exe', 'llama-win\vulkan\msvcp140.dll', 'llama-win\cpu\vcruntime140_1.dll', 'bundle\python\msvcp140.dll', 'bundle\python\msvcp140_1.dll', 'mpv\mpv.exe', "voice_follow\$mdl\model.int8.onnx", 'models\face_detection_yunet.onnx', 'models\mediapipe\blaze_face_short_range.tflite', 'models\mediapipe\face_landmarker.task', 'models\mediapipe\pose_landmarker_lite.task', 'fonts'
+$need = 'bundle\python\Lib\site-packages\onnxruntime', 'bundle\python\Lib\site-packages\tokenizers', 'bundle\python\Lib\site-packages\yaml', 'bundle\python\Lib\site-packages\pip', 'bundle\bin\ffmpeg.exe', 'bundle\bin\ffprobe.exe', 'bundle\python\python.exe', 'llama-win\vulkan\llama-server.exe', 'llama-win\cpu\llama-server.exe', 'llama-win\vulkan\msvcp140.dll', 'llama-win\cpu\vcruntime140_1.dll', 'bundle\python\msvcp140.dll', 'bundle\python\msvcp140_1.dll', "voice_follow\$mdl\model.int8.onnx", 'models\face_detection_yunet.onnx', 'models\mediapipe\blaze_face_short_range.tflite', 'models\mediapipe\face_landmarker.task', 'models\mediapipe\pose_landmarker_lite.task', 'fonts'
 $miss = $need | Where-Object { -not (Test-Path (Join-Path $rt $_)) }
 if ($miss) { Write-Host "缺：$($miss -join ', ')"; exit 2 }
 Write-Host 'bundle OK'; Get-ChildItem $rt -Directory | Where-Object Name -ne '_dl' | ForEach-Object { '{0,-14} {1,8:N0} MB' -f $_.Name, ((Get-ChildItem $_.FullName -Recurse -File | Measure-Object Length -Sum).Sum / 1MB) }

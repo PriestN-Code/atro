@@ -956,4 +956,4 @@ if '--write' in args:
         if n_: print('⚠ ' + common.msg('retime.cutsUnmoved').replace('{n}', str(n_)), flush=True)
     for r_ in P['podcast'].get('cam_joins') or []: r_.pop('was', None)      # 手動的移完了，舊排法用不到了
     write_time_map(_s0, _s1, P, 0.0 if there_ else OD, None if there_ else SEAM)      # there_＝檔案早就在新位置，只有 project.json 換回舊的
-    common.save_json(pj, P, ensure_ascii=False, indent=1); common.move_done(PROJ); print('已寫入 project.json')
+    common.seam_note_done(P); common.save_json(pj, P, ensure_ascii=False, indent=1); common.move_done(PROJ); print('已寫入 project.json')

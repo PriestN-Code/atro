@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const TK_TX = {
-    names: { review: LC.t('review.task'), model: LC.t('tasks.names.model'), flow: LC.t('tasks.names.flow'), flowQueue: LC.t('tasks.names.flowQueue'), flowAuto: LC.t('tasks.names.flowAuto'), asr: LC.t('tasks.names.asr'), faces: LC.t('tasks.names.faces'), beats: LC.t('tasks.names.beats'), tags: LC.t('tasks.names.tags'), skin: LC.t('tasks.names.skin'), render: LC.t('tasks.names.render'), export: LC.t('tasks.names.export'), proxy: LC.t('tasks.names.proxy'), mem: LC.t('tasks.names.mem'), heal: LC.t('tasks.names.heal') },   // 任務名 ≤6 字
+    names: { review: LC.t('review.task'), model: LC.t('tasks.names.model'), flow: LC.t('tasks.names.flow'), flowQueue: LC.t('tasks.names.flowQueue'), flowAuto: LC.t('tasks.names.flowAuto'), asr: LC.t('tasks.names.asr'), faces: LC.t('tasks.names.faces'), beats: LC.t('tasks.names.beats'), tags: LC.t('tasks.names.tags'), skin: LC.t('tasks.names.skin'), render: LC.t('tasks.names.render'), export: LC.t('tasks.names.export'), proxy: LC.t('tasks.names.proxy'), mem: LC.t('tasks.names.mem'), heal: LC.t('tasks.names.heal'), seam: LC.t('tasks.names.seam') },   // 任務名 ≤6 字
     steps: { rescan: LC.t('tasks.steps.rescan'), setup: LC.t('tasks.steps.setup'), sync: LC.t('tasks.steps.sync'), cam_check: LC.t('tasks.steps.cam_check'), transcript: LC.t('tasks.steps.transcript'), captions: LC.t('tasks.steps.captions'), cleanup: LC.t('tasks.steps.cleanup'), cuts: LC.t('tasks.steps.cuts'), switch: LC.t('tasks.steps.switch'), apply_cuts: LC.t('tasks.steps.apply_cuts'), project: LC.t('tasks.steps.project'), mp4: LC.t('tasks.steps.mp4'), proxies: LC.t('tasks.steps.proxies'), windows: LC.t('tasks.steps.windows'), select: LC.t('tasks.steps.select'), speech: LC.t('tasks.steps.speech'), decide: LC.t('tasks.steps.decide'), pacing: LC.t('tasks.steps.pacing'), thumbnail: LC.t('tasks.steps.thumbnail') },   // 流程步驟名 ≤6 字
     chipTip: LC.t('tasks.chipTip'),                    // 頂列鈕 tooltip／aria-label
     chipTipFail: LC.t('tasks.chipTipFail'),       // 有失敗時
@@ -65,6 +65,7 @@
     tcAuto: LC.t('tasks.tcAuto'),                     // 清單列標黃提示
     /* who104（作者）：影音漂移整集 ≥ 1 格 → 不停流程，先照設定修正，這裡問要不要切 */
     cudaName: LC.t('tasks.cuda.name'), cudaDl: LC.t('tasks.cuda.download'), cudaAsk: LC.t('tasks.cuda.ask'), cudaOff: LC.t('tasks.cuda.off'), cudaCopied: LC.t('cudaask.copied'), encName: LC.t('gpuenc.task'),
+    seamRedo: LC.t('tasks.seamRedo'),
     driftName: LC.t('tasks.driftName'),                                 // 清單列名稱 ≤6
     driftSub: LC.t('tasks.driftSub'),   // 清單列副標
     driftQ: LC.t('tasks.driftQ'),
@@ -132,7 +133,7 @@
   const ST = { need: {}, armed: {}, reviewOpen: false, list: [], seen: {}, gates: [], opt: {}, chip: null, pop: null, live: null, open: false, first: true, mo: null, raf: 0 };
   const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
   const active = t => t.state === 'running' || t.state === 'queued';
-  const cudaWarn = t => t.state === 'notice' && (t.cuda && !t.txReady || t.enc);   /* cudachk：只有這則提醒時，頂列鈕也要是警示色＋名稱（不是打勾） */
+  const cudaWarn = t => t.state === 'notice' && (t.cuda && !t.txReady || t.enc || t.kind === 'seam');   /* cudachk、接縫空檔：只有這則提醒時，頂列鈕也要是警示色＋名稱（不是打勾） */
   const fmtT = s => { s = Math.max(0, Math.round(s || 0)); if (s < 60) return s < 5 ? T('less') : T('sec', { n: s }); const m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') : T('min', { n: m }); };
   const fmtClock = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   /* asrst：逐字稿「現在在做什麼」一行（t.stage＝core 寫進 run_state 的階段，含 busy＝同時在跑的重活） */
@@ -209,7 +210,7 @@
       const sub = [];
       if (t.kind === 'review') sub.push(LC.t('review.chip', { n: t.review.length + '' }));
       else if (t.state === 'notice' && t.ask) sub.push(T('driftSub'));
-      else if (t.state === 'notice' && (t.kind === 'mem' || t.plain)) sub.push((t.err || '').slice(0, 400));   /* memwd：記憶體提示列、缺 CUDA 提醒（文字在 t.err） */
+      else if (t.state === 'notice' && (t.kind === 'mem' || t.plain)) sub.push((t.err || '').slice(0, t.kind === 'seam' ? 1500 : 400));   /* memwd：記憶體提示列、缺 CUDA 提醒（文字在 t.err） */
       else if (t.state === 'notice') sub.push(T('tcAuto') + LC.t('main.x.tasks.002') + (t.err || '').slice(0, 80));
       else if (t.state === 'need_user') sub.push(T('needSub'));
       else if (t.state === 'error') sub.push(T('failRow', { e: (t.err || T('failUnknown')).slice(0, 80) }));
@@ -220,7 +221,7 @@
       else if (t.state === 'queued' && t.waitFlow) { /* 名稱列已寫「代理檔：等分析完成後開始」，副標不重複 */ }
       else if (t.kind === 'model' && t.state !== 'queued') { sub.push(t.phase === 'verifying' ? T('modelVerify') : t.phase === 'checking' ? T('modelCheck') : T('modelSub', { done: ((t.done || 0) / 1073741824).toFixed(1), total: ((t.total || 0) / 1073741824).toFixed(1), speed: ((t.speed || 0) / 1048576).toFixed(1) })); const e = etaOf(t); if (e) sub.push(T('remain', { t: fmtT(e) })); }
       else { if (t.kind === 'flow' && t.steps > 1) sub.push(T('stepCount', { i: t.step, n: t.steps })); if (t.kind === 'flow' && t.prog && t.prog.kind !== 'pct') sub.push(T(t.prog.kind === 'seg' ? 'progSeg' : 'progWin', { n: t.prog.n, N: t.prog.N })); if (t.state === 'queued') { sub.push(T('queued')); if (t.schedWhy && T('schedWhy')[t.schedWhy]) sub.push(T('schedWhy')[t.schedWhy]); } else { sub.push(T('elapsed', { t: fmtClock((Date.now() - t.t0) / 1000) })); const e = etaOf(t); if (e) sub.push(T('remain', { t: fmtT(e) })); } }
-      const sb = el('span', 'tk-sub'); sb.textContent = sub.join(LC.t('main.x.tasks.004')); r.append(sb);
+      const sb = el('span', 'tk-sub'); sb.textContent = sub.join(LC.t('main.x.tasks.004')); if (t.kind === 'seam') sb.style.whiteSpace = 'pre-line'; r.append(sb);
       { const e3 = t.state === 'running' && (t.kind === 'flow' || t.kind === 'proxy') ? etaOf(t) : null; if (e3 && e3 >= 600) { const lv = el('span', 'tk-sub'); lv.dataset.k = 'leave'; lv.textContent = T('leave'); r.append(lv); } }   /* 長步驟（逐字稿、代理檔、MP4）：預估 ≥10 分＝多一行「可以先去做別的事」 */
       { const st = t.state === 'running' && t.kind === 'flow' ? stageText(t) : ''; if (st) { const sl = el('span', 'tk-sub tk-q'); sl.dataset.k = 'stage'; sl.textContent = st; sl.title = st; r.append(sl); } }
       if (t.queue && (active(t) || t.state === 'error')) {   /* 排隊執行：第二行＝還沒做的步驟；停下來＝處理好按重試會從這一步接著跑 */
@@ -230,6 +231,7 @@
       if (t.state === 'notice' && t.ask) r.append(askForm(t));
       if (t.state === 'notice' && t.cuda) r.append(cudaForm(t));
       if (t.state === 'notice' && t.enc) r.append(encForm());
+      if (t.state === 'notice' && t.kind === 'seam' && t.redo) r.append(seamForm());
       if (t.kind === 'review') r.append(reviewBox(t));
       if (active(t)) { const ind = t.pct == null; const pb = el('span', 'tk-pb' + (ind ? ' ind' : ''), '<b style="width:' + (ind ? '' : Math.max(2, t.pct) + '%') + '"></b>'); pb.setAttribute('role', 'progressbar'); pb.setAttribute('aria-label', fullName(t)); if (!ind) pb.setAttribute('aria-valuenow', String(t.pct)); pb.setAttribute('aria-valuemin', '0'); pb.setAttribute('aria-valuemax', '100'); r.append(pb); }
       p.append(r);
@@ -241,6 +243,10 @@
       b.onclick = ev => { ev.stopPropagation(); call('cuda_remind', { act }).then(r => { if (r && r.copied) toast(T('cudaCopied'), { ms: 6000 }); else if (r && r.error) toast(String(r.error).slice(0, 80)); }); }; row.append(b); };
     if (t.cuda.dl) mk('download', 'dl', T('cudaDl', { gb: t.cuda.gb }));
     mk('ask', 'ask', T('cudaAsk')); mk('off', 'mute', T('cudaOff')); box.append(row); return box;
+  }
+  function seamForm() {   /* nx-82：接縫的空檔重新量過、跟上次不同——〔重跑影音對齊〕 */
+    const box = el('div', 'tk-need'), row = el('div', 'tk-ab'), b = el('button', null, ICON.retry); b.type = 'button'; b.dataset.k = 'seam-redo'; b.append(document.createTextNode(T('seamRedo'))); b.title = T('seamRedo');
+    b.onclick = ev => { ev.stopPropagation(); call('seam_redo').then(r => { if (r && r.error) toast(String(r.error).slice(0, 80)); }); }; row.append(b); box.append(row); return box;
   }
   function encForm() {   /* 77g4：驅動太舊、影片改用 CPU 編碼——〔不再提醒〕 */
     const box = el('div', 'tk-need'), row = el('div', 'tk-ab'), b = el('button', null, ICON.mute); b.type = 'button'; b.dataset.k = 'enc-off'; b.append(document.createTextNode(T('cudaOff'))); b.title = T('cudaOff');

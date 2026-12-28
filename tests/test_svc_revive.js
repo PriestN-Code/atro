@@ -9,8 +9,8 @@ const zone = fs.mkdtempSync(path.join(os.tmpdir(), 'svcrevive_')), mark = path.j
 fs.copyFileSync(path.join(ROOT, 'core', 'pick_server.py'), path.join(zone, 'core', 'pick_server.py')); fs.writeFileSync(path.join(zone, 'core', 'mark.py'), 'import sys\nopen(sys.argv[1], "a").write("x")\n');
 fs.writeFileSync(path.join(zone, 'core', 'bridge_config.json'), JSON.stringify({ port: 8791, runner: ['python', path.join(zone, 'core', 'mark.py'), mark], request_dir: '_bridge' }));
 const cut = (a, b) => { const i = SRC.indexOf(a), j = SRC.indexOf(b, i); assert(i >= 0 && j > i, a); return SRC.slice(i, j); }, LOGS = [];
-const CODE = ['let PORT = 20000 + process.pid % 20000; const PYTHON = PY0; let quitting = false;', cut('let svcProc = null;', 'const PIDS_F = '), 'const pidsWrite = () => {}, pidsDrop = () => {}, pidsStaleSvc = async () => {};', cut('async function startService() {', '\nfunction py('),
-  'return { svc, startService, proc: () => svcProc, gen: () => typeof svcGen === "undefined" ? 0 : svcGen };'].join('\n');
+const CODE = ['let asrOk = true; const asrGateRun = async () => asrOk;', 'let PORT = 20000 + process.pid % 20000; const PYTHON = PY0; let quitting = false;', cut('let svcProc = null;', 'const PIDS_F = '), 'const pidsWrite = () => {}, pidsDrop = () => {}, pidsStaleSvc = async () => {};', cut('async function startService() {', '\nfunction py('),
+  'return { gate: v => { asrOk = v; }, svc, startService, proc: () => svcProc, gen: () => typeof svcGen === "undefined" ? 0 : svcGen };'].join('\n');
 const M = new Function('require', 'process', 'net', 'path', 'spawn', 'SETUP', 'ZONE', 'PY0', 'MAC', 'LOCUI', 'APP_NAME', 'log', 'errNote', CODE)(require, process, net, path, cp.spawn, SETUP, zone, PY, process.platform === 'darwin', { t: (k, p) => { assert(ZH[k], '缺字 ' + k); return ZH[k].replace(/\{(\w+)\}/g, (m, n) => p && p[n] != null ? p[n] : m); } }, 'Atro', (...a) => LOGS.push(a.join(' ')), () => {});
 const kill = async () => { const p = M.proc(); p.kill('SIGKILL'); for (let i = 0; i < 50 && p.exitCode == null && p.signalCode == null; i++) await sleep(20); };
 const run = () => M.svc('run', { project: 'x', action: 'only', step: 'mp4' }, true), marks = () => { try { return fs.readFileSync(mark, 'utf8').length; } catch (e) { return 0; } }, until = async f => { for (let i = 0; i < 100 && !f(); i++) await sleep(50); return f(); };
@@ -21,6 +21,8 @@ const run = () => M.svc('run', { project: 'x', action: 'only', step: 'mp4' }, tr
     await M.startService(); const p0 = M.proc().pid; assert((await run()).ok); assert(await until(() => marks() === 1));
     await kill(); const r = await run(); assert(r.ok && r.job, '死掉之後按按鈕：要自動重開並送成'); assert.notStrictEqual(M.proc().pid, p0); assert(await until(() => marks() === 2)); await sleep(300); assert.strictEqual(marks(), 2, '只重送一次');
     console.log('ok   死掉後按按鈕：重開、重送一次');
+    M.gate(false); assert((await run()).error); assert.strictEqual((await M.svc('run_state', { project: zone })).error, 'not a project', '不是開始跑的要求照舊送'); await sleep(300); assert.strictEqual(marks(), 2, '沒同意下載語音元件＝不送出'); M.gate(true);
+    console.log('ok   語音元件還沒裝、先不要：不送出');
     M.proc().kill('SIGKILL'); const g = M.gen(), rs = await Promise.all([run(), run(), M.svc('run_state', { project: zone })]);   /* 剛死、結束事件還沒到；三個同時送 */
     assert(rs[0].ok && rs[1].ok && rs[2].error === 'not a project'); assert.strictEqual(M.gen(), g + 1, '同時失敗的要求共用同一次重開');
     console.log('ok   同時好幾個要求：只重開一次');

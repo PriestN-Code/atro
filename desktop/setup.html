@@ -102,11 +102,11 @@ function render() {
   if (old) { const fl = String(os.floor).replace(/\.0$/, ''); $('osoldt').textContent = LC.t('setup.os.old', { ver: os.ver, floor: fl }); const q = document.createElement('span'); q.className = 'q'; q.title = LC.t('setup.os.tip', { floor: fl }); q.setAttribute('role', 'img'); q.setAttribute('aria-label', q.title); q.innerHTML = QSVG; $('osoldt').append(q); $('osupd').textContent = LC.t('setup.os.update'); }
   $('req').replaceChildren(...R.items.filter(i => i.need === 'required').map(rowEl));
   $('opt').replaceChildren(...R.items.filter(i => i.need === 'optional').map(rowEl));
-  const miss = R.items.filter(i => i.need === 'required' && i.state !== 'ok');
+  const miss = R.items.filter(i => i.need === 'required' && i.state !== 'ok' && i.state !== 'later');
   $('sum').textContent = miss.length ? LC.t('setupp.c.render.01', { length: miss.length + '' }) : LC.t('setupp.s.render.01');
   $('all').disabled = busy || !miss.filter(i => i.why !== 'os').length;   /* macfloor：只剩「系統太舊」的缺項＝裝了也沒用 */
 }
-function setBusy(b) { busy = b; $('stop').hidden = !b; for (const x of document.querySelectorAll('.row button')) x.disabled = b; $('all').disabled = b || !(R && R.items.some(i => i.need === 'required' && i.state !== 'ok')); $('again').disabled = b; }
+function setBusy(b) { busy = b; $('stop').hidden = !b; for (const x of document.querySelectorAll('.row button')) x.disabled = b; $('all').disabled = b || !(R && R.items.some(i => i.need === 'required' && i.state !== 'ok' && i.state !== 'later')); $('again').disabled = b; }
 async function install(keys, retry) {
   if (busy) return;
   const P = $('prog'); P.classList.add('on'); $('retry').hidden = true; $('msg').textContent = ''; $('msg').className = 'msg'; $('man').classList.remove('on'); $('bar').className = 'bar';
@@ -120,7 +120,7 @@ async function install(keys, retry) {
   if (r.side) { $('bar').className = 'bar ok'; $('bar').firstElementChild.style.width = '100%'; $('pt').textContent = ''; $('msg').textContent = r.sideState && r.sideState.busy ? TX.sideBusy : TX.sideStarted; $('msg').className = 'msg ok'; return; }   // N2b：AI 改在右欄裝＋登入
   if (r.ok) {
     $('bar').className = 'bar ok'; $('bar').firstElementChild.style.width = '100%';
-    const still = (R.items || []).filter(i => (keys && keys.length ? keys.includes(i.key) : i.need === 'required') && i.state !== 'ok');
+    const still = (R.items || []).filter(i => (keys && keys.length ? keys.includes(i.key) : i.need === 'required' && i.state !== 'later') && i.state !== 'ok');
     $('pt').textContent = still.length ? LC.t('setupp.s.install.02') : LC.t('setupp.s.install.03');
     $('msg').textContent = still.length ? (r.manual && r.manual.length ? LC.t('setupp.s.install.04') : LC.t('setupp.c.install.01', { join: still.map(i => i.name + (i.why ? LC.t('setup.why.paren', { note: i.note || '' }) : '')).join('、') + '' })) : LC.t('setupp.c.install.02', { v: ((keys || []).includes('ai') ? LC.t('setupp.s.install.05') : '') + '' });
     $('msg').className = 'msg ' + (still.length ? 'bad' : 'ok');
@@ -148,7 +148,7 @@ $('osupd').onclick = () => window.APP.call('os_update_open');   /* macfloor：�
 $('stop').onclick = () => window.APP.call('setup_stop');
 $('copy').onclick = () => window.APP.call('setup_copy', { text: manText });
 /* aifirst F2＋修復入口：必要項還缺＝〔先進去剪輯〕（剪輯、切機位、輸出不需要語音辨識；之後在環境檢查或錯誤旁修）；某一步失敗＝〔AI 幫我修〕（先看診斷資料、問要不要傳回） */
-function goShow() { const miss = R && R.items ? R.items.filter(i => i.need === 'required' && i.state !== 'ok') : []; $('goRow').hidden = !miss.length; }
+function goShow() { const miss = R && R.items ? R.items.filter(i => i.need === 'required' && i.state !== 'ok' && i.state !== 'later') : []; $('goRow').hidden = !miss.length; }
 $('fix').textContent = LC.t('repair.fix'); $('fix').title = LC.t('repair.fixTip'); $('fix').onclick = () => window.APP.call('repair_open', { from: 'setup' });
 $('goEdit').textContent = LC.t('setup.goEdit'); $('goEdit').title = LC.t('setup.goEditTip'); $('goT').textContent = LC.t('setup.goEditNote'); $('goEdit').onclick = () => window.close();
 check();

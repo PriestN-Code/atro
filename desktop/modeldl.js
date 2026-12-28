@@ -59,6 +59,7 @@ class Job {
 /* 這個模型清單項（manifest[mid]）在本機是不是都備齊了（內附、App 資料夾、舊位置 legacy_dirs、Hugging Face 快取，大小對就算；雜湊在下載／登記時驗過）。homedir 展開 ~ */
 function haveModel(mid, m, root, homedir, env) {
   const os = require('os'), hd = homedir || os.homedir(), e = env || process.env;
+  if (m.installed_marker) { try { if (fs.statSync(path.join(root, m.dir || mid, ...m.installed_marker.split('/'))).isFile()) return true; } catch (err) {} }   /* winasr79：執行庫解開後原檔就刪了，看標記檔（同 core/model_dl.py marker_ok） */
   const hfRoots = [e.HF_HUB_CACHE, e.HF_HOME && path.join(e.HF_HOME, 'hub'), path.join(hd, '.cache', 'huggingface', 'hub')].filter((x, i, a) => x && a.indexOf(x) === i);
   const hfSnaps = () => { const out = []; if (!m.hf_cache) return out; for (const r of hfRoots) { const sd = path.join(r, 'models--' + m.hf_cache.replace('/', '--'), 'snapshots'); try { for (const n of fs.readdirSync(sd)) out.push(path.join(sd, n)); } catch (err) {} } return out; };
   const bd = (() => { const b = String(m.bundled || ''), i = b.indexOf('/'), d = i > 0 && e[{ fonts: 'EDITDESK_FONTS', models: 'EDITDESK_MODELS' }[b.slice(0, i)]]; return d ? [path.join(d, ...b.slice(i + 1).split('/'))] : []; })();   /* pubfix1：main／全包版內附（core/models.json bundled；同 core/model_dl.py bundled_path） */

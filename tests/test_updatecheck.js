@@ -39,11 +39,19 @@ const srv = http.createServer((req, res) => {
   hits.push(req.url + '|' + req.headers['user-agent']);
   const J = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(typeof o === 'string' ? o : JSON.stringify(o)); };
   if (mode === 'hang') return;   // 不回應
+  const go = (c, to) => { res.writeHead(c, to ? { Location: to } : {}); res.end('{}'); };
+  if (mode.startsWith('mv') && req.url.startsWith('/repos/')) return go(Number(mode.slice(2)), 'http://' + req.headers.host + '/repositories/42/releases/latest');   // 改過名：GitHub 回倉庫編號的網址
+  if (mode === 'rel') { if (req.url.startsWith('/repos/')) return go(301, '/repositories/42/releases/latest'); }
+  if (mode === 'loop') return go(301, req.url);
+  if (mode === 'noloc') return go(301, '');
+  if (mode === 'port') return go(301, 'http://127.0.0.1:1/repositories/42/releases/latest');
+  if (mode === 'tls') return go(301, 'https://' + req.headers.host + '/repositories/42/releases/latest');
+  if (mode === 'away') return go(301, 'http://localhost:' + srv.address().port + '/repositories/42/releases/latest');   // 同一台機器、不同主機名＝別處
   if (mode === '404') return J(404, { message: 'Not Found' });
   if (mode === '500') return J(500, {});
   if (mode === 'bad') return J(200, '{壞掉');
   if (mode === 'big') { res.writeHead(200); return res.end('x'.repeat(600 * 1024)); }
-  const tag = { new: 'v0.5.87-42', newminor: 'v0.5.88', same: 'v0.5.87-41', old: 'v0.5.86-99', weird: 'nightly' }[mode];
+  const tag = { new: 'v0.5.87-42', newminor: 'v0.5.88', same: 'v0.5.87-41', old: 'v0.5.86-99', weird: 'nightly' }[mode] || 'v0.5.87-42';
   J(200, { tag_name: tag, name: 'Atro ' + tag, html_url: 'https://github.com/example-owner/example-repo/releases/tag/' + tag, body: '## 更新\n- 轉場加強\n- 修正匯出', draft: false, prerelease: false });
 });
 (async () => {
@@ -62,6 +70,12 @@ const srv = http.createServer((req, res) => {
   mode = 'bad'; r = await U.check(base); assert.deepStrictEqual([r.update, r.why], [false, 'badjson']);
   mode = 'big'; r = await U.check(base); assert.strictEqual(r.update, false);
   W('伺服器錯誤／壞 JSON／過大回應：略過');
+  for (const m of ['mv301', 'mv302', 'mv307', 'mv308', 'rel']) { mode = m; const k = hits.length; r = await U.check(base); assert.deepStrictEqual([r.update, r.latest, hits.length - k], [true, '0.5.87-42', 2], m); assert.ok(hits[k + 1].startsWith('/repositories/42/releases/latest|Atro-update-check'), m); }
+  W('倉庫改名（轉址）：跟到新位置、照樣通知');
+  mode = 'loop'; let k0 = hits.length; r = await U.check(base); assert.deepStrictEqual([r.update, r.why, hits.length - k0], [false, 'redirect', 4]);
+  for (const m of ['away', 'port', 'tls']) { mode = m; k0 = hits.length; r = await U.check(base); assert.deepStrictEqual([r.update, r.why, hits.length - k0], [false, 'redirect', 1], m); }
+  mode = 'noloc'; r = await U.check(base); assert.deepStrictEqual([r.update, r.why], [false, 'redirect']);
+  W('轉址繞圈、指到別台、沒寫位置：略過，不會一直跟');
   mode = 'hang'; const t0 = Date.now(); r = await U.check(Object.assign({}, base, { timeout: 400 })); assert.deepStrictEqual([r.update, r.why], [false, 'timeout']); assert.ok(Date.now() - t0 < 3000); W('逾時：略過、不卡住');
   r = await U.check(Object.assign({}, base, { api: 'http://127.0.0.1:1' })); assert.deepStrictEqual([r.update, r.why], [false, 'neterr']); W('網路失敗（連不上）：略過');
   r = await U.check(Object.assign({}, base, { repo: '' })); assert.deepStrictEqual([r.update, r.why], [false, 'norepo']);

@@ -589,7 +589,7 @@ def cam_apply_auto(PROJ, best, offsets):
     """決定要改機位時的寫檔（Python 版與 Rust 版的後處理共用）：備份 → 套用配法 → 代理檔清單跟著改 → 標記從「切機位」重跑 → 舊配法的 lv_sync_cam 改名 .old。"""
     T = os.path.join(PROJ, 'talk')
     pj = os.path.join(PROJ, 'project.json'); shutil.copy2(pj, os.path.join(PROJ, 'project.before_cam_assign.json')); P = common.load_json(pj)
-    common.apply_cam_map(P['podcast'], best, offsets)              # 兩人指向同一台＝共用（camera 同一個檔、偏移同一個），不互相覆蓋
+    was = common.cam_roles(P); common.apply_cam_map(P['podcast'], best, offsets); common.sync_cam_map(P, was)      # 確認過的對應跟著改； 兩人指向同一台＝共用（camera 同一個檔、偏移同一個），不互相覆蓋
     common.save_json(pj, P, ensure_ascii=False, indent=1)
     common.cam_remap_proxies(PROJ, P['podcast'], offsets); common.cam_mark_stale(PROJ, 'switch')
     for f in os.listdir(T):                                          # 跟講話者綁的攝影機快取失效（lv_sync_cam_<講話者>.json 是舊配法的）

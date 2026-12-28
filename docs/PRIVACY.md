@@ -1,6 +1,6 @@
 # Atro 隱私說明
 
-> 版本：2026-12-09。依程式實際行為逐項列出（2026-12-05 掃過 `desktop/`、`core/`、設定檔裡所有連網位置，12/09 補上「AI 幫我修」與 AI 設定登記）。程式改了會同步改這份，改版寫在 Release 說明。
+> 版本：2026-12-25。依程式實際行為逐項列出（2026-12-05 掃過 `desktop/`、`core/`、設定檔裡所有連網位置，12/09 補上「AI 幫我修」與 AI 設定登記）。程式改了會同步改這份，改版寫在 Release 說明。
 > English summary below.
 
 ## 1. 先講結論
@@ -16,7 +16,7 @@
 | # | 項目 | 什麼時候 | 連到哪裡 | 送出什麼 | 作者拿到嗎 | 怎麼關 |
 |---|---|---|---|---|---|---|
 | 1 | **查新版** | 啟動後，一天最多一次；選單「檢查更新」是手動 | GitHub（`api.github.com`，讀這個專案最新 Release 的資料） | 一般 HTTP 請求（User-Agent 為 `Atro-update-check`），不帶你的資料、不帶版本號 | 否（GitHub 看得到你的 IP） | 設定裡關「自動查新版」 |
-| 2 | **下載模型與工具** | 你使用需要它的功能時（語音辨識、臉部偵測、本機視覺模型、語音跟隨、卡片字型…） | Hugging Face（`huggingface.co`）、魔搭（`modelscope.cn`，備援）、Google 模型儲存庫（`storage.googleapis.com`，MediaPipe 模型）、GitHub（`github.com`、`raw.githubusercontent.com`：sherpa-onnx、llama.cpp 執行檔、字型） | 只有下載請求（網址、IP） | 否 | 不用那些功能就不會下載；已下載的在本機 |
+| 2 | **下載模型與工具** | 你使用需要它的功能時（語音辨識、臉部偵測、本機視覺模型、語音跟隨、卡片字型…） | Hugging Face（`huggingface.co`）、魔搭（`modelscope.cn`，備援）、Google 模型儲存庫（`storage.googleapis.com`，MediaPipe 模型）、GitHub（`github.com`、`raw.githubusercontent.com`：sherpa-onnx、llama.cpp 執行檔、字型）；Windows 版的語音辨識元件另從 Python 官方套件庫 PyPI（`files.pythonhosted.org`）下載 | 只有下載請求（網址、IP） | 否 | 不用那些功能就不會下載；已下載的在本機 |
 | 3 | **下載制字型** | 你選用霞鶩新晰黑、新致宋、文楷時 | GitHub（作者 `lxgw` 的 Release） | 只有下載請求 | 否 | 不選用就不下載 |
 | 4 | **問題回報（小蟲子）** | **你寫好、按〔送出〕才會送**；截圖不上傳 | 作者的 **Google 表單**（`docs.google.com`，存進作者的 Google 帳號） | 你寫的描述與步驟；版本、作業系統、目前頁面；自我檢測結果；最近的錯誤與 `app.log` 尾段（最多 3 萬字）；回報編號。已自動遮蔽使用者資料夾路徑、使用者名稱、專案資料夾名稱與影音／字幕／專案檔的檔名；**你自己寫在描述與步驟裡的文字不會被改，請避免寫入個資** | **是** | 不按送出就不會送 |
 | 4a | 在 GitHub 回報 | 你按完成頁的〔在 GitHub 回報〕 | 在你的瀏覽器開公開倉庫的「新增 Issue」頁，只預填描述、步驟、版本與系統（同一組遮罩） | 你在 GitHub 網頁上看過、改過、按送出才會公開；診斷資料夾不會自動上傳 | 是（**公開可見**） | 不按就不會開 |
@@ -68,7 +68,7 @@
 - Your videos, audio, transcripts, face-detection results and project files are processed only on your computer. Atro does not upload them and the author never receives them. No analytics, tracking or ads; crash dumps stay local.
 - The author receives data only when you choose to send it: a bug report you write and submit, a diagnostic report you approve on the "Ask AI to fix" card (you see the full text first; nothing is sent unless you press "Yes"), or automatic AI-error reports if you opted in. These go to the author's Google Form (stored in the author's Google account) with user-folder paths, user names, project names and media file names masked; transcripts are never included.
 - Reports are kept for up to 2 years and used only to fix bugs. To have a report deleted, email atro.aicut@gmail.com (or open an Issue with only the report ID, no content) with its report ID (a local copy with the ID is kept in `bug_reports/` on your computer); we delete it within 30 days.
-- Other network use goes directly from your computer to third parties (GitHub for update checks, Hugging Face/GitHub/Google for model and font downloads, payment pages you open, the AI service you sign in to yourself). The author does not see this traffic.
+- Other network use goes directly from your computer to third parties (GitHub for update checks, Hugging Face/GitHub/Google for model and font downloads, PyPI for the Windows speech components after you agree, payment pages you open, the AI service you sign in to yourself). The author does not see this traffic.
 
 ---
 
@@ -84,4 +84,4 @@ xargs grep -nE 'https?\.(get|request)|[^a-zA-Z.]fetch\(|net\.(request|fetch)|url
 
 沒有出現過的字眼（0 筆）：`gtag`、`mixpanel`、`sentry`、`autoUpdater`；`crashReporter` 僅一處且 `uploadToServer: false`。
 
-**程式裡寫死的網域**（2026-12-05）：`api.github.com`、`github.com`、`raw.githubusercontent.com`、`huggingface.co`、`www.modelscope.cn`、`storage.googleapis.com`、`docs.google.com`（回報表單；表單網址是公開的，若遭濫用會更換）、`claude.ai`、`chatgpt.com`、`www.paypal.com`、`payment.opay.tw`、`mcp.artlist.io`（未開放）、`www.gyan.dev`（只在打包 Windows 版時用）。
+**程式裡寫死的網域**（2026-12-05，2026-12-25 補 PyPI 與歐付寶）：`api.github.com`、`github.com`、`raw.githubusercontent.com`、`huggingface.co`、`www.modelscope.cn`、`storage.googleapis.com`、`files.pythonhosted.org`（只有 Windows 版的語音辨識元件）、`docs.google.com`（回報表單；表單網址是公開的，若遭濫用會更換）、`claude.ai`、`chatgpt.com`、`www.paypal.com`、`p.opay.tw`、`mcp.artlist.io`（未開放）、`www.gyan.dev`（只在打包 Windows 版時用）。

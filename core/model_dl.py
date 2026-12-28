@@ -6,7 +6,7 @@ python -I -X utf8 core/model_dl.py list｜status <id>｜ensure <id> [--only 檔�
 規則：①寫 <檔>.part，curl -C - 從斷點續（HTTP Range），60 秒低於 1 KB/s 判定卡住重來；②下載完才算 sha256，對了才改正式檔名，不對刪 .part 重抓一次、再不對回報（不留壞檔）；
   ③主來源 4xx（403／404…）或重試 5 次仍失敗就換清單的下一個 url（備援 ModelScope）；④下載前看磁碟，剩餘 < 還要下載的量＋2 GB 就不開始並回報差多少；
   ⑤舊位置（~/LocalVLM/models、Hugging Face 快取）的檔 size 與 sha256 都對＝直接當已安裝（登記在 registry.json，不搬不刪）；⑥用 curl（gotchas：Python urllib 本機 SSL 憑證會失敗）。"""
-import hashlib, json, ntpath, os, re, shutil, signal, subprocess, sys, threading, time
+import fnmatch, hashlib, json, ntpath, os, re, shutil, signal, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common
 
@@ -137,12 +137,13 @@ def marker_ok(mid, manifest=None, root=None):
 
 
 def unzip_post(mid, manifest=None, root=None, emit=None):
-    """下載完的 zip（清單 unzip 欄位）解到 <模型資料夾>/<to>：先解到 .tmp 再整個改名（中途掛掉不留半套）、擋 zip-slip、解完刪 zip。回 (ok, 說明)。"""
+    """下載完的 zip（清單 unzip 欄位）解到 <模型資料夾>/<to>：先解到 .tmp 再整個改名（中途掛掉不留半套）、擋 zip-slip、解完刪 zip。回 (ok, 說明)。
+    winasr79：unzip.tree＝照包裡的資料夾結構解開（Python 的 .whl）；unzip.drop＝這些檔名不要（例：cudnn*.dll）。"""
     import zipfile
     m = (manifest or load_manifest())[mid]; u = m.get('unzip')
     if not u: return True, ''
     emit = emit or (lambda **k: None); d = os.path.join(root or models_root(), m.get('dir') or mid); tmp = os.path.join(d, u.get('to', 'bin') + '.tmp'); dst = os.path.join(d, u.get('to', 'bin'))
-    zs = [os.path.join(d, f['name']) for f in m['files'] if f['name'].lower().endswith(('.zip', '.tar.bz2'))]
+    zs = [os.path.join(d, f['name']) for f in m['files'] if f['name'].lower().endswith(('.zip', '.whl', '.tar.bz2'))]
     if not all(os.path.isfile(z) for z in zs): return False, '缺 zip'
     if os.path.isdir(tmp): shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp); done = 0; keep = set(u.get('keep') or [])
@@ -162,7 +163,11 @@ def unzip_post(mid, manifest=None, root=None, emit=None):
                 for info in zf.infolist():
                     if info.is_dir(): continue
                     name = os.path.basename(info.filename.replace(chr(92), '/'))                     # 全部攤平到同一層（官方 zip 本來就是平的）；basename 同時擋掉 ../
-                    if not name or (keep and name not in keep): continue
+                    if not name or (keep and name not in keep) or any(fnmatch.fnmatch(name.lower(), p.lower()) for p in u.get('drop') or []): continue
+                    if u.get('tree'):                                    # 保留資料夾結構：每一段都要是普通名稱（擋 ../、磁碟代號、絕對路徑）
+                        parts = info.filename.replace(chr(92), '/').split('/')
+                        if any(p in ('', '.', '..') or ':' in p for p in parts): raise ValueError('包裡的路徑不對：%s' % info.filename)
+                        name = os.path.join(*parts); os.makedirs(os.path.dirname(os.path.join(tmp, name)), exist_ok=True)
                     with zf.open(info) as src, open(os.path.join(tmp, name), 'wb') as out: shutil.copyfileobj(src, out, 1 << 20)
                     done += info.file_size; emit(id=mid, file=name, done=done, total=total, speed=0, state='verifying')
         if os.path.isdir(dst): shutil.rmtree(dst, ignore_errors=True)
@@ -662,6 +667,7 @@ def import_pack(src, manifest=None, root=None, emit=None, cancel=None):
         for mid, pm in packm.items():
             if mid not in manifest: out['skipped'].append({'id': mid}); continue
             m = manifest[mid]; d = os.path.join(root, m.get('dir') or mid); byname = {f['name']: f for f in m['files']}
+            if marker_ok(mid, manifest, root): continue                    # 執行庫已經裝好（解開後原檔就刪了）：不用再收一次
             for pf in (pm.get('files') or []):
                 name = pf.get('name') if isinstance(pf, dict) else pf
                 if os.path.basename(name or '') != name or name not in byname: out['skipped'].append({'id': mid, 'file': name}); continue      # 檔名帶路徑（../）或清單沒有 → 略過
@@ -692,6 +698,9 @@ def import_pack(src, manifest=None, root=None, emit=None, cancel=None):
                 if got != f['sha256']:
                     _remove(part); out['rejected'].append({'id': mid, 'file': name, 'code': 'sha_mismatch'}); emit(id=mid, file=name, done=0, total=size, speed=0, state='error', code='sha_mismatch', detail='%s 的雜湊與 App 清單不符，已拒收' % name); continue
                 _replace(part, dst); out['imported'].append({'id': mid, 'file': name}); emit(id=mid, file=name, done=size, total=size, speed=0, state='done')
+            if m.get('unzip') and all(os.path.isfile(os.path.join(d, f['name'])) and os.path.getsize(os.path.join(d, f['name'])) == f['size'] for f in m['files']):      # winasr79：執行庫收齊了就解開（以前要等下次按下載才解）
+                ok, why = unzip_post(mid, manifest, root, emit=emit)
+                if not ok: out['rejected'].append({'id': mid, 'file': byname and next(iter(byname)), 'code': 'unzip', 'detail': why}); emit(id=mid, file='', done=0, total=None, speed=0, state='error', code='unzip', detail=why)
     finally: close()
     out['ok'] = not out['rejected'] or bool(out['imported'])
     return out

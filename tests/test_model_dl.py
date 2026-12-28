@@ -578,6 +578,35 @@ class WinPath(unittest.TestCase):
         ok, why = model_dl.unzip_post('llama-cuda-win-124', man, root); self.assertFalse(ok); self.assertIn('解壓失敗', why)
         self.assertFalse(os.path.exists(os.path.join(d, 'bin'))); self.assertFalse(os.path.exists(os.path.join(d, 'bin.tmp')))       # 失敗不留半套
 
+    # ---- winasr79：語音辨識元件（.whl 照資料夾結構解開、拿掉 cuDNN、離線包匯入後直接解開） ----
+    def _whl(self, extra=()):
+        import zipfile
+        src = os.path.join(self.tmp, 'pack', 'asr-runtime-win'); os.makedirs(src, exist_ok=True); p = os.path.join(src, 'x-1.whl')
+        with zipfile.ZipFile(p, 'w') as z:
+            for n in ('ctranslate2/__init__.py', 'ctranslate2/ctranslate2.dll', 'ctranslate2/cudnn64_9.dll', 'av/audio/x.pyd', 'x-1.dist-info/METADATA') + tuple(extra): z.writestr(n, n.encode())
+        man = {'asr-runtime-win': {'kind': 'runtime', 'license': 'x', 'min_mem_gb': 0, 'redistribute': False, 'dir': 'rt-1', 'installed_marker': 'site/ctranslate2/__init__.py', 'unzip': {'to': 'site', 'tree': True, 'delete_zips': True, 'drop': ['cudnn*.dll']},
+                                   'files': [{'name': 'x-1.whl', 'size': os.path.getsize(p), 'sha256': model_dl._sha256(p), 'urls': []}]}}
+        with open(os.path.join(self.tmp, 'pack', model_dl.PACK_INDEX), 'w', encoding='utf-8') as h: json.dump({'models': {'asr-runtime-win': {'files': [{'name': 'x-1.whl'}]}}}, h)
+        return man, os.path.join(self.tmp, 'pack'), p
+
+    def test_asr_runtime_import_unpacks_tree(self):
+        man, pack, p = self._whl(); root = os.path.join(self.tmp, '根 資料夾'); r = model_dl.import_pack(pack, man, root, emit=self.emit)
+        self.assertTrue(r['ok'] and not r['rejected'], r); s = os.path.join(root, 'rt-1', 'site')
+        self.assertTrue(os.path.isfile(os.path.join(s, 'av', 'audio', 'x.pyd')) and os.path.isfile(os.path.join(s, 'x-1.dist-info', 'METADATA')))
+        self.assertFalse(os.path.exists(os.path.join(s, 'ctranslate2', 'cudnn64_9.dll'))); self.assertEqual(os.listdir(os.path.join(root, 'rt-1')), ['site'])
+        self.assertTrue(model_dl.marker_ok('asr-runtime-win', man, root)); self.assertTrue(model_dl.ensure('asr-runtime-win', man, root)['ok'])          # 裝過＝不再下載
+        r = model_dl.import_pack(pack, man, root, emit=self.emit); self.assertEqual((r['ok'], r['imported'], r['rejected']), (True, [], []))            # 再匯入一次＝不重收
+        self.assertEqual(model_dl.export_pack(os.path.join(self.tmp, 'out'), ['asr-runtime-win'], man, root)['skipped'], [{'id': 'asr-runtime-win', 'why': 'license'}])
+
+    def test_asr_runtime_rejects_bad_hash_and_path(self):
+        man, pack, p = self._whl(); root = os.path.join(self.tmp, 'r1')
+        with open(p, 'r+b') as h: h.seek(40); h.write(b'XX')
+        r = model_dl.import_pack(pack, man, root, emit=self.emit); self.assertEqual(r['rejected'][0]['code'], 'sha_mismatch'); self.assertFalse(model_dl.marker_ok('asr-runtime-win', man, root))
+        for bad in ('../../evil.py', 'C:/evil.py', '/evil.py'):
+            man, pack, p = self._whl((bad,)); root = os.path.join(self.tmp, 'r2'); r = model_dl.import_pack(pack, man, root, emit=self.emit)
+            self.assertEqual((r['rejected'][0]['code'], r['imported'] and model_dl.marker_ok('asr-runtime-win', man, root)), ('unzip', False), bad); self.assertFalse(os.path.exists(os.path.join(root, 'rt-1', 'site')))
+            self.assertFalse(os.path.exists(os.path.join(self.tmp, 'evil.py'))); shutil.rmtree(root)
+
     def test_cuda_manifest_entry_and_driver(self):
         m = model_dl.load_manifest()['llama-cuda-win-124']
         self.assertEqual((m['kind'], m['platform'], m['dir'], m['min_driver']), ('runtime', 'windows', 'llama-cuda', '551.61'))

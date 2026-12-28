@@ -36,7 +36,7 @@ class Keep(unittest.TestCase):
         return self.edit({'op': 'cue', 'speaker': c['who'][0], 'toks': c['wk'], 'text': ''.join(c['lines']).replace(old, new)})
 
     def test_auto_text_unchanged(self):                      # 沒改過＝照舊轉
-        self.assertEqual(self.srt(), '我去過西西裡島那裡很漂亮|這裡是臺灣的臺北|後面還有一個軟件|我阿罵支持你')
+        self.assertEqual(self.srt(), '我去過西西裡島那裡很漂亮|這裡是臺灣的臺北|後面還有一個軟體|我阿罵支持你')
 
     def test_cue_edit(self):
         self.cue('西西裡島', '西西里島'); s = self.rebuild()
@@ -123,7 +123,7 @@ class Keep(unittest.TestCase):
 class Terms(Keep):
     """專案用語：沒改過的字照樣換，使用者改過的字不換回去"""
     CAP = {'s2t': True, 'term_map': {'漂': '飄', '阿罵': '阿嬤'}, 'term_cross': True}
-    def test_auto_text_unchanged(self): self.assertEqual(self.srt(), '我去過西西裡島那裡很飄亮|這裡是臺灣的臺北|後面還有一個軟件|我阿嬤支持你')
+    def test_auto_text_unchanged(self): self.assertEqual(self.srt(), '我去過西西裡島那裡很飄亮|這裡是臺灣的臺北|後面還有一個軟體|我阿嬤支持你')
     def test_term_word(self): self.cue('飄', '漂'); self.assertIn('很漂亮', self.rebuild())
     def test_term_cross(self): self.cue('嬤', '罵'); self.assertIn('我阿罵支持你', self.rebuild())
     def _na(self): pass

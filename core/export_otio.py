@@ -125,7 +125,7 @@ def vid(ak):                                         # (影像軌自己的格數
 start_s = float(cut.get('start_s', 0.0))
 intro_fr, ip, intro_a = 0, dp.get('intro_file'), False
 if ip:
-    reg('intro', ip); intro_fr = common.sec_to_frames(media['intro'][4], FQ); intro_a = media['intro'][5] and dp.get('intro_with_audio', True)
+    reg('intro', ip); intro_fr = common.intro_frames(ip, FQ, FP); intro_a = media['intro'][5] and dp.get('intro_with_audio', True)
 mix = common.main_audio(spec, PROJ)
 if mix: reg('mix', mix)
 

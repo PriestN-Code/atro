@@ -52,7 +52,7 @@ def markers_csv(out_arg):
 
     def tcs(fr): return common.fmt_tc(fr, fq), '%.3f' % float(common.frames_to_sec(fr, fq))
     made, notes = [], []
-    cf = P('speaker_switch', 'cutlist_final.json')
+    cf = common.final_cutlist(PROJ)
     if os.path.exists(cf):
         cl = common.load_json(cf); clips = cl.get('clips') or []
         starts, acc = [], 0          # 每個片段在時間軸上的起點（整數幀；標記 t_s 是時間軸秒，0＝時間軸開頭，不加 start_s——2026-11-07 起 start_s 可為負）
@@ -92,7 +92,7 @@ steps = rs.get('steps', {}) if rs.get('mode') in (None, MODE) else {}
 
 # 剪輯清單（「過期」的比較基準）
 if MODE == 'talk':
-    src_files = [P('speaker_switch', 'cutlist_final.json')]
+    src_files = [common.final_cutlist(PROJ)]
 else:
     src_files = [common.rpath(PROJ, 'story.json'), P('cutlist.json')] + ([] if os.path.exists(P('cutlist.json')) else [P('cutlist_draft.json')])
 src = max(src_files, key=mtime); SRC_T = mtime(src)
@@ -231,7 +231,7 @@ if LAYOUT == 'talk':                                                    # colfix
     try:                                                                # 漂移修正開著且真的會切：每台最多切成幾段（片段最長 common.drift_chunk_s；FCP 多機位的角度照這個長度切）
         import math
         _oc = spec.get('output') or {}; _fq = int(_oc.get('fps_num', 30) or 30) / int(_oc.get('fps_den', 1) or 1); _pc = spec.get('podcast') or {}
-        _cf = P('speaker_switch', 'cutlist_final.json'); _tot = sum(int(c.get('frames', 0) or 0) for c in (common.load_json(_cf).get('clips') or [])) / _fq if os.path.exists(_cf) else 0
+        _cf = common.final_cutlist(PROJ); _tot = sum(int(c.get('frames', 0) or 0) for c in (common.load_json(_cf).get('clips') or [])) / _fq if os.path.exists(_cf) else 0
         _src = ([_pc['wide']['camera']] if (_pc.get('wide') or {}).get('camera') else []) + [g['source'] for g in common.cam_groups(_pc)]
         _n = [int(math.ceil(_tot / common.drift_chunk_s(common.cam_sync(_pc, s_)[1], _fq))) for s_ in _src if common.cam_sync(_pc, s_)[1]] if _tot > 0 else []
         settings['drift'] = {'on': common.get_path(spec, 'podcast.sync.drift_check', True) is not False, 'cams': len([n for n in _n if n >= 2]), 'chunks': max(_n + [0])}
@@ -242,7 +242,7 @@ if LAYOUT == 'talk':
     try:
         import reel_audio
         oc = spec.get('output') or {}; fq = int(oc.get('fps_num', 30) or 30) / int(oc.get('fps_den', 1) or 1)
-        cf = P('speaker_switch', 'cutlist_final.json'); tot = sum(int(c.get('frames', 0) or 0) for c in (common.load_json(cf).get('clips') or [])) / fq if os.path.exists(cf) else 0
+        cf = common.final_cutlist(PROJ); tot = sum(int(c.get('frames', 0) or 0) for c in (common.load_json(cf).get('clips') or [])) / fq if os.path.exists(cf) else 0
         PUB = {'platform': common.talk_platform(spec), 'youtube': common.talk_youtube(oc.get('width'), oc.get('height'), fq), 'total_s': round(tot, 2),
                'bus_on': reel_audio.bus_on(spec), 'srt': os.path.exists(P('captions', 'captions.srt')), 'w': oc.get('width'), 'h': oc.get('height'), 'fps': round(fq, 3)}
         try:                                                            # exportsync：輸出前素材檢查（幀率／機位不一致／可變幀率／聲音取樣率）；locked＝已剪過、幀率不能改（只建議不給改）

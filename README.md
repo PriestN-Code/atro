@@ -11,10 +11,12 @@
 
 <p align="center">
   <a href="https://github.com/PriestN-Code/atro/releases/latest/download/Atro-allinone-mac-arm64.dmg"><img height="40" alt="下載 Mac 版" src="https://img.shields.io/badge/-%E4%B8%8B%E8%BC%89%20Mac%20%E7%89%88-C24A1A?style=for-the-badge&logo=apple&logoColor=white&labelColor=C24A1A"></a>
+  &nbsp;
+  <a href="https://github.com/PriestN-Code/atro/releases/download/v0.7.0-83/Atro-allinone-win-x64.exe"><img height="40" alt="下載 Windows 版" src="https://img.shields.io/badge/-%E4%B8%8B%E8%BC%89%20Windows%20%E7%89%88-333333?style=for-the-badge&logo=windows&logoColor=white&labelColor=333333"></a>
 </p>
 
 <p align="center">
-  <sub>macOS 15 以上、Apple 晶片　·　Windows 版準備中　·　<a href="https://github.com/PriestN-Code/atro/releases">所有版本</a>　·　<a href="docs/README.en.md">English</a></sub><br>
+  <sub>Mac 0.7.0-78：macOS 15 以上、Apple 晶片　·　Windows 0.7.0-83：Windows 10 64 位元（Windows 11 還沒測過）　·　<a href="https://github.com/PriestN-Code/atro/releases">所有版本</a>　·　<a href="docs/README.en.md">English</a></sub><br>
   <sub>免費，不用登入，沒有浮水印，不限次數。素材都在你的電腦上處理。</sub><br>
   <sub>自動剪輯元件個人與非商業使用免費；商業使用（公司內部製作、接案等）請見<a href="LICENSING.md">授權說明</a>。</sub>
 </p>
@@ -27,13 +29,15 @@
 
 產出的是可以再編輯的剪輯專案，不是攤平的影片檔：可以直接輸出 MP4，也可以交給 Final Cut Pro、Premiere Pro（實驗性）、DaVinci Resolve 繼續剪。
 
-Atro 目前是 OPEN BETA：功能可以用，但還在持續修。目前只有 Mac 版，Windows 版準備中。重要的工作請另外留一份原始素材，輸出後自己看過一遍。
+Atro 目前是 OPEN BETA：功能可以用，但還在持續修。Windows 版是第一次公開，測得比 Mac 少。重要的工作請另外留一份原始素材，輸出後自己看過一遍。
 
 ## 安裝
 
-1. 用上面的按鈕下載安裝檔。打開 dmg，把 Atro 拖進「應用程式」。
-2. 第一次打開會被系統擋一下，因為 Atro 沒有付費簽章，做一次就好。到「系統設定 → 隱私權與安全性」按「強制打開」。
-3. 第一次做逐字稿會下載語音模型，只下載一次：做訪談逐字稿約 6 GB，只用短片字幕約 3 GB。
+1. 用上面的按鈕下載安裝檔。Mac 打開 dmg，把 Atro 拖進「應用程式」；Windows 直接執行安裝檔，照畫面按下一步。
+2. 第一次打開會被系統擋一下，因為 Atro 沒有付費簽章，做一次就好。Mac 到「系統設定 → 隱私權與安全性」按「強制打開」；Windows 按「其他資訊」，再按「仍要執行」。
+3. 第一次做逐字稿要下載語音辨識用的檔案，只下載一次。
+   - Mac：做訪談逐字稿約 6 GB，只用短片字幕約 3 GB。
+   - Windows：先問你同不同意授權條款，同意後才下載語音元件（約 53 MB；有 NVIDIA 顯示卡可以多裝加速，再加約 528 MB），接著下載語音模型，約 1.5 GB。
 
 安裝檔已經內附 ffmpeg、mpv 和 Python，不用另外安裝。
 
@@ -43,7 +47,7 @@ Atro 目前是 OPEN BETA：功能可以用，但還在持續修。目前只有 M
 
 ![六個步驟：素材、對時、逐字稿、自動剪輯、手動調整、交付](docs/images/atro_flow.zh.png)
 
-1. **素材**：把整場的影片和錄音放在同一個資料夾。在起始畫面選「訪談」，把那個資料夾拖進空白的專案，或按選單「專案 → 開啟素材或專案資料夾…」（⌘O）選它。Atro 會分辨哪些是特寫、全景、各講話者的收音、錄音機的主混音，黃色標記的項目請你確認。
+1. **素材**：把整場的影片和錄音放在同一個資料夾。在起始畫面選「訪談」，把那個資料夾拖進空白的專案，或按選單「專案 → 開啟素材或專案資料夾…」（⌘O，Windows 是 Ctrl+O）選它。Atro 會分辨哪些是特寫、全景、各講話者的收音、錄音機的主混音，黃色標記的項目請你確認。
 2. **對時**：用聲音比對各機位和錄音機，自動算出時間差，不用拍板。
 3. **逐字稿**：語音辨識在你的電腦上執行，再依各軌音量把每個字分給講話者。
 4. **自動剪輯**：依誰在講話切換機位、移除贅字和重講、修剪停頓。每一步都可以單獨按，也可以一次排隊執行。
@@ -99,15 +103,14 @@ Atro 目前是 OPEN BETA：功能可以用，但還在持續修。目前只有 M
 
 ## 系統需求
 
-| | Mac |
-| --- | --- |
-| 系統 | macOS 15 以上 |
-| 處理器 | Apple 晶片（M1 以後），Intel Mac 不支援 |
-| 記憶體 | 16 GB 以上較順 |
-| 硬碟 | 至少 15 GB 可用空間（含語音模型），素材和暫存另算，建議 30 GB 以上 |
-| 顯示卡 | 不需要獨立顯卡 |
-
-Windows 版準備中，還不能下載。
+| | Mac | Windows |
+| --- | --- | --- |
+| 目前版本 | 0.7.0-78 | 0.7.0-83 |
+| 系統 | macOS 15 以上 | Windows 10，64 位元（在 22H2 測過）。Windows 11 還沒測過 |
+| 處理器 | Apple 晶片（M1 以後），Intel Mac 不支援 | Intel 或 AMD，64 位元（x64） |
+| 記憶體 | 16 GB 以上較順 | 16 GB 以上較順 |
+| 硬碟 | 至少 15 GB 可用空間（含語音模型），素材和暫存另算，建議 30 GB 以上 | 同左 |
+| 顯示卡 | 不需要獨立顯卡 | 有 NVIDIA 顯示卡時，逐字稿會比較快。沒有的話改用 CPU，比較慢。還沒測過：沒有 NVIDIA 顯示卡的電腦、RTX 50 系列、用顯示卡輸出影片 |
 
 記憶體和硬碟是建議值。多機位的 4K 素材很吃記憶體和硬碟速度；Atro 會自動產生較小的預覽代理檔，剪輯時用代理檔，輸出時用原檔。
 
@@ -170,7 +173,9 @@ Atro 以 GNU GPL v3 授權釋出，全文見 [LICENSE](LICENSE)；自動剪輯�
 | mpv（預覽監視器） | `brew install mpv`（沒有的話預覽視窗打不開，其他功能還能用） |
 | atro-alg | 見下面「取得 atro-alg」 |
 
-原始碼裡有 Windows 的部分，但 Windows 版還在準備，`atro-alg.exe` 也還沒公開，這裡先只寫 Mac 的做法。
+這個倉庫的 `main` 是 Windows 0.7.0-83 的原始碼。Mac 安裝檔 0.7.0-78 的原始碼在標籤 [`v0.7.0-78`](https://github.com/PriestN-Code/atro/tree/v0.7.0-78)。
+
+在 Windows 從原始碼執行還沒整理成步驟，也沒有完整測過，這裡先只寫 Mac 的做法。
 
 ### 步驟
 
@@ -202,8 +207,8 @@ python3 -I core/run_pipeline.py --project <專案資料夾>          # 用 --lis
 
 `atro-alg` 是閉源的獨立執行檔，授權見 [LICENSE-atro-alg](LICENSE-atro-alg)（個人與非商用免費，不可反編譯）。取得方式二選一：
 
-- **從 Release 下載**：到 [Releases](https://github.com/PriestN-Code/atro/releases) 找最新版附的 `atro-alg` 檔。下載後可能要解除隔離：`xattr -d com.apple.quarantine atro-alg`，再 `chmod +x atro-alg`。
-- **從自己的發行版取**：已經裝了 Atro 的話，在 `Atro.app/Contents/Resources/alg/atro-alg`，複製出來就行。
+- **從 Release 下載**：Mac 用 [0.7.0-78](https://github.com/PriestN-Code/atro/releases/tag/v0.7.0-78) 附的 `atro-alg`，Windows 用 [0.7.0-83](https://github.com/PriestN-Code/atro/releases/tag/v0.7.0-83) 附的 `atro-alg.exe`。Mac 下載後可能要解除隔離：`xattr -d com.apple.quarantine atro-alg`，再 `chmod +x atro-alg`。
+- **從自己的發行版取**：已經裝了 Atro 的話，Mac 在 `Atro.app/Contents/Resources/alg/atro-alg`，Windows 在安裝資料夾的 `resources\alg\atro-alg.exe`，複製出來就行。
 
 放在哪裡，Atro 依序找（找到第一個存在的檔案）：
 

@@ -297,7 +297,7 @@ def main():
             try: os.makedirs(os.path.dirname(cpath), exist_ok=True); _write(cpath, cache)
             except Exception as e: warns.append('快取寫入失敗：%s' % e)
             xnew.setdefault(src, []).append({'range': [round(ra, 3), round(rb, 3)], 'raw': raw})
-        raw = [dict(x, t=zh_tw.conv(x['t']), w=[[p, q, zh_tw.conv(t)] for p, q, t in (x.get('w') or [])]) for x in raw] if lang == 'zh' else raw
+        if lang == 'zh': raw = zh_tw.convert_transcript([dict(x, w=[[p, q, t] for p, q, t in (x.get('w') or [])]) for x in raw])   # 整句看（快取存的原始詞不動）
         res[sid], lost = carry_hide(olds.get(sid), split_captions(_tokens(raw, a, b), a, b, lang), a, b); hlost += lost
         res[sid], klost = carry_card(olds.get(sid), res[sid], a, b); clost += klost
         emit(kind='asr', state='progress', progress=round(i / max(1, n), 3), done=i, total=n, line='%s：%d 句' % (sid, len(res[sid])))

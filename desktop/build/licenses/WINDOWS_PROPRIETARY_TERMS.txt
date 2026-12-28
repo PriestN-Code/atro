@@ -1,10 +1,11 @@
-﻿Windows 版內含的專有元件
+﻿Windows 版語音辨識用到的專有元件
 
-下列元件只在 Windows 全包版裡，是各公司的專有軟體。它們不屬於 Atro 的 GPLv3 授權範圍，也沒有原始碼，各依自己的授權條款（licenses/ 安裝後在 resources/licenses/，在原始碼倉庫是 desktop/build/licenses/）：
+下列元件是各公司的專有軟體，不屬於 Atro 的 GPLv3 授權範圍，也沒有原始碼，各依自己的授權條款。它們不在安裝檔裡：第一次做逐字稿時，Atro 會先問你，按〔同意並下載〕才從 Python 官方套件庫 PyPI 下載；用離線包安裝時也適用同樣的條款。（licenses/ 安裝後在 resources/licenses/，在原始碼倉庫是 desktop/build/licenses/）：
 
 - Intel OpenMP Runtime 2025.3.0：libiomp5md.dll（ctranslate2 套件附的）。授權全文：licenses/intel-openmp/LICENSE.txt、third-party-programs.txt
 - Intel oneMKL 2025.3.0：靜態連結在 ctranslate2.dll 裡。授權全文：licenses/intel-onemkl/LICENSE.txt
 - NVIDIA CUDA Runtime 12.8：靜態連結在 ctranslate2.dll 裡。授權全文：licenses/nvidia-cuda-runtime/License.txt
+- NVIDIA cuBLAS 12.9：cublas64_12.dll、cublasLt64_12.dll、nvblas64_12.dll（有 NVIDIA 顯示卡、而且你同意下載顯示卡加速時才有）。授權全文在套件裡的 licenses/License.txt，條款同 NVIDIA CUDA Toolkit
 
 使用或散布這些元件時：
 
@@ -17,13 +18,14 @@ ctranslate2.dll 本身是 MIT，裡面另外靜態連結 oneDNN 3.1.1（Apache-2
 
 ----------------------------------------
 
-Proprietary components in the Windows version
+Proprietary components used for speech recognition on Windows
 
-The following components are included only in the Windows all-in-one package. They are proprietary software of their respective owners. They are not covered by Atro's GPLv3 license, and no source code is available for them. Each is under its own license (licenses/ is resources/licenses/ after installation and desktop/build/licenses/ in the source repository):
+The following components are proprietary software of their respective owners. They are not covered by Atro's GPLv3 license, and no source code is available for them. Each is under its own license. They are not in the installer: the first time you transcribe, Atro asks you, and downloads them from PyPI only after you choose Agree and download. The same terms apply if you install them from an offline pack. (licenses/ is resources/licenses/ after installation and desktop/build/licenses/ in the source repository):
 
 - Intel OpenMP Runtime 2025.3.0: libiomp5md.dll (shipped with the ctranslate2 package). Full license: licenses/intel-openmp/LICENSE.txt, third-party-programs.txt
 - Intel oneMKL 2025.3.0: Statically linked into ctranslate2.dll. Full license: licenses/intel-onemkl/LICENSE.txt
 - NVIDIA CUDA Runtime 12.8: Statically linked into ctranslate2.dll. Full license: licenses/nvidia-cuda-runtime/License.txt
+- NVIDIA cuBLAS 12.9: cublas64_12.dll, cublasLt64_12.dll, nvblas64_12.dll (only if you have an NVIDIA graphics card and agree to download GPU acceleration). The full license is licenses/License.txt inside the package; the terms are those of the NVIDIA CUDA Toolkit
 
 When you use or redistribute these components:
 

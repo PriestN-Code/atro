@@ -61,6 +61,7 @@ class ExpEngine(unittest.TestCase):
             os.environ.pop('EDITDESK_HABITS_DIR', None)
             if old is not None: os.environ['EDITDESK_HABITS_DIR'] = old
 
+    @pubtree.skip_if_missing('core/speaker_switch.py')
     def test_console_save_and_defaults(self):
         """專案設定存檔（logic_apply --params-only）不可把使用者的值當成「跟原本一樣」刪掉；頁面的預設值跟著引擎。"""
         import shutil, subprocess

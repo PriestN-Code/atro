@@ -4,6 +4,7 @@ import os, re, shutil, sys, tempfile, unittest, wave
 from unittest import mock
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(R, 'core'))
 import common
+sys.path.insert(1, os.path.join(R, 'tests')); import pubtree  # noqa: E402
 FF = shutil.which('ffmpeg') or common.load_tools().get('ffmpeg', 'ffmpeg')
 
 
@@ -68,6 +69,7 @@ class Busy(unittest.TestCase):
         self.assertEqual(open(a, 'rb').read(), old)
     def test_no_bare_replace(self):                                    # 監視器會開著的聲音檔都走 swap_in（Rust 版自動混音自己的 rename 實測換得掉）
         for f, pat in (('common.py', r'os\.replace\(tmp, (out|dst)\); open'), ('automix.py', r'os\.replace\('), ('reel_audio.py', r'os\.replace\(tmp, out\); open')):
+            if pubtree.missing('core/' + f): continue
             self.assertIsNone(re.search(pat, open(os.path.join(R, 'core', f), encoding='utf-8').read()), f)
 
     @unittest.skipUnless(os.name == 'nt', '真的鎖檔只在 Windows')

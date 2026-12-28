@@ -6,7 +6,7 @@
   load_words()      所有講話者的詞級逐字稿合併，[(a, b, 詞, 講話者)] 依時間排序（錄音機秒）
   load_segments()   句級 [(s, e, 文字, 講話者)]
   camera_time()     錄音機秒 → 某機位檔案內的秒（加該機位偏移；與 export_pr_stack 同一套）"""
-import json, os
+import bisect, json, os
 import common
 
 
@@ -14,7 +14,7 @@ class CutMap:
     def __init__(self, proj, spec, cutlist=None):
         self.proj, self.spec = proj, spec
         self.fps = common.fps(spec)
-        self.path = cutlist or os.path.join(proj, 'speaker_switch', 'cutlist_final.json')
+        self.path = common.cutlist_arg(proj, cutlist) if cutlist else common.final_cutlist(proj)      # 還沒按「自動切換機位」就手動剪的專案：剪輯在 talk/cutlist_manual.json（跟輸出影片、交棒同一個函式）
         if not os.path.exists(self.path):
             alt = os.path.join(proj, 'speaker_switch', 'cutlist.json')
             if os.path.exists(alt): self.path = alt
@@ -76,6 +76,33 @@ class CutMap:
         for t, note in items: mk.append({'t_s': round(float(t), 3), 'kind': kind, 'note': note})
         mk.sort(key=lambda m: m['t_s']); self.cut['markers'] = mk
         return len(items)
+
+
+def captions_old(proj, spec):
+    """現有的字幕是不是照別份剪輯排的（舊版在還沒切機位時手動剪，字幕沒跟著剪；或剪完還沒重產）。只比對、不改檔：
+    逐字看，該留的字不在字幕裡、該剪的還在，或字幕的時間差超過 0.05 秒＝True。沒有剪輯清單／沒有字幕檔＝False（無從判斷）。字幕檔讀不懂＝丟例外，由呼叫端決定（開專案＝不提示；流程＝直接重產）。"""
+    P = os.path.join(proj, 'captions')
+    try: cues, master = (common.load_json(os.path.join(P, 'captions_%s.json' % k)) or [] for k in ('cues', 'master'))
+    except OSError: return False
+    cm = CutMap(proj, spec)
+    if not cm.cut: return False
+    segs = []                                          # 接續的片段（換機位切開的）併成一段：[來源起, 來源迄, 時間軸起]，同 caption_build 的 SEGS
+    for d in cm.clips_tl():
+        if segs and abs(d['src_a'] - segs[-1][1]) < 1e-3 and abs(d['tl_a'] - (segs[-1][2] + segs[-1][1] - segs[-1][0])) < 1e-3: segs[-1][1] = d['src_b']
+        else: segs.append([d['src_a'], d['src_b'], d['tl_a']])
+    st = [x[0] for x in segs]; inc = all(a[1] <= b[0] for a, b in zip(segs, segs[1:]))   # 片段照來源順序、不重疊（平常都是）＝二分找，長片才不會慢
+    def at(w):                                         # 詞中點在哪一段；剪掉＝None（同 caption_build.mask）
+        t = (w[0] + w[1]) / 2; i = bisect.bisect_right(st, t) - 1
+        return next((x for x in (segs[max(i, 0):i + 1] if inc else segs) if x[0] <= t < x[1]), None)
+    shown = {(c['who'][0], w[0], w[1]) for c in cues for w in c.get('wk') or []}
+    for m in master:
+        if any((at(w) is not None) != ((m['who'][0], w[0], w[1]) in shown) for w in m.get('wk') or [] if str(w[2]).strip()): return True
+    intro = float(common.get_path(spec, 'deliver.project.intro_s', 0.0) or 0.0)
+    for c in cues:
+        if not c.get('wk') or c.get('r0') is None: continue
+        x = at(c['wk'][0])
+        if x is None or abs(x[2] + float(c['r0']) - x[0] + intro - float(c['s'])) > 0.05: return True
+    return False
 
 
 def speakers(spec):

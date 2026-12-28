@@ -1103,7 +1103,7 @@ body.rland .rm-simw, body.rland .rm-menu .rm-mbtns .rm-simw { display: none; }  
       const V = ksVol(EX); EX.hold = !G0 && !!V[0] && !V[1] && 'main' in laneParts(EX.lanes[0], EX); applyMute(); }   /* solob 丙：@ksm 載入前就換好；多道＝掛上混音圖前 mpv 先放原音那道（進原始聲音那組）→ 裡面有聽不到的主混音段就先 mute，掛好再放開 */   /* edl2：單條聲音軌的包絡不用等聲音軌 id，載入前就換好（新檔第一個樣本就是對的） */
     const lf = await mpv('loadfile', EX.file, 'replace', 0, opt.join(',')); M.pid = lf && lf.playlist_entry_id;   /* 段表標上這個 entry（#26：edlcrop.lua 換檔清段表，段表常比 start-file 先到） */
     if (seq !== M.loadSeq) return;
-    M.file = EX.file; applyMute(); updLabel(); drawPad(); simUpdate(); storyLoop(); M.capKey = ''; M.cardKey = ''; capUpdate(); await edlLua();
+    M.file = EX.file; applyMute(); updLabel(); drawPad(); simUpdate(); storyLoop(); M.capKey = ''; M.cardKey = ''; capUpdate(); colorUpdate(); await edlLua();   /* mon82b：暫停中載入時，位置通知常比 M.file 先到、被略過，調色要等動播放頭才套上 → 這裡補一次（沒變就不送） */
     if (M.mode === 'clip' && s && (M.store.sel || {}).id !== g.id && !((M.store.sel || {}).kind && M.store.sel.kind !== 'story')) M.store.select('story', g.id);   /* redrest：選著字卡／字幕等別的東西時不搶選取（clip 模式 seek 跨段曾把字卡選取換成片段） */
     await edlVP(seq, g, null);
     if (seq !== M.loadSeq) return;
@@ -3286,8 +3286,18 @@ body.rland .rm-simw, body.rland .rm-menu .rm-mbtns .rm-simw { display: none; }  
     updTC(0, 0);
   }
 
+  /* mon82b：播放器換了一支（Windows mpvhost 意外結束後自動重開，main.js monTex onExit）。新的是空的，這頁卻記著「送過了」：EDL 沒變就不載入（下面 'data' 的 keep）＝全黑；
+     字幕、字卡、調色、構圖、音量也會以為不用送。這裡把送過的記錄全部作廢（只清記錄、不送指令），接著照一般的重讀專案（REEL.load）重新送。播放頭、選取、復原紀錄不動。
+     新加「內容沒變不送」的鍵時，這裡也要加（tests/test_mon_reopen.js 會掃）。 */
+  const SENT = { file: '', edl: null, edlPend: null, pid: null, cur: null, lua: null, lastCrop: '', crZ: null, crKey: '', zr: null, zpV: null, kbKey: '', rotKey: '', shKey: '', shCo: '', coV: null, trKey: '', trAss: false,
+    capKey: '', cardKey: '', cardOn: undefined, cardSelOn: undefined, gzKey: '', simKey: '', ffKey: '', afKey: '', fxKey: '', volKey: '', ksmF: '', ksmV: null, ksmE: '', eqAfOn: false, eqAfSig: '', eqAfB: null, xfKey: '', xfZk: '', pxOn: null, l4On: undefined };
+  function fresh() {
+    if (!M.store) return; M.loadSeq++; Object.assign(M, SENT); M.ovl = []; M.paused = true;   /* 新的播放器一開始是暫停的：回到原位停著，不自己播起來 */
+    mpv('set_property', 'volume-max', VOL_MAX);
+  }
+
   window.ReelMonitor = {
-    mount,
+    mount, fresh,
     /* 給外框（R3）的快捷鍵與測試用 */
     recMode, recSnap, isRec: () => !!M.rec,   /* A1：錄製中覆寫播放模式（shell.js voStart／voStop） */
     recMute: on => { M.recMute = !!on; applyMute(); },

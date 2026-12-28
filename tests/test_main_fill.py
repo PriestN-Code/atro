@@ -8,6 +8,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.environ.get('SYNC_CORE') or os.path.join(ROOT, 'core')); sys.path.insert(1, os.path.join(ROOT, 'tests'))
 import common as C  # noqa: E402
+sys.path.insert(1, os.path.join(ROOT, 'tests')); import pubtree  # noqa: E402
 import test_sync_bigoffset as B  # noqa: E402
 FF = B.FF; R3 = B.R3; LA, LB = ['lavA', 'quiet'], ['quiet', 'lavB']
 
@@ -20,6 +21,7 @@ class Flow(unittest.TestCase):
     def tearDownClass(cls): shutil.rmtree(cls.tmp, True)
 
     def core(self, p, name, *a, ok=True):
+        if pubtree.missing('core/' + name): self.skipTest('公開樹沒有 core/%s（匯出時排除）' % name)
         r = subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(B.CORE, name), '--project', p] + list(a), capture_output=True, text=True, encoding='utf-8', errors='replace', env=dict(os.environ, ATRO_ALG='py', EDITDESK_REEL_ENC='cpu'))
         if ok: self.assertEqual(r.returncode, 0, name + '\n' + r.stdout[-2500:] + r.stderr[-2500:])
         return r.stdout

@@ -115,7 +115,7 @@ def motion_scale(pct, fr=None):
 start_s = float(cut.get('start_s', 0.0))
 intro_fr, intro_xml = 0, ''
 if dp.get('intro_file'):
-    ip = dp['intro_file']; intro_fr = common.sec_to_frames(probe(ip, ['-show_entries', 'format=duration']), FQ)
+    ip = dp['intro_file']; intro_fr = common.intro_frames(ip, FQ, FP)
     iw, ih = [int(x) for x in probe(ip, ['-select_streams', 'v:0', '-show_entries', 'stream=width,height']).split(',')]
     has_a = bool(probe(ip, ['-select_streams', 'a:0', '-show_entries', 'stream=codec_type'])) and dp.get('intro_with_audio', True)
     media = '<media><video><samplecharacteristics>%s<width>%d</width><height>%d</height></samplecharacteristics></video>' % (RATE, iw, ih)

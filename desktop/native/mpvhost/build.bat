@@ -1,7 +1,7 @@
 @echo off
 rem mpvhost 建置（Windows 路 A，wa1）。需要 VS 2022 Build Tools（MSVC）。
 rem   MPV_DEV：含 include\mpv\render_d3d11.h 與 mpv.def（或 mpv.lib）的資料夾（mpv 1eab28e；_build\a2s2_native\build\MPV_VERSION.txt）
-rem   MPV_DIST：自編 libmpv 的 dist（libmpv-2.dll＋相依 DLL；_build\a2s2_native\build\build_libmpv_win.ps1 產）
+rem   MPV_DIST：自編 libmpv 的 dist（libmpv-2.dll、mpv.exe＋相依 DLL；0.7.0-81 起用 libmpv\build_libmpv_81.sh 產，不含 libdvdcss）
 rem   輸出：repo 的 runtime\mon_vsync\（mpvhost.exe＋libmpv 全部 DLL；不進 git，打包時 electron-builder 帶進 resources\mon_vsync）
 setlocal
 if "%MPV_DEV%"=="" set MPV_DEV=%~dp0..\..\..\..\a2s2_deps_1127\mpv-dev

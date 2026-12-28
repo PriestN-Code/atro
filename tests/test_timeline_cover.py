@@ -9,6 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE = os.environ.get('COVER_CORE') or os.path.join(ROOT, 'core')
 sys.path.insert(0, CORE)
 import common as C
+sys.path.insert(1, os.path.join(ROOT, 'tests')); import pubtree  # noqa: E402
 import handoff_check as H
 T = C.load_tools(); FF = T.get('ffmpeg', 'ffmpeg'); FP = T.get('ffprobe', 'ffprobe'); FPS = 24000 / 1001
 HAS_RUST = bool(C.alg_bin())
@@ -47,6 +48,7 @@ class Cover(unittest.TestCase):
         C.save_json(os.path.join(p, 'project.json'), s, ensure_ascii=False); return p
 
     def run_core(self, p, name, *a, alg='py'):
+        if pubtree.missing('core/' + name): self.skipTest('公開樹沒有 core/%s（匯出時排除）' % name)
         return subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(CORE, name), '--project', p] + list(a), capture_output=True, text=True, encoding='utf-8', errors='replace', env=dict(os.environ, ATRO_ALG=alg))
 
     def core(self, p, name, *a, alg='py'):

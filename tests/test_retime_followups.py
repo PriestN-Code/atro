@@ -5,6 +5,7 @@ import contextlib, io, json, os, runpy, shutil, subprocess, sys, tempfile, unitt
 from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'core'))
+sys.path.insert(1, os.path.join(ROOT, 'tests')); import pubtree  # noqa: E402
 
 
 def jw(p, o):
@@ -73,12 +74,14 @@ class Fill5(Base):
         import common
         return '⚠ ' + (common.msg(k) % a if a else common.msg(k)) + '\n'
 
+    @pubtree.skip_if_missing('core/cam_assign.py')
     def test_notices_and_cleared_after_transcript(self):
         fill, todo = self.m('mainfill.note', (1, 59.9, '1:00–2:00')), self.m('asr.fill.todo', (1, 59.9, '1:00–2:00')); self.out = {'av_sync': fill + todo}
         self.assertEqual(self.run_pl('--only', 'sync')['sync']['notice'], [fill.strip(), todo.strip()])
         self.assertEqual(self.run_pl('--group', 'analyze')['sync']['notice'], [fill.strip()], '補聽完：「還沒有逐字稿」收掉，補段的說明留著')
         self.out = {'talk_transcribe_mix': self.m('asr.fill.failed', (1, 59.9, '1:00–2:00', 'x'))}; self.assertEqual(len(self.run_pl('--group', 'analyze')['transcript']['notice']), 1)
 
+    @pubtree.skip_if_missing('core/cam_assign.py')
     def test_ask_holds_everything_that_uses_the_words(self):
         self.out = {'talk_transcribe_mix': 'relisten_ask=3 hold=1\n'}
         for a in (['--group', 'full'], ['--group', 'analyze'], []):
@@ -89,6 +92,7 @@ class Fill5(Base):
         jw(os.path.join(self.T, 'transcript_extend.json'), {'full': True}); self.out = {}                     # 使用者按了重聽
         s = self.run_pl('--only', 'transcript'); self.assertNotIn('relisten_ask', s['transcript']); self.assertIn('--force', next(c for n, c in self.ran if n == 'talk_transcribe_mix')); self.assertIn('caption_build', self.names(), '先沒做的字幕接著補')
 
+    @pubtree.skip_if_missing('core/cam_assign.py')
     def test_queue_stops_and_waits_for_the_answer(self):
         """排隊（含輸出）：聲音變了、等使用者決定要不要重聽 → 停在逐字稿，後面的切機位、套用剪輯、輸出都不做；決定後同一份排隊接著做完。單獨按輸出不擋"""
         Q = ['--queue', 'align,transcript,camswitch,project,mp4']; self.out = {'talk_transcribe_mix': 'relisten_ask=3 hold=1\n'}; jw(os.path.join(self.T, 'transcript_extend.json'), {'full': True})
@@ -98,6 +102,7 @@ class Fill5(Base):
         self.run_pl(*Q); self.assertEqual(jr(self.d, 'run_state.json')['queue']['state'], 'waiting', '還沒決定：再排一次還是停在這裡')
         self.out = {}; self.run_pl('--only', 'transcript'); self.run_pl(*Q); self.assertEqual(jr(self.d, 'run_state.json')['queue']['state'], 'done'); self.assertTrue({'export_handoff', 'export_mp4'} <= set(self.names()), self.names())
 
+    @pubtree.skip_if_missing('core/cam_assign.py')
     def test_queue_after_answer_redoes_camera_switch(self):
         """這次排隊重跑過對齊（上次對齊失敗或被取消）才停下來問：使用者重聽後再跑同一份排隊，切機位要重做再輸出；做完就不再重做"""
         Q = ['--queue', 'align,transcript,camswitch,mp4']; X = os.path.join(self.T, 'transcript_extend.json')
@@ -106,13 +111,16 @@ class Fill5(Base):
             os.remove(X); self.out = {}; self.run_pl('--only', 'transcript'); self.run_pl(*Q); n = self.names(); self.assertIn('speaker_switch', n, bad); self.assertLess(n.index('speaker_switch'), n.index('apply_cuts')); self.assertLess(n.index('apply_cuts'), n.index('export_mp4'))
             self.run_pl(*Q); self.assertNotIn('speaker_switch', self.names(), '做過就不再重做')
 
+    @pubtree.skip_if_missing('core/cam_assign.py')
     def test_queue_goes_on_for_settings_only(self):
         self.out = {'talk_transcribe_mix': 'relisten_ask=3 hold=0\n'}; jw(os.path.join(self.T, 'transcript_extend.json'), {'full': True}); self.run_pl('--queue', 'align,transcript,camswitch,mp4')
         self.assertEqual(jr(self.d, 'run_state.json')['queue']['state'], 'done'); self.assertIn('export_mp4', self.names())
 
+    @pubtree.skip_if_missing('core/cam_assign.py')
     def test_ask_for_settings_only_keeps_going(self):
         self.out = {'talk_transcribe_mix': 'relisten_ask=3 hold=0\n'}; s = self.run_pl('--group', 'analyze'); self.assertEqual(s['transcript']['relisten_ask'], 3); self.assertIn('caption_build', self.names(), '聲音沒變、只是設定改了：舊的字照用')
 
+    @pubtree.skip_if_missing('core/cam_assign.py')
     def test_full_asks_again_when_unanswered(self):
         self.out = {'talk_transcribe_mix': 'relisten_ask=3 hold=1\n'}; self.run_pl('--group', 'analyze'); self.run_pl('--group', 'full'); self.assertIn('talk_transcribe_mix', self.names())
 
@@ -176,6 +184,7 @@ class Captions(Base):
 class Recut(Base):
     def proxies(self): jw(os.path.join(self.d, 'proxy', 'proxies.json'), {'cams': []})
 
+    @pubtree.skip_if_missing('core/speaker_switch.py')
     def test_quick_without_proxies_uses_rules_and_marks(self):
         self.run_pl('--group', 'video'); self.assertEqual(self.engine(), 'rules')
         self.assertTrue(jr(self.d, 'run_state.json')['steps']['switch']['recut_pending'])
@@ -184,9 +193,11 @@ class Recut(Base):
         self.ran = []; self.run_pl('--group', 'camswitch'); self.assertIsNone(self.engine(), '重切用看內容的版本')
         self.assertNotIn('recut_pending', jr(self.d, 'run_state.json')['steps']['switch']); self.assertIn('"recut": false', self.run_pl('--recut-check'))
 
+    @pubtree.skip_if_missing('core/speaker_switch.py')
     def test_quick_queue(self):
         self.run_pl('--queue', 'align,camswitch'); self.assertEqual(self.engine(), 'rules')
 
+    @pubtree.skip_if_missing('core/speaker_switch.py')
     def test_full_auto_too(self):
         # 77g4：全自動（含逐字稿）、排隊有勾逐字稿、背景重算也先用舊規則——代理檔要等整個流程跑完才開始做，以前這幾條直接解幾小時的 4K 原檔
         for a in (['--group', 'full'], ['--queue', 'align,transcript,camswitch'], ['--from', 'sync']):
@@ -201,17 +212,20 @@ class Recut(Base):
         jw(os.path.join(self.d, 'speaker_switch', 'timeline_edits.json'), [{'op': 'roll'}])
         self.assertIn('"recut": false', self.run_pl('--recut-check'), '手選過機位就不重切')
 
+    @pubtree.skip_if_missing('core/speaker_switch.py')
     def test_exported_before_recut(self):
         self.run_pl('--group', 'full'); self.proxies(); self.assertIn('"exported": false', self.run_pl('--recut-check'))
         st = jr(self.d, 'run_state.json'); st['steps']['mp4'] = {'state': 'done', 'ended': '2000-01-01 00:00:00'}; jw(os.path.join(self.d, 'run_state.json'), st)
         self.assertIn('"exported": false', self.run_pl('--recut-check'), '切機位之前輸出的不算')
         st['steps']['mp4']['ended'] = '2999-01-01 00:00:00'; jw(os.path.join(self.d, 'run_state.json'), st); self.assertIn('"exported": true', self.run_pl('--recut-check'))
 
+    @pubtree.skip_if_missing('core/speaker_switch.py')
     def test_proxies_ready_or_single_press(self):
         self.proxies(); self.run_pl('--group', 'video'); self.assertIsNone(self.engine())
         os.remove(os.path.join(self.d, 'proxy', 'proxies.json')); self.ran = []
         self.run_pl('--group', 'camswitch'); self.assertIsNone(self.engine(), '單按自動切換機位照舊')
 
+    @pubtree.skip_if_missing('core/speaker_switch.py')
     def test_hand_picked_not_overwritten(self):
         self.run_pl('--group', 'video'); self.proxies()
         pj = jr(self.d, 'project.json'); pj['talk']['apply'] = {'overrides': [{'src_a': 1, 'src_b': 2, 'cam': 'wide'}]}; jw(os.path.join(self.d, 'project.json'), pj)

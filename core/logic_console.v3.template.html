@@ -1440,7 +1440,7 @@ button.betatag:hover { color: var(--ink); }
     const doc = { status: 'requested', action, step: step || null, at: new Date().toISOString(), edited_modules: Object.keys(S.edits).length, note: '' };
     if (Bridge.mode() !== 'web') {   /* 原生橋同樣先寫完改動再跑，否則用舊設定跑 */
       flushLocal().then(ok => { if (!ok) { S.conn = T().saveFail; refreshHead(); return; }
-        Bridge.call('run', { project: D.project_dir, action, step: step || null, requested_at: doc.at }).then(j => { S.runCur = Object.assign({}, doc, { status: 'running', job: (j && j.job) || null, note: j && j.job ? CX('jobNote', { n: j.job }) : '' }); pollRun(); refreshHead(); }).catch(onErr); });
+        Bridge.call('run', { project: D.project_dir, action, step: step || null, requested_at: doc.at }).then(j => { if (j && j.canceled) { S.runCur = null; refreshHead(); return; } S.runCur = Object.assign({}, doc, { status: 'running', job: (j && j.job) || null, note: j && j.job ? CX('jobNote', { n: j.job }) : '' }); pollRun(); refreshHead(); }).catch(onErr); });
       return;
     }
     if (!S.db || !S.canWrite) { try { navigator.clipboard.writeText(action === 'continue' ? '繼續剪輯' : '開始剪輯'); } catch (e) {} S.conn = T().copied; refreshHead(); return; }

@@ -4,10 +4,12 @@
 結束碼：0＝全過（可有警告）、1＝有 FAIL、2＝用法／解壓錯誤
 項目：
  [1] manifest.json 排除清單（保密模組、內部 knowledge、include_only 白名單…）0 檔；內容掃描（作者／私人信箱／個人路徑／保密原始碼／作者帳號與信箱字串／開發機使用者目錄與工作區路徑）0 筆，含 app.asar 內每個檔
+     圖片／影音的中繼資料（作者、版權、機身／鏡頭序號、GPS）0 筆：看檔案內容，含 app.asar 與第三方套件；上游作者名要逐檔列在 manifest scan.media_allow
+     使用者目錄、/home、AppData/Local/Temp、scratchpad 路徑 0 筆：全部二進位檔（含第三方）＋自家文字檔，單位元組與 UTF-16LE 都查；上游建置路徑與範例文字逐檔、逐字串列在 manifest scan.path_allow
  [2] 沒有 IPA 字型與下載制字型
  [3] LICENSE（GPLv3）／LICENSING.md／THIRD_PARTY_NOTICES.md／PRIVACY 說明／licenses／atro-alg 條款 必須存在
  [4] atro-alg.exe 不含建置機路徑（磁碟代號路徑、使用者家目錄、.cargo／.rustup、registry\\src、PDB 路徑）
- [5] 不附 cudnn*.dll、cublas*.dll（NVIDIA 專有元件）；安裝程式授權頁用的專有元件條款有跟著裝
+ [5] 不附 cudnn*.dll、cublas*.dll（NVIDIA 專有元件）、libdvdcss／libdvdread／libdvdnav（獨立 DLL 或靜態連結都算）；播放器與 ffmpeg 五個檔必須存在；安裝程式授權頁用的專有元件條款有跟著裝
 """
 import json, os, re, shutil, struct, subprocess, sys, tempfile
 try: sys.stdout.reconfigure(encoding='utf-8')
@@ -95,12 +97,18 @@ def run(inp, top):
     # 12/15 補洞：自家檔（resources/workspace 與 app.asar 內非 node_modules）再套 manifest 全部 deny 規則＋names.json 真人名單（含「作者」）；第三方與授權檔排除（export.THIRD_PARTY_RX）
     allow_g, deny_all = export.compile_deny(man)
     def own(repo_rel, data, show):
-        for name, _f, ln, mt in export.packaged_hits(repo_rel, data, allow_g, deny_all): add('內容含 ' + name, '%s:%d「%s」' % (show, ln, mt[:30]))
+        for name, _f, ln, mt in export.packaged_hits(repo_rel, data, allow_g, deny_all): add('內容含 ' + name, '%s:%d「%s」' % (show, ln, export.shown(name, mt)[:30]))
     mod_re = re.compile(r'(?:^|/)core/(?:__pycache__/)?(%s)(?:\.[\w-]+)?\.(?:py|pyc|pyo)$' % '|'.join(map(re.escape, conf)))
     hits = {}; warns = {}
     def add(cat, p): hits.setdefault(cat, set()).add(p)
     BIN_EXT = ('.exe', '.dll', '.pyd', '.node', '.so', '.dylib', '.pak', '.bin', '.dat', '.onnx', '.task', '.png', '.jpg', '.jpeg', '.ttf', '.otf', '.ttc', '.woff', '.woff2', '.mp4', '.wav', '.gz', '.zip', '.7z')
+    media = {}; paths = {}; nmedia = 0
     def content(b, rel):
+        nonlocal nmedia
+        h = export.media_ok(rel.replace('!', '/'), b, man); nmedia += os.path.splitext(rel)[1].lower() in export.MEDIA_EXT
+        if h: media[rel] = h
+        h = export.path_leaks(rel.replace('!', '/'), b, man, text=rel.startswith('resources/workspace/') or ('app.asar!' in rel and '!node_modules/' not in rel))
+        if h: paths[rel] = h
         for rx, name in strict:
             if rx.search(b): add('內容含 ' + name, rel)
         if rel.startswith('resources/bundle/'): return   # 第三方（可攜 Python／ffmpeg）：只套上面的硬規則，不套個人路徑／保密原始碼樣式（會誤報第三方套件）
@@ -145,6 +153,10 @@ def run(inp, top):
             if p.startswith(ws + os.sep): own(os.path.relpath(p, ws).replace(os.sep, '/'), _b, rel)
     for cat, ps in hits.items():
         ps = sorted(ps); F('%s %d 檔：%s%s' % (cat, len(ps), ' '.join(ps[:20]), ' …' if len(ps) > 20 else ''))
+    for p, h in sorted(media.items()): F('中繼資料：%s（%s）' % (p, '、'.join(export.mask_meta(k, v) for k, v in h)))
+    if not media: P('圖片／影音 %d 個：中繼資料沒有作者、版權、序號、GPS' % nmedia)
+    for p, h in sorted(paths.items()): F('帶使用者目錄／暫存路徑：%s（%d 個字串：%s）' % (p, len(h), '、'.join(export.mask_path(x)[:90] for x in h[:3])))
+    if not paths: P('二進位檔與自家檔沒有使用者目錄／暫存路徑（單位元組與 UTF-16；上游建置機路徑逐條列在 manifest scan.path_allow）')
     for cat, ps in warns.items(): W('%s %d 檔：%s' % (cat, len(ps), ' '.join(sorted(ps)[:8])))
     if not hits: P('掃了 %d 個檔：沒有排除清單內的檔、內容掃描 0 筆（含 app.asar 內容）' % nfiles)
 
@@ -185,12 +197,23 @@ def run(inp, top):
         bad = []
         for rx, name in pats:
             ms = sorted({m.group(0)[:80].decode('latin-1') for m in rx.finditer(b)})
-            if ms: bad.append('%s %d 筆（例：%s）' % (name, len(ms), ' | '.join(ms[:3])))
+            if ms: bad.append('%s %d 筆（例：%s）' % (name, len(ms), ' | '.join(export.mask_path(x) if '名' not in name else export.mask(x) for x in ms[:3])))
         P('atro-alg.exe（%.2f MB）不含建置路徑' % (len(b) / 1048576)) if not bad else F('atro-alg.exe 含建置路徑：' + '；'.join(bad))
 
     print('[5] Windows 專有元件')
     nv = sorted(os.path.relpath(os.path.join(d, f), top) for d, _, fs in os.walk(top) for f in fs if re.match(r'(cudnn|cublas).*\.dll$', f, re.I))
     P('沒有 cudnn*.dll、cublas*.dll') if not nv else F('內附 NVIDIA 專有元件：' + ' '.join(nv))
+    sp = os.path.join(res, 'bundle', 'python', 'Lib', 'site-packages')
+    rt = [n for n in ('faster_whisper', 'ctranslate2', 'av', 'av.libs') if os.path.isdir(os.path.join(sp, n))] + sorted(os.path.relpath(os.path.join(d, f), top) for d, _, fs in os.walk(top) for f in fs if re.match(r'libiomp5md\.dll$', f, re.I))
+    P('沒有內附語音辨識元件（第一次做逐字稿才下載）') if not rt else F('內附了語音辨識元件：' + ' '.join(rt))
+    for f in ('mon_vsync\\mpvhost.exe', 'mon_vsync\\libmpv-2.dll', 'mon_vsync\\mpv.exe', 'bundle\\bin\\ffmpeg.exe', 'bundle\\bin\\ffprobe.exe'): need(os.path.join(res, *f.split('\\')), 'resources\\' + f, '（必須內附；材料夾漏了就會缺）')
+    dv = []
+    for d, _, fs in os.walk(top):
+        for f in fs:
+            if f.lower().endswith(('.dll', '.exe')):
+                p = os.path.join(d, f)
+                if re.match(r'libdvd(css|read|nav)', f, re.I) or re.search(rb'dvdcss|DVDCSS|libdvdread|libdvdnav', open(p, 'rb').read()): dv.append(os.path.relpath(p, top))
+    P('沒有 libdvdcss／libdvdread／libdvdnav（DVD 讀取與解密）') if not dv else F('內含 libdvdcss／libdvdread／libdvdnav：' + ' '.join(sorted(dv)))
     need(os.path.join(res, 'licenses', 'WINDOWS_PROPRIETARY_TERMS.txt'), 'resources\\licenses\\WINDOWS_PROPRIETARY_TERMS.txt（專有元件條款）')
 
     print('結果：通過 %d／警告 %d／失敗 %d' % (NP, NW, NF))

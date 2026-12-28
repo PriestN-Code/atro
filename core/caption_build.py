@@ -5,7 +5,7 @@
 輸入：talk\\transcript_<講者>.json（詞級時間，錄音機時間）、talk\\lv_main.json（主音訊 20ms 音量包絡）、刪除清單（[{src_a,src_b}]，預設 talk\\cut_plan.json）
 參數：captions.*（專案設定「字幕」模組）
 流程：
-  1 讀各講者逐字稿，簡轉繁（台灣用語）、套用專有名詞／用語對照
+  1 讀各講者逐字稿，簡轉繁（整句看、只換字）、套用專有名詞／用語對照
   2 丟掉落在刪除範圍內的字，其餘字依刪除位移成序列時間（含片頭 intro_s）
   3 （英文／日文：收完整句再一起排行，caption_style.lang_hard／split_lang；以下是中文規則）各講者各自斷句：停頓≥break_pause_s 一定斷；不跨講者；中文詞界用 ICU（Intl.Segmenter，word_glue）判斷，ASR token 多半是單字不是詞（#14）；再用 caption_style.split_idx（2026-11-08 作者）：，。、；：,.;:？！ 之後一定斷（＜2 字的碎片併到前一段）、
     依畫面寬與字級（max_u，且 ≤max_chars）切成一行、詞界（同一個 ASR 詞不拆）、偏好停頓≥0.25 秒／連接詞前、不斷在量詞／的了著過們前／動補／疊字中間；字幕文字不含 ，。、；：,.;:（？！保留）
@@ -25,10 +25,10 @@
 輸出：captions\\<名稱>.srt、captions\\<名稱>_draft.txt、captions\\<名稱>_cues.json（每條 s/e＝節目秒含片頭、r0/r1＝錄音機秒、ws／we＝第一個／最後一個詞的起點錄音機秒（手動斷點對 ws；逐字稿依 ws～we 把同講者的詞分成一條一行））；名稱是 captions 時另寫 captions.ass／captions_src.ass（樣式 captions/style.json，監視器疊字幕與 MP4 燒字幕同一份）
 #20（2026-11-11 作者）SRT 單一來源：每次都寫 <名稱>.srt（節目時間＝剪後時間軸含片頭；舊的留 <名稱>.prev.srt）；cues 每條多 wk＝[[詞起, 詞迄（錄音機秒）, 顯示字]]，''.join(顯示字)＝SRT 文字。
   逐字稿面板一行＝SRT 一條（文字讀 SRT，wk 對回詞時間）；ASS／MP4 燒字幕的文字由 caption_style.sync_srt 從 SRT 讀；交棒複製 SRT。改字＝transcript_edit.py op:cue 改進詞再重產。
-  缺 talk/lv_main.json／lv_<講者>.json（換素材被 retire 成 .old）→ 照來源音檔現場算（common.cached_levels）。s2twp 會把「支持」轉成「支援」→ 保護不轉（S2T_KEEP）"""
+  缺 talk/lv_main.json／lv_<講者>.json（換素材被 retire 成 .old）→ 照來源音檔現場算（common.cached_levels）。簡轉繁見 core/zh_tw.py（整句看、只換字）"""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import common, caption_style
+import common, caption_style, zh_tw
 
 sys.stdout.reconfigure(encoding='utf-8')
 PROJ, args = common.parse_project()
@@ -112,36 +112,26 @@ def _content_lang():                                   # asrlang：專案語言�
 
 LANG = _content_lang()
 SENTENCE = LANG in ('en', 'ja')                         # 英文／日文：收完整句再一起排行（caption_style.lang_hard／split_lang；2026-12-03 subdecb B5）。中文照舊
-S2T = None
-if cfg['s2t'] and LANG == 'zh':                        # 簡轉繁只在中文（日文漢字會被改）
-    try:
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'runtime', 'pylib'))   # 工作區自帶的純 Python opencc（同 zh_tw.py），不用另外裝
-        import opencc; S2T = opencc.OpenCC('s2twp')
-    except Exception as e:
-        print('警告：沒有 opencc，略過簡轉繁', e)
+S2T = bool(cfg['s2t']) and LANG == 'zh'               # 簡轉繁只在中文（日文漢字會被改）；zh_tw：整句看、只換字、已經是繁體的不再轉
 
 
-S2T_KEEP = ('支持',)                                  # 2026-11-11 作者：s2twp 會把「支持」轉成「支援」→ 轉完還原（原文有這個詞就保護起來，不是參數）
-
-
-def clean(w):
-    if S2T: w = S2T.convert(w) if not any(k in w for k in S2T_KEEP) else _keep_conv(w)
+def terms(w):
     for k, v in {**(cfg['glossary'] if isinstance(cfg['glossary'], dict) else {}), **cfg['term_map']}.items(): w = w.replace(k, v)
     return w
 
 
-def clean_word(w, kept):                               # kept＝使用者手動改過的詞（common.kept_words）：改過的字原樣，同一個詞裡沒改的字照舊轉
-    if not kept: return clean(w.strip())
-    if kept is True: return w.strip()
-    out = ''; p = 0
-    for a, b in kept: out += clean(w[p:a]) + w[a:b]; p = b
-    return (out + clean(w[p:])).strip()
-
-
-def _keep_conv(w):
-    for k in S2T_KEEP:
-        if k in w: return k.join(_keep_conv(x) for x in w.split(k))
-    return S2T.convert(w)
+def clean_seg(texts, keep):                           # 一個句段的各詞 → 簡轉繁（整句一起看，不逐詞各自轉）＋用語對照；keep＝使用者手動改過的詞（common.kept_words）：改過的字原樣
+    new = zh_tw.convert_words(texts, keep, whole=True) if S2T else texts
+    out = []
+    for k, (old, w) in enumerate(zip(texts, new)):
+        m = keep.get(k)
+        if not m: out.append(terms(w.strip())); continue
+        if m is True: out.append(old.strip()); continue
+        if len(w) != len(old): w = old
+        t = ''; p = 0
+        for a, b in m: t += terms(w[p:a]) + old[a:b]; p = b
+        out.append((t + terms(w[p:])).strip())
+    return out
 
 
 def shown_toks(g):                                     # SRT 單一來源（#20）：一條字幕的每個 token 顯示成什麼字（整條一起去標點，數字中間的點才判得對）→ ''.join＝字幕文字；逐字稿面板照這個對回詞時間
@@ -162,7 +152,7 @@ SEGS = []                                              # 母版只在輸出時�
 if '--timeline' in args:                              # 預覽頁「產生字幕」：照目前的剪輯（cutlist_final，含選字即剪、時間軸剪刀與接點調整）對時間，不只看聲音切點計畫
     import cutmap
     try: CM = cutmap.CutMap(PROJ, spec)
-    except ValueError: _stop('cutq.badFinal', os.path.join(PROJ, 'speaker_switch', 'cutlist_final.json'))   # JSON 讀不到（寫到一半）
+    except ValueError: _stop('cutq.badFinal', common.final_cutlist(PROJ))   # JSON 讀不到（寫到一半）
     if CM.cut:
         for d in CM.clips_tl():                        # 來源接續、時間軸也接續的片段（換機位切開的）併成一段
             if SEGS and abs(d['src_a'] - SEGS[-1][1]) < 1e-3 and abs(d['tl_a'] - (SEGS[-1][2] + SEGS[-1][1] - SEGS[-1][0])) < 1e-3: SEGS[-1][1] = d['src_b']
@@ -268,11 +258,13 @@ for who in names:
     except Exception: _stop('cutq.badTx', os.path.join(T, 'transcript_%s.json' % who))
     for si, sg in enumerate(_segs):
         _kw = common.kept_words(sg) if isinstance(sg, dict) and sg.get('kept') else {}
-        sg = dict(sg, w=[list(x[:3]) + [_kw.get(k)] for k, x in enumerate(sg.get('w') or []) if isinstance(x, (list, tuple)) and len(x) >= 3]) if isinstance(sg, dict) else {'w': []}   # 沒有詞時間的句段＝沒有字可排（以前 KeyError）
+        _ws = [(k, x) for k, x in enumerate(sg.get('w') or []) if isinstance(x, (list, tuple)) and len(x) >= 3] if isinstance(sg, dict) else []   # 沒有詞時間的句段＝沒有字可排（以前 KeyError）
+        _new = clean_seg([str(x[2]) for _, x in _ws], {i: _kw[k] for i, (k, _) in enumerate(_ws) if k in _kw})
+        sg = {'w': [list(x[:3]) + [_kw.get(k), w] for (k, x), w in zip(_ws, _new)]}
         wsty = any(str(x[2])[:1].isspace() for x in sg['w'])   # Whisper 式斷詞：這個句段有詞自帶前置空白＝新單字才帶空白，沒帶的是同一個單字的子詞（P｜rem｜iere）→ 不補空白；Qwen 的 token 一律沒前置空白，維持原規則（Final｜Cut 要補）
-        for a, b, w, kp in sg['w']:
+        for a, b, w0, kp, w in sg['w']:
             if a < START: continue
-            sp0 = w[:1].isspace(); w = clean_word(w, kp)
+            sp0 = w0[:1].isspace()
             if w:
                 sub = wsty and not sp0 and bool(raw) and raw[-1][4] == si and common.word_space(raw[-1][2], w)   # 同句段的子詞接續片段
                 far = bool(raw) and (sp0 or si != raw[-1][4])   # 辨識結果自帶空白，或換了辨識句段（句段第一個詞沒帶空白，改字加了標點就黏成「show!Today」）

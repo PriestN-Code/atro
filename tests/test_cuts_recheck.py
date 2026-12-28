@@ -7,6 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE = os.path.join(ROOT, 'core')
 sys.path.insert(0, CORE); sys.path.insert(0, os.path.join(ROOT, 'tests'))
 import common
+sys.path.insert(1, os.path.join(ROOT, 'tests')); import pubtree  # noqa: E402
 from test_retime_followups import Base as PipeBase, jw, jr
 
 FPS = 30
@@ -397,13 +398,16 @@ class Pipeline(PipeBase):
         for f in ('transcript_mix.json', 'transcript_甲.json'): jw(os.path.join(self.d, 'talk', f), [])   # 乙有收音、還沒有逐字稿（換了分軌後還沒重新分字）
         self.state(transcript={'state': 'done'})
 
+    @pubtree.skip_if_missing('core/talk_cleanup.py')
     def test_only_cleanup_reassigns_first(self):
         self.run_pl('--only', 'cleanup'); self.assertEqual(self.names(), ['talk_transcribe_mix', 'talk_cleanup'])   # 以前只跑移除贅字 → 找不到乙的逐字稿、失敗
         self.assertIn('--reassign', self.ran[0][1]); self.assertNotIn('--force', self.ran[0][1])                       # 只重新分字，不重聽
 
+    @pubtree.skip_if_missing('core/talk_cleanup.py')
     def test_queue_trim_words_reassigns_first(self):
         self.run_pl('--queue', 'trim_words'); self.assertEqual(self.names()[:2], ['talk_transcribe_mix', 'talk_cleanup']); self.assertIn('--reassign', self.ran[0][1])
 
+    @pubtree.skip_if_missing('core/talk_cleanup.py')
     def test_half_written_speaker_transcript_reassigns_first(self):
         """講話者逐字稿寫到一半（聽寫最後存檔時被停止）：字幕／移除贅字會說「重跑逐字稿」，但逐字稿步驟是「已完成」、排隊會略過它 → 以前只剩整支重聽。現在當成缺，自動重新分字。"""
         full = json.dumps([{'s': 0.0, 'e': 0.3, 't': '乙', 'w': [[0.0, 0.3, '乙']]}], ensure_ascii=False, indent=1); p = os.path.join(self.d, 'talk', 'transcript_乙.json')

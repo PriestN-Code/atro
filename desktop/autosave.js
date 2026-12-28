@@ -211,7 +211,7 @@ function cutsNow(proj, t, rows) {
 }
 /* 使用者改過字的句數（單獨按逐字稿＝整支重聽，會被蓋掉）：講話者的逐字稿裡，跟原始辨識（transcript_mix.json）對不上的句子。沒有講話者＝改的就是原始辨識那份，跟第一次改之前的備份（.orig.json）比。 */
 function txEdited(proj) {
-  const T = path.join(proj, 'talk'), rd = n => { const j = readJson(path.join(T, 'transcript_' + n + '.json')); return Array.isArray(j) ? j.filter(g => g && typeof g === 'object') : null; };
+  const T = path.join(proj, 'talk'), rd = n => { const f = 'transcript_' + n + '.json', j = readJson(names.includes(n) && !fs.existsSync(path.join(T, f)) ? path.join(T, '_stale', f) : path.join(T, f)); /* 剛換收音、還沒重新分字：退在 _stale（common.py tx_edited 同一套） */ return Array.isArray(j) ? j.filter(g => g && typeof g === 'object') : null; };
   const names = ((((readJson(path.join(proj, 'project.json')) || {}).podcast || {}).speakers) || []).filter(s => s && s.audio && s.audio.file).map(s => String(s.name));
   const key = g => Math.round(Number(g.s) * 1000) + '|' + (g.w || []).map(w => w[2]).join(''), base = rd(names.length ? 'mix' : 'mix.orig'); if (!base) return 0;
   const S0 = new Set(base.map(key)); let n = 0;

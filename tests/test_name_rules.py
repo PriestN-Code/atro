@@ -30,6 +30,10 @@ TABLE = {
         ['Stereo Mix.wav', 'StereoMix.wav', 'Mix.wav', 'LR_Mix.wav', 'Master.wav', 'master_mix.wav', 'MIXDOWN.wav', '混音.wav', '主音軌.wav', 'main_mix_01.wav'],
         ['Remix.wav', 'Premix.wav', 'Track1.wav', 'Mic 1.wav', 'Lav_A.wav', 'USB 1.wav', 'Speaker_A.wav', 'Ch01.wav', 'Roomtone.wav', 'Amixer.wav'],
     ),
+    'lr': (   # 錄音機的左右聲道檔（弱證據：旁邊有別的收音軌才當主混音，見 test_lr_mix.py）
+        ['ZOOM0007_LR.WAV', 'zoom0001_lr.wav', 'ZOOM0007_LR-0001.WAV', 'LR.wav', '訪談LR.wav', 'rec_L_R.wav', 'F8_001-LR.wav', 'Take 3 LR.wav', '001LR.wav', 'LR_01.wav'],
+        ['ZOOM0007_Tr1.WAV', 'Mic_L.wav', 'Mic_R.wav', 'Walrus.wav', 'allround.wav', 'LRC_take.wav', 'Ctrl_R.wav', 'Speaker_A.wav', 'Final_Recording.wav', 'Track1.wav'],
+    ),
     'test': (   # 比對的是不含副檔名的名稱
         ['test.mp4', 'test_clip.mp4', 'test1.mov', 'tmp_cam.mp4', 'temp.mp4', 'sample.mp4', 'cam_sample_1.mov', '試拍.mp4', '測試片段.mov', 'my-test.mp4'],
         ['contest.mp4', 'latest.mp4', 'template.mp4', 'attempt.mp4', 'interview.mp4', 'C0001.mp4', 'wide.mp4', 'Greatest.mov', 'temperature.mp4', 'testimony.mp4'],

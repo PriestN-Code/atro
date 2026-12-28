@@ -285,6 +285,7 @@ function rest() {
   T(() => {   // 單獨按逐字稿會整支重聽：先知道有沒有改過的字
     const g = (s, t) => ({ s, e: s + 1, t, w: [[s, s + 1, t]] }), p = proj({ 'talk/transcript_mix.json': JSON.stringify([g(1, '一'), g(2, '二'), g(3, '三')]), 'talk/transcript_甲.json': JSON.stringify([g(1, '一'), g(2, '改過')]), 'talk/transcript_edits.json': '[{"s":2}]' });
     put(path.join(p, 'project.json'), JSON.stringify({ podcast: { speakers: [{ name: '甲', audio: { file: 'a.wav' } }] } })); assert.strictEqual(AS.txEdited(p), 1);
+    fs.mkdirSync(path.join(p, 'talk', '_stale')); fs.renameSync(path.join(p, 'talk', 'transcript_甲.json'), path.join(p, 'talk', '_stale', 'transcript_甲.json')); assert.strictEqual(AS.txEdited(p), 1, 'A7：剛換收音、還沒重新分字＝看 _stale 那份');
     put(path.join(p, 'talk', 'transcript_甲.json'), JSON.stringify([g(1, '一'), g(2, '二')])); assert.strictEqual(AS.txEdited(p), 0, '重聽過之後只剩舊的復原紀錄：不算');
     const q = proj({ 'talk/transcript_mix.json': JSON.stringify([g(1, '改')]), 'talk/transcript_mix.orig.json': JSON.stringify([g(1, '一')]) }); put(path.join(q, 'project.json'), '{"podcast":{}}'); assert.strictEqual(AS.txEdited(q), 1); assert.strictEqual(AS.txEdited(proj()), 0);
     const C = fs.readFileSync(path.join(ROOT, 'desktop', 'commands.js'), 'utf8'); assert.ok(/a\.step === 'transcript' && \(\(await window\.APP\.call\('tx_edited'\)/.test(C)); assert.ok(/stepId === 'transcript'[^;]*AS\.txEdited\(PROJECT\)\) return/.test(MAIN), '任務列〔重試〕也先問');

@@ -163,7 +163,14 @@ function specOf(r) {
   return p.join(' · ');
 }
 const moreHead = x => x.kind === 'audio' ? (x.role === 'speaker' || x.role === 'main') : (x.role === 'wide' || x.role === 'close');
-const moreCand = r => { const o = [], seen = new Set(); ROWS.forEach(x => { if (x !== r && x.rel !== r.rel && x.kind === r.kind && moreHead(x) && !seen.has(x.rel)) { seen.add(x.rel); o.push(x); } }); return o; };
+/* 確認過、檔還在、只是這次讀不到的檔（核心附 keep＝原本的指定）：照舊保留，視窗底部紅字寫清楚，可以取消。使用者把那個人、主混音、全景改指別支＝照使用者的 */
+const keptOf = u => { if (!u.keep || u.drop) return []; const took = new Set(ROWS.filter(r => r.dirty && r.role === 'close').flatMap(r => [r.speaker].concat(r.also || []))), main = ROWS.some(r => r.dirty && r.role === 'main');
+  return u.keep.filter(k => !(k.role === 'main' && main)).map(k => { const r = Object.assign({}, k, { name: u.name, bk: !!k.backup, kept: true }); if (r.role === 'close') { const n = [r.speaker].concat(r.also || []).filter(x => x && !took.has(x)); r.speaker = n[0] || ''; r.also = n.slice(1); } return r; }); };
+const unsupL = () => (G && G.sg && G.sg.unsupported) || [];
+const kept = () => unsupL().flatMap(keptOf), ALL = () => ROWS.concat(kept());
+const keepRen = (a, b) => unsupL().forEach(u => (u.keep || []).forEach(k => { if ((k.role === 'close' || k.backup) && k.speaker === a) k.speaker = b; if (k.also) k.also = k.also.map(x => x === a ? b : x); }));
+function keepSet(rel, on) { const u = unsupL().find(x => x.rel === rel); if (!u) return; u.drop = !on; MIX.res = null; stopPlay(); $('err').textContent = ''; render(true); }
+const moreCand = r => { const o = [], seen = new Set(); ALL().forEach(x => { if (x !== r && x.rel !== r.rel && x.kind === r.kind && moreHead(x) && !seen.has(x.rel)) { seen.add(x.rel); o.push(x); } }); return o; };
 const joinedN = r => r.kind !== 'audio' ? 0 : new Set(ROWS.filter(x => x.role === 'more' && x.kind === 'audio' && x.of === r.rel).map(x => x.rel)).size;   /* f6join：接在這支後面的續錄段數 */
 function rowHtml(r, i) {
   const roles = rolesFor(r);
@@ -179,10 +186,10 @@ function rowHtml(r, i) {
   else if (r.role === 'speaker') who = (ROWS.some(x => x.bk && x.speaker === r.speaker) ? '<span class="chipb" title="' + esc(TX.bkTip) + '">' + esc(TX.bkMain) + '</span>' : '') + '<input type="text" data-k="spk" data-i="' + i + '" value="' + esc(r.speaker) + '" placeholder="' + esc(TX.speakerPh) + '" title="' + esc(TX.speakerTip) + '" aria-label="' + esc(TX.speakerTip) + '" class="' + (r.bad ? 'bad' : '') + '">';
   else if (r.role === 'more') { const cand = moreCand(r);   /* who104 #8；f6join：音檔的續錄接在同一支收音檔（講話者／主混音）的第一段後面 */
     who = '<select data-k="of" data-i="' + i + '" title="' + esc(TX.moreOf) + '" aria-label="' + esc(TX.moreOf) + '"><option value="">' + esc(TX.moreNone) + '</option>' + cand.map(x => '<option' + (x.rel === r.of ? ' selected' : '') + ' value="' + esc(x.rel) + '">' + esc(x.name) + '</option>').join('') + '</select>'; }
-  else if (r.role === 'close') { const names = ROWS.filter(x => x.role === 'speaker' && x.speaker).map(x => x.speaker).concat(vsNames()); const cur = r.speaker; if (cur && names.indexOf(cur) < 0) names.push(cur);
+  else if (r.role === 'close') { const names = ALL().filter(x => x.role === 'speaker' && x.speaker).map(x => x.speaker).concat(vsNames()); const cur = r.speaker; if (cur && names.indexOf(cur) < 0) names.push(cur);
     who = '<select data-k="to" data-i="' + i + '" title="' + esc(TX.speakerOf) + '" aria-label="' + esc(TX.speakerOf) + '"><option value="">' + esc(TX.noSpeaker) + '</option>' + names.filter((x, k) => names.indexOf(x) === k).map(n => '<option' + (n === cur ? ' selected' : '') + ' value="' + esc(n) + '">' + esc(n) + '</option>').join('') + '</select>';
     /* who104：雙人鏡——同一台再指給別人（also）；一人只在一台 */
-    const al = r.also || [], used = new Set(ROWS.filter(x => x.role === 'close').flatMap(x => [x.speaker].concat(x.also || [])).filter(Boolean));
+    const al = r.also || [], used = new Set(ALL().filter(x => x.role === 'close').flatMap(x => [x.speaker].concat(x.also || [])).filter(Boolean));
     al.forEach((a, j) => { who += '<select data-k="to2" data-i="' + i + '" data-j="' + j + '" title="' + esc(TX.alsoOf) + '" aria-label="' + esc(TX.alsoOf) + '"><option value="">' + esc(TX.alsoRm) + '</option>' + names.filter((x, k) => names.indexOf(x) === k && (x === a || !used.has(x))).map(n => '<option' + (n === a ? ' selected' : '') + ' value="' + esc(n) + '">' + esc(n) + '</option>').join('') + '</select>'; });
     if (cur && names.some(n => !used.has(n))) who += '<button class="ib" type="button" data-k="toadd" data-i="' + i + '" title="' + esc(TX.alsoAdd) + '" aria-label="' + esc(TX.alsoAdd) + '">' + ic('plus') + '</button>'; }
   let chan = '';
@@ -227,12 +234,12 @@ function render(keepScroll) {
   { const w = specWarn(); if (w) h = '<div class="note specw" id="specWarn" role="status">' + ic('warn') + '<span>' + esc(w) + '</span></div>' + h; }
   if (subOne()) h = '<div class="note subhint" id="subHint"><span>' + esc(LC.t('mmpage.subHint')) + '</span><button type="button" class="btn pri" id="subGo">' + esc(LC.t('mmpage.subGo')) + '</button></div>' + h;   /* subui1（計畫 §6 第 4 題）：訪談只拖一支影片＝照舊確認，上面加提示＋〔改用字幕／翻譯〕 */
   L.innerHTML = h; if (keepScroll) L.scrollTop = st; { const b = $('subGo'); if (b) b.onclick = () => { stopPlay(); APP.call('mm_sub', { rel: ROWS.find(r => r.kind === 'video').rel }); }; }
-  lazyThumbs(); summary(); dupKick();
+  lazyThumbs(); summary(); dupKick(); if (unsupL().some(u => u.keep)) unsupShow(unsupL());
 }
 /* 機位對應（syncwave，流程問題清單 中6）：訪談把每台機位的縮圖放大放在最上面，點縮圖＝選這台拍誰（全景或哪位講話者）；
    哪支拍誰原本照檔名猜，猜錯要到人物對應才看得出來。dual（2026-12-07）：人名可勾多位＝一台拍兩人；勾到別台已經有的講話者＝從那台拿掉（一人只在一台，同下拉選單的規則） */
 const camRows = () => MODE === 'talk' ? ROWS.map((r, i) => i).filter(i => ROWS[i].kind === 'video' && (ROWS[i].role === 'wide' || ROWS[i].role === 'close')).sort((a, b) => (ROWS[a].role === 'wide' ? 0 : 1) - (ROWS[b].role === 'wide' ? 0 : 1) || a - b) : [];
-const camNames = () => { const o = []; ROWS.forEach(x => { if (x.role === 'speaker' && x.speaker && o.indexOf(x.speaker) < 0) o.push(x.speaker); }); vsNames().forEach(n => { if (o.indexOf(n) < 0) o.push(n); }); return o; };
+const camNames = () => { const o = []; ALL().forEach(x => { if (x.role === 'speaker' && x.speaker && o.indexOf(x.speaker) < 0) o.push(x.speaker); }); vsNames().forEach(n => { if (o.indexOf(n) < 0) o.push(n); }); return o; };
 const camWho = r => r.role === 'wide' ? TX.camWide : r.speaker ? TX.camClose(r.speaker) + ((r.also || []).length ? '＋' + r.also.join('＋') : '') : TX.camNone;
 function camHtml() {
   const idx = camRows(); if (idx.length < 2) return '';
@@ -287,7 +294,7 @@ function specWarn() {
 }
 /* mix90：沒有主混音、講話者音軌 ≥2 → 影音對齊時自動生成總混音（同 core/new_project.py mix_hint） */
 const vsOn = r => MODE === 'talk' && !!r.vs && !!r.vs.on && (r.role === 'wide' || r.role === 'close');
-const vsNames = () => { const o = []; ROWS.forEach(r => { if (vsOn(r)) { if (r.vs.L) o.push(r.vs.L); if (r.vs.R) o.push(r.vs.R); } }); return o; };
+const vsNames = () => { const o = []; ALL().forEach(r => { if (vsOn(r)) { if (r.vs.L) o.push(r.vs.L); if (r.vs.R) o.push(r.vs.R); } }); return o; };
 function vsHtml(r, i) {
   if (!r.vs || MODE !== 'talk' || (r.role !== 'wide' && r.role !== 'close')) return '';
   const v = r.vs, on = !!v.on, low = !r.dirty && (v.kind === 'unsure' && !on || !!v.pick && on);
@@ -301,7 +308,7 @@ function vsHtml(r, i) {
 }
 /* mix90＋lr90：講話者音軌＝講話者列（channel）＋影片左右聲道（channel 0／1）。回 [{r, i, ch}]（i＝列序號，同一支影片會出現兩次） */
 const mixSpk = () => { const o = []; ROWS.forEach((r, i) => { if (r.role === 'speaker') { if (!r.bk) o.push({ r, i, ch: r.channel }); } else if (vsOn(r)) { if ((r.vs.L || '').trim()) o.push({ r, i, ch: 0 }); if ((r.vs.R || '').trim()) o.push({ r, i, ch: 1 }); } }); return o; };
-const mixNeed = () => MODE === 'talk' && !ROWS.some(r => r.role === 'main') && mixSpk().length >= 2;
+const mixNeed = () => MODE === 'talk' && !ALL().some(r => r.role === 'main') && mixSpk().length + kept().reduce((n, r) => n + (r.role === 'speaker' ? (r.bk ? 0 : 1) : vsOn(r) ? (r.vs.L ? 1 : 0) + (r.vs.R ? 1 : 0) : 0), 0) >= 2;
 function mixHtml() {
   if (!mixNeed()) return '';
   const sp = mixSpk().map(x => x.r), same = new Set(sp.map(r => r.rel)).size === 1 || (new Set(sp.map(r => r.sr)).size === 1 && Math.max(...sp.map(r => r.dur)) - Math.min(...sp.map(r => r.dur)) <= 0.05);
@@ -323,6 +330,7 @@ function grpHtml() {   /* mix93：同一人兩份＝一組，顯示「主／備�
 let DUPBUSY = false;
 async function dupKick() {   /* mix93：沒有總混音、講話者音軌 ≥2：自動找「同一個人的兩份」（粗對齊後音量差是常數）並收成一組；結果快取在列組合上，使用者拆開後不再自動收 */
   if (MODE !== 'talk' || DUPBUSY || ROWS.some(r => r.role === 'main')) return;
+  if (EDIT && G.sg.asis && sndSig() === BASES) return;   /* 確認過的專案、收音沒動過：不自己收成一組（不然沒改也變成有改） */
   const L = []; ROWS.forEach((r, i) => { if (r.role === 'speaker') L.push({ r, i }); }); if (L.length < 2) return;
   const sig = L.map(x => x.r.rel + '#' + x.r.channel).join('|'); if (sig === MIX.dupSig) return; MIX.dupSig = sig; DUPBUSY = true;
   let j = null; try { j = await APP.call('mm_mixprev', { rows: L.map(x => x.i), channels: L.map(x => x.r.channel), dup_only: true }); } catch (e) {} DUPBUSY = false;
@@ -370,7 +378,12 @@ async function sessSplit() {
   sending = true; $('bOk').disabled = true; stopPlay();
   await APP.call('mm_done', { items: buildItems(), mode: MODE, split: true, orient: MODE === 'reel' ? ORI : '', queue: queueIds() });
 }
-function unsupShow(L) {   /* stop91：不支援／讀不到的檔：底部紅字區，原因＋建議，不給勾選 */
+function unsupShow(L) {   /* 上半＝確認過、這次讀不到（保留，可取消勾選）；下半＝不能用的 */
+  const K = L.filter(u => u.keep && u.keep.length); unsupList(L.filter(u => !K.includes(u))); if (!K.length) return;
+  const b = $('unsup'), who = u => { const a = keptOf(u).map(k => [TX.role[k.role] || k.role].concat(k.speaker || [], k.also || []).join(' ')); return a.length ? a.filter((x, i) => a.indexOf(x) === i).join(LC.t('shared.x.sepList')) : TX.role.unused; }; b.hidden = false;
+  b.innerHTML = '<div class="uh">' + ic('warn') + '<span>' + esc(LC.t('mmpage.keepHead', { n: K.length + '' })) + '</span></div><ul class="ul">' + K.map(u => '<li title="' + esc(u.path || u.rel) + '"><label><input type="checkbox" data-keep="' + esc(u.rel) + '"' + (u.drop ? '' : ' checked') + '> <span class="n">' + esc(u.name || u.rel) + '</span> <span class="d">' + esc(LC.t('mmpage.keepAs', { role: who(u) })) + '</span></label></li>').join('') + '</ul>' + b.innerHTML;
+}
+function unsupList(L) {   /* stop91：不支援／讀不到的檔：底部紅字區，原因＋建議，不給勾選 */
   const b = $('unsup'); b.hidden = !L.length; if (!L.length) { b.innerHTML = ''; return; }
   b.innerHTML = '<div class="uh">' + ic('warn') + '<span>' + esc(TX.unsupHead(L.length)) + '</span></div><ul class="ul">' + L.map(u => '<li title="' + esc(u.path || u.rel) + '"><span class="n">' + esc(u.name || u.rel) + '</span> <span class="d">' + esc(TX.unsupItem(u.what || '', u.hint || '')) + '</span></li>').join('') + '</ul>';
 }
@@ -396,17 +409,18 @@ async function loadThumb(el) {
 function bestRole(r) {   /* mm91：勾選一個「不使用」的檔時最合理的角色：建議裡的角色 > 短片＝使用 > 訪談依類型（音檔：像混音且還沒有主混音＝主混音，否則講話者音軌；影片：已有全景＝特寫，否則全景） */
   if (r.sug && r.sug.role && r.sug.role !== 'unused' && rolesFor(r).indexOf(r.sug.role) >= 0) return r.sug.role;
   if (MODE === 'reel') return 'use';
-  if (r.kind === 'audio') return /mix|stereo|master|混音|主音/i.test(r.name) && !ROWS.some(x => x.role === 'main') ? 'main' : 'speaker';
-  return ROWS.some(x => x.role === 'wide') ? 'close' : 'wide';
+  if (r.kind === 'audio') return /mix|stereo|master|混音|主音|(?<![a-z])l_?r(?![a-z])/i.test(r.name) && !ALL().some(x => x.role === 'main') ? 'main' : 'speaker';
+  return ALL().some(x => x.role === 'wide') ? 'close' : 'wide';
 }
 function setRole(i, role) {
   const r = ROWS[i]; r.role = role; r.dirty = true; r.auto = false; if (role !== 'speaker') r.bk = false; if (role !== 'close') r.also = [];
   if (role === 'speaker') { if (!r.speaker) r.speaker = nextName(); if (r.kind === 'audio' && r.channels > 2 && r.channel == null) r.channel = 0; }
-  else if (role === 'close') { const taken = new Set(ROWS.filter((x, k) => k !== i && x.role === 'close').map(x => x.speaker)); const spk = ROWS.filter(x => x.role === 'speaker' && x.speaker && !taken.has(x.speaker)).map(x => x.speaker).concat(vsNames().filter(n => !taken.has(n)))[0]; if (!r.speaker || (ROWS.filter(x => x.role === 'speaker' && x.speaker === r.speaker).length === 0 && vsNames().indexOf(r.speaker) < 0)) r.speaker = spk || ''; }
+  else if (role === 'close') { const taken = new Set(ALL().filter((x, k) => k !== i && x.role === 'close').map(x => x.speaker)); const spk = ALL().filter(x => x.role === 'speaker' && x.speaker && !taken.has(x.speaker)).map(x => x.speaker).concat(vsNames().filter(n => !taken.has(n)))[0]; if (!r.speaker || (ALL().filter(x => x.role === 'speaker' && x.speaker === r.speaker).length === 0 && vsNames().indexOf(r.speaker) < 0)) r.speaker = spk || ''; }
   else r.speaker = '';
   if (role === 'main' && r.kind === 'audio' && r.channels > 2 && r.channel == null) r.channel = 0;
 }
-function nextName() { const used = new Set(ROWS.filter(x => x.role === 'speaker').map(x => x.speaker)); for (let n = 1; ; n++) if (!used.has(LC.t('mmpage.c.nextName.01', { n: n + '' }))) return LC.t('mmpage.c.nextName.01', { n: n + '' }); }
+function rename(i, v) { const r = ROWS[i]; const old = r.speaker, nv = v.trim(); r.speaker = nv; r.bad = false; if (old && nv !== old) keepRen(old, nv), ROWS.forEach(x => { if ((x.role === 'close' || x.bk) && x.speaker === old) x.speaker = nv; if (x.also) x.also = x.also.map(a => a === old ? nv : a); }); r.dirty = true; }
+function nextName() { const used = new Set(ALL().filter(x => x.role === 'speaker').map(x => x.speaker)); for (let n = 1; ; n++) if (!used.has(LC.t('mmpage.c.nextName.01', { n: n + '' }))) return LC.t('mmpage.c.nextName.01', { n: n + '' }); }
 function stopPlay() { if (window.__au) { try { window.__au.pause(); } catch (e) {} window.__au = null; } PLAY = null; MIX.play = null; MIX.busy = null; }
 async function playRow(i) {
   if (PLAY === i) { stopPlay(); render(true); return; } stopPlay(); PLAY = i; render(true);
@@ -421,7 +435,7 @@ document.addEventListener('click', e => {
   const af = e.target.closest('[data-k="after"]'); if (af) {   /* ivp4：這個檔設成「續錄段」接在建議的那一支後面；同一檔的其他聲道列維持不使用 */
     const i = +af.dataset.i, r = ROWS[i], a = r.after; const last = Math.max(999, ...ROWS.filter(x => x.of === a.of && !x.byAfter && x.seq != null).map(x => x.seq));
     setRole(i, 'more'); r.of = a.of; r.channel = null; r.thumb = ''; if (!a.shifts) { r.seq = last + 1; r.byAfter = true; } else { delete r.seq; (a.order || []).forEach((f, n) => ROWS.forEach(x => { if (x.rel === f && x.role === 'more' && x.of === a.of) x.seq = n + 1; })); } ROWS.forEach(x => { if (x !== r && x.rel === r.rel) delete x.after; }); FOLD.more = false; $('err').textContent = ''; render(true); return; }
-  const ta = e.target.closest('[data-k="toadd"]'); if (ta) { const r = ROWS[+ta.dataset.i], used = new Set(ROWS.filter(x => x.role === 'close').flatMap(x => [x.speaker].concat(x.also || [])).filter(Boolean)); const n = ROWS.filter(x => x.role === 'speaker' && x.speaker).map(x => x.speaker).concat(vsNames()).find(x => !used.has(x)); if (n) { r.also = (r.also || []).concat([n]); r.dirty = true; render(true); } return; }   /* who104：雙人鏡加一位 */
+  const ta = e.target.closest('[data-k="toadd"]'); if (ta) { const r = ROWS[+ta.dataset.i], used = new Set(ALL().filter(x => x.role === 'close').flatMap(x => [x.speaker].concat(x.also || [])).filter(Boolean)); const n = ROWS.filter(x => x.role === 'speaker' && x.speaker).map(x => x.speaker).concat(vsNames()).find(x => !used.has(x)); if (n) { r.also = (r.also || []).concat([n]); r.dirty = true; render(true); } return; }   /* who104：雙人鏡加一位 */
   const sw = e.target.closest('#bSwitch'); if (sw) { switchMode(sw.dataset.mode); return; }
   if (e.target.closest('#bSplit')) { sessSplit(); return; }
   const mp = e.target.closest('[data-k="mixplay"]'); if (mp) { mixPlay(mp.dataset.v); }
@@ -434,37 +448,50 @@ document.addEventListener('change', e => {
   if (k === 'mixs') { MIX.strength = t.value; MIX.res = null; stopPlay(); render(true); return; }
   if (k === 'use') { if (t.checked) { const want = bestRole(r); setRole(i, want); if (r.sug && r.sug.role === want && r.sug.speaker) r.speaker = r.speaker || r.sug.speaker; r.auto = true; if (!r.r0) r.r0 = r.reason || ''; r.reason = TX.byCheck + r.r0; } else setRole(i, 'unused'); render(true); }
   else if (k === 'role') { setRole(i, t.value); render(true); }
-  else if (k === 'spk') { const old = r.speaker, nv = t.value.trim(); r.speaker = nv; r.bad = false; if (old && nv !== old) ROWS.forEach(x => { if ((x.role === 'close' || x.bk) && x.speaker === old) x.speaker = nv; if (x.also) x.also = x.also.map(a => a === old ? nv : a); }); r.dirty = true; render(true); }
+  else if (k === 'spk') { rename(i, t.value); render(true); }
   else if (k === 'vson') { r.vs.on = t.checked; r.vsBad = false; r.dirty = true; if (t.checked) ROWS.forEach((x, n) => { if (x.trk && x.rel === r.rel && x.role === 'speaker') setRole(n, 'unused'); });   /* ivp3：同一支聲音不要又當候選又左右指派 */ MIX.res = null; stopPlay(); render(true); }
-  else if (k === 'vsL' || k === 'vsR') { const key = k === 'vsL' ? 'L' : 'R', old = r.vs[key], nv = t.value.trim(); r.vs[key] = nv; r.vsBad = false; if (old && nv !== old) ROWS.forEach(x => { if (x.role === 'close' && x.speaker === old) x.speaker = nv; }); r.dirty = true; MIX.res = null; render(true); }
+  else if (k === 'vsL' || k === 'vsR') { const key = k === 'vsL' ? 'L' : 'R', old = r.vs[key], nv = t.value.trim(); r.vs[key] = nv; r.vsBad = false; if (old && nv !== old) keepRen(old, nv), ROWS.forEach(x => { if (x.role === 'close' && x.speaker === old) x.speaker = nv; }); r.dirty = true; MIX.res = null; render(true); }
   else if (k === 'to') { r.speaker = t.value; if (!r.speaker) r.also = []; else r.also = (r.also || []).filter(a => a !== r.speaker); ROWS.forEach((x, n) => { if (n !== i && x.role === 'close') { if (x.speaker === r.speaker) x.speaker = ''; x.also = (x.also || []).filter(a => a !== r.speaker); } }); r.dirty = true; render(true); }   /* 一人只在一台 */
   else if (k === 'of') { r.of = t.value; delete r.seq; delete r.byAfter; r.dirty = true; render(true); }
   else if (k === 'to2') { const j = +t.dataset.j, al = (r.also || []).slice(); if (t.value) al[j] = t.value; else al.splice(j, 1); r.also = al.filter((a, n) => a && al.indexOf(a) === n && a !== r.speaker); r.dirty = true; render(true); }
   else if (k === 'ch') { r.channel = t.value === '' ? null : +t.value; r.thumb = ''; r.dirty = true; render(true); }
 });
 function validate() {
-  if (MODE === 'reel') { return ROWS.some(r => r.role === 'use') ? '' : TX.eNoMedia; }
+  if (MODE === 'reel') { return ALL().some(r => r.role === 'use') ? '' : TX.eNoMedia; }
   const sp = ROWS.filter(r => r.role === 'speaker' && !r.bk); ROWS.forEach(r => { r.bad = false; });
   for (const r of sp) if (!r.speaker.trim()) { r.bad = true; return TX.eEmpty; }
-  const seen = {}; for (const r of sp) { if (seen[r.speaker]) { r.bad = true; return TX.eDup(r.speaker); } seen[r.speaker] = 1; }
+  const seen = {}; for (const r of kept()) { if (r.role === 'speaker' && !r.bk) seen[r.speaker] = 1; if (vsOn(r)) for (const n of [r.vs.L, r.vs.R]) if (n) seen[n] = 1; }
+  for (const r of sp) { if (seen[r.speaker]) { r.bad = true; return TX.eDup(r.speaker); } seen[r.speaker] = 1; }
   for (const r of ROWS) { r.vsBad = false; if (!vsOn(r)) continue; const L = (r.vs.L || '').trim(), R = (r.vs.R || '').trim();
     if (!L && !R) { r.vsBad = true; return TX.eVsEmpty; } if (L === R) { r.vsBad = true; return TX.eVsSame; }
     for (const n of [L, R].filter(Boolean)) { if (seen[n]) { r.vsBad = true; return TX.eVsDup(n); } seen[n] = 1; } }
   const ck = {}; for (const r of ROWS) { if (r.role === 'unused' || r.kind !== 'audio') continue; const k = r.rel + '#' + (r.stream == null ? '' : 's' + r.stream) + '#' + (r.channel == null ? '' : r.channel); if (ck[k] && ck[k] !== r.role) continue; if (ck[k]) return TX.eChDup(r.name + (r.channel != null ? ' ' + TX.chan(r.channel + 1) : '')); ck[k] = r.role; }
-  { const bad = ROWS.find(r => r.role === 'more' && !ROWS.some(x => x.rel === r.of && x.kind === r.kind && moreHead(x))); if (bad) { bad.bad = true; return TX.eMoreOf(bad.name); } }   /* who104 #8；f6join：音檔同理 */
-  if (!ROWS.some(r => r.role !== 'unused')) return TX.eNoMedia;
+  { const bad = ALL().find(r => r.role === 'more' && !ALL().some(x => x.rel === r.of && x.kind === r.kind && moreHead(x))); if (bad) { bad.bad = true; return TX.eMoreOf(bad.name); } }   /* who104 #8；f6join：音檔同理 */
+  if (!ALL().some(r => r.role !== 'unused')) return TX.eNoMedia;
   return '';
 }
 let sending = false;
-function buildItems() { return ((G.sg.unsupported || []).map(u => ({ rel: u.rel, channel: null, role: 'unused', speaker: '' }))).concat(ROWS.map(r => Object.assign({ rel: r.rel, channel: r.channel == null ? null : r.channel, stream: r.stream == null ? null : r.stream, role: r.role, speaker: r.role === 'speaker' || r.role === 'close' ? (r.speaker || '') : '' }, r.role === 'speaker' && r.bk ? { backup: true } : {}, r.role === 'close' && r.speaker && (r.also || []).length ? { also: r.also.slice() } : {}, r.role === 'more' && r.of ? Object.assign({ of: r.of }, r.seq != null ? { seq: r.seq } : {}) : {}, r.silent ? { silent: true } : {}, r.unsure ? { unsure: r.unsure } : {}, vsOn(r) ? { vs: { on: true, L: (r.vs.L || '').trim(), R: (r.vs.R || '').trim() } } : {}))); }
+/* 專案重開這個視窗、沒有改任何一列就按確定＝什麼都不動：跟打開當下逐欄比（改了又改回去也算沒改）；核心說有新的檔、還沒確認過（asis＝false）就照舊重建 */
+let BASE = null, BASES = '';
+const sndSig = () => JSON.stringify(ROWS.map(r => r.kind === 'audio' ? [r.role, r.speaker, r.channel, !!r.bk] : 0));
+const snap = () => JSON.stringify([MODE, mixNeed() ? MIX.strength : '', buildItems().map(x => x.role === 'unused' ? 0 : x)]);
+const untouched = () => EDIT && !!G.sg.asis && BASE !== null && snap() === BASE;
+function buildItems() {
+  const out = unsupL().filter(u => !keptOf(u).length).map(u => ({ rel: u.rel, channel: null, role: 'unused', speaker: '' })), nw = ROWS.findIndex(r => r.dirty && r.role === 'wide' && r.role0 !== 'wide'), ks = unsupL().flatMap(keptOf).sort((a, b) => !!b.main - !!a.main), at = {}, end = [], ord = ROWS.map((r, i) => i);   /* nw＝這次才被改成全景的那一列：只有它能取代讀不到的主全景（備用那列動過別的設定不算） */
+  if (nw >= 0 && ks.some(k => k.main)) { ord.splice(nw, 1); ord.splice(ROWS.findIndex(r => r.role === 'wide'), 0, nw); }
+  for (const k of ks) { const n = k.role === 'wide' && nw >= 0 || !ROWS[k.at] ? -1 : k.at, it = Object.assign({}, k); for (const x of ['kind', 'name', 'bk', 'kept', 'at', 'main']) delete it[x]; if (n < 0) end.push(it); else (at[n] = at[n] || []).push(it); }
+  return out.concat(ord.flatMap(i => (at[i] || []).concat([rowItem(ROWS[i])])), end);
+}
+function rowItem(r) { return Object.assign({ rel: r.rel, channel: r.channel == null ? null : r.channel, stream: r.stream == null ? null : r.stream, role: r.role, speaker: r.role === 'speaker' || r.role === 'close' ? (r.speaker || '') : '' }, r.role === 'speaker' && r.bk ? { backup: true } : {}, r.role === 'close' && r.speaker && (r.also || []).length ? { also: r.also.slice() } : {}, r.role === 'more' && r.of ? Object.assign({ of: r.of }, r.seq != null ? { seq: r.seq } : {}) : {}, r.silent ? { silent: true } : {}, r.unsure ? { unsure: r.unsure } : {}, vsOn(r) ? { vs: { on: true, L: (r.vs.L || '').trim(), R: (r.vs.R || '').trim() } } : {}); }
 async function ok() {
-  if (sending) return; const e = validate(); if (e) { $('err').textContent = e; render(true); return; }
+  if (sending) return; const same = untouched(), e = same ? '' : validate(); if (e) { $('err').textContent = e; render(true); return; }
   sending = true; $('bOk').disabled = true; stopPlay();
   const items = buildItems();   /* 不能用的檔也記成「不使用」（重新掃描／短片素材庫不會把它們當新檔加回來） */
-  await APP.call('mm_done', Object.assign({ items, mode: MODE, orient: MODE === 'reel' ? ORI : '', queue: queueIds() }, mixNeed() ? { mix: { strength: MIX.strength } } : {}));
+  await APP.call('mm_done', Object.assign({ items, mode: MODE, orient: MODE === 'reel' ? ORI : '', queue: queueIds() }, same ? { same: true } : {}, mixNeed() ? { mix: { strength: MIX.strength } } : {}));
 }
 async function cancel() { stopPlay(); await APP.call('mm_cancel', {}); }
 function resetAll() { ROWS.forEach(r => { const s = r.sug || {}; r.role = s.role || 'unused'; r.speaker = s.speaker || ''; r.channel = s.channel == null ? null : s.channel; r.conf = s.conf != null ? s.conf : r.conf; r.reason = s.reason || r.reason; r.dirty = false; r.auto = false; r.bad = false; r.thumb = ''; if (r.r0 != null) { r.reason = s.reason || r.r0; r.r0 = null; } if (r.vs) { r.vsBad = false; if (s.vs) r.vs = Object.assign({}, s.vs); } }); $('err').textContent = ''; render(true); }
+$('unsup').addEventListener('change', e => { const f = e.target.dataset.keep; if (f == null) return; keepSet(f, e.target.checked); const x = [...$('unsup').querySelectorAll('[data-keep]')].find(y => y.dataset.keep === f); if (x) x.focus(); });
 $('bOk').onclick = ok; $('bCancel').onclick = cancel; $('bReset').onclick = resetAll;
 $('bLow').onclick = () => { const el = document.querySelector('.row.low'); if (el) { const s = el.closest('.sec'); if (s && s.classList.contains('fold')) { FOLD[s.dataset.s] = false; render(true); } (document.querySelector('.row.low') || el).scrollIntoView({ block: 'center' }); } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName || '')) cancel(); });
@@ -510,10 +537,11 @@ function useSg(sg, sw) {
   G.sg = sg; MODE = sg.mode; EDIT = G.kind === 'edit'; LOWC = sg.low_conf || 0.6; EXCLC = sg.excl_conf || 0.9; document.title = EDIT ? TX.titleEdit : TX.title; $('ttl').textContent = EDIT ? TX.titleEdit : TX.title;
   $('src').textContent = G.sg.media; $('src').title = G.sg.media;
   $('bOk').innerHTML = ic('check') + '<span>' + esc(EDIT ? TX.okEdit : TX.ok) + '</span>'; $('bOk').title = EDIT ? TX.okEditTip : TX.okTip;
-  ROWS = G.sg.rows; ROWS.forEach(r => { r.dirty = false; r.bk = r.role === 'speaker' && !!r.backup; }); MIX.dupSig = ''; MIX.nogrp = {};
+  ROWS = G.sg.rows; ROWS.forEach(r => { r.dirty = false; r.role0 = r.role; r.bk = r.role === 'speaker' && !!r.backup; }); MIX.dupSig = ''; MIX.nogrp = {};
   if (G.sg.mix && G.sg.mix.strength) MIX.strength = G.sg.mix.strength; if (Array.isArray(G.sg.strengths) && G.sg.strengths.length) MIX.strengths = G.sg.strengths;
+  BASE = EDIT ? snap() : null; BASES = EDIT ? sndSig() : '';
   SILOPEN = {}; FOLD = { unused: !ROWS.some(r => r.role === 'unused' && (isLow(r) || r.after)) && !Object.keys(silGroups()).length };   /* ivp4：有能接在後面的檔也展開（按鈕要看得到） */ MIX.res = null; unsupShow(sg.unsupported || []); render(false);   /* stop91：「不使用」裡有黃的（排除得沒把握）預設展開 */
-  orientBar(); queueBar(); hintBar(); sessBar(); window.__mm = { camHtml, camAssign, camOpen, camClose, camNames, queueBar, queueIds, queueSel: () => [...QSEL], orientSet, silGroups, sessBar, sessPick, sessSplit, sessions: () => (G.sg.sessions || []), switchMode, hintBar, bestRole, mode: () => MODE, vsHtml, vsOn, mixSpk, rows: () => ROWS, setRole, render, ok, cancel, resetAll, validate, mix: () => MIX, mixNeed, mixPlay, grpHtml, dupKick };
+  orientBar(); queueBar(); hintBar(); sessBar(); window.__mm = { keepSet, kept, rename, camHtml, camAssign, camOpen, camClose, camNames, queueBar, queueIds, queueSel: () => [...QSEL], orientSet, silGroups, sessBar, sessPick, sessSplit, sessions: () => (G.sg.sessions || []), switchMode, hintBar, bestRole, mode: () => MODE, vsHtml, vsOn, mixSpk, rows: () => ROWS, setRole, render, ok, cancel, resetAll, validate, mix: () => MIX, mixNeed, mixPlay, grpHtml, dupKick };
 }
 APP.on('theme', d => setTheme(d));
 boot();

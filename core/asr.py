@@ -221,6 +221,32 @@ def _download_dir():
     except Exception: return ''
 
 
+RUNTIME_IDS = ('asr-runtime-win', 'asr-cublas-win')
+
+
+def use_runtime():
+    """winasr79：Windows 的語音辨識元件（faster-whisper…、cuBLAS）不隨安裝檔附，第一次用到才下載到 models/<資料夾>/site；接在搜尋路徑最後面（內附的、舊版精靈裝在 pylib 的優先）。回加了哪些。"""
+    if os.name != 'nt': return []
+    out = []
+    try:
+        import model_dl; mf = model_dl.load_manifest()
+        for mid in RUNTIME_IDS:
+            d = os.path.join(model_dl.model_dir(mid, mf), 'site') if mid in mf else ''
+            if d and os.path.isdir(d):
+                out.append(d)
+                if d not in sys.path: sys.path.append(d)
+    except Exception: pass
+    return out
+
+
+def _need_runtime():
+    """還沒裝語音辨識元件＝白話說明（流程步驟的失敗原因；按〔重試〕外殼會先問要不要下載），不要丟 No module named。"""
+    if os.name != 'nt' or 'faster_whisper' in sys.modules: return
+    import importlib.util
+    if all(importlib.util.find_spec(n) for n in ('faster_whisper', 'ctranslate2', 'av')): return
+    import common; raise RuntimeError(common.msg('asr.rt.missing'))
+
+
 def _pip_dirs():
     return [os.path.join(p, 'nvidia', n, 'bin') for p in sys.path for n in ('cublas', 'cudnn')]
 
@@ -400,6 +426,7 @@ def to_download(device):
 def diagnose(tools):
     """語音辨識加速自我檢測（不載模型）。回 {device: cuda｜cpu｜mlx, reason: ''｜no_nvidia｜driver_old｜no_cublas｜load_failed, nvidia, gpu, driver, min_driver, cublas, source, error}。"""
     w = tools.get('whisper') or {}
+    use_runtime()
     r = {'device': 'cuda', 'reason': '', 'nvidia': False, 'gpu': '', 'driver': '', 'min_driver': MIN_DRIVER, 'cublas': '', 'source': '', 'error': ''}
     if str(w.get('engine', '')).lower().startswith('mlx') or sys.platform == 'darwin' and os.name != 'nt': return _with_speed(dict(r, device='mlx'))
     if os.name != 'nt': return dict(r, device='')
@@ -433,7 +460,7 @@ def load(tools, model=None, repo=None):
     if str(w.get('engine', '')).lower().startswith('mlx'):
         _info('mlx'); _stage('load', model=name)
         return Mlx(repo or w.get('mlx_model') or MLX_REPO.get(name, name)), 'mlx（Apple GPU）'
-    _cuda_dll_dirs(w)
+    use_runtime(); _cuda_dll_dirs(w); _need_runtime()
     from faster_whisper import WhisperModel
     path = [_fw_path(name) if sys.platform == 'win32' else name]      # winasr71：Windows 走 model_dl 的本機資料夾；其他平台原樣
     _stage('load', model=name)

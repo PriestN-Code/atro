@@ -518,6 +518,21 @@ def retime_followups(todo, i, st):
     todo[i + 1:] = body + ([cap] if cap else []) + [s for s in later if s['id'] in exp]
 
 
+def switch_followups(todo, i, st):
+    """第一次切完機位、套用剪輯也做完：剪輯清單從 talk/ 的手動剪那份換成正式的（剪輯重算，移除贅字的刪除也是這時才套上），之前產的字幕是照舊的那份排的 → 對不上就接著重產，排在輸出之前。
+    切機位做完只記 captions_check（分兩次跑、中途停了也記得），等套用剪輯做完才比；重產沿用 captions_retime，沒做完下次會補。"""
+    st.pop('captions_check')
+    cap = next((s for s in FLOW['steps'] if s['id'] == 'captions'), None)
+    if not cap or not enabled(cap) or not os.path.exists(os.path.join(PROJ, 'captions', 'captions.srt')): return
+    if not any(s['id'] == 'captions' for s in todo[i + 1:]):
+        import cutmap
+        try: old = cutmap.captions_old(PROJ, spec)
+        except Exception as e: print('字幕檔看不懂，直接重產：%s' % e); old = True      # 字幕檔有怪值／寫到一半：比不出來就重產（整份照逐字稿重寫），不能讓流程死在這裡
+        if not old: return
+        k = next((n for n in range(i + 1, len(todo)) if todo[n]['id'] in {s['id'] for s in FLOW.get('exports', [])}), len(todo)); todo.insert(k, cap)
+    st['captions_retime'] = True
+
+
 def tx_hold(step, todo, st):
     """主混音跟各人的麥克風對不上（podcast.sync_unsure.main_audio）時，自動流程不開始逐字稿：回原因文字（這步先不做），''＝照跑。
     逐字稿跑錯很貴；對齊、切機位照跑。要靠逐字稿的步驟（字幕、移除贅字、剪點）沒有逐字稿檔就一起先不做。
@@ -682,7 +697,7 @@ def skip_done_plan(todo, st, done, force=()):
 def export_fresh(step, rec):
     """輸出項目上次有做完、而且比剪輯清單新＝這次不用再輸出（跟輸出視窗的「過期」同一個基準：core/export_info.py）。"""
     if rec.get('state') != 'done' or '--cutlist' not in step.get('run', []): return False
-    src = step['run'][step['run'].index('--cutlist') + 1].replace('{project}', PROJ)
+    src = common.cutlist_arg(PROJ, step['run'][step['run'].index('--cutlist') + 1].replace('{project}', PROJ))
     try: t = time.mktime(time.strptime(rec.get('ended', ''), '%Y-%m-%d %H:%M:%S')) + 1
     except ValueError: return False
     try:
@@ -863,6 +878,7 @@ def main():
         wg = next((g for g in GROUPS.values() if w_step and w_step in g['steps']), None) if cont and w_step and not auto(next(s for s in FLOW['steps'] if s['id'] == w_step)) else None
         todo = [s for s in FLOW['steps'][i:] if s['id'] in (wg['steps'] + wg.get('after', []))] if wg else [s for s in FLOW['steps'][i:] if auto(s)]   # 複核停在剪除步驟（--review）→ 繼續只跑那一組剩下的
     if grp or (only and only in ids and not any(s.get('kind') == 'button' for s in todo)): todo = with_reassign(todo, st)   # 單步也插（-77 再檢查）：不然只能自己再按逐字稿，而單獨按逐字稿＝整支重聽；按鈕型步驟（背景做代理檔）不插
+    if st.get('captions_check') and os.path.exists(os.path.join(PROJ, 'speaker_switch', 'cutlist_final.json')) and not any(s['id'] in ('switch', 'apply_cuts') for s in todo): switch_followups(todo, -1, st)   # 上次套用剪輯做完、還沒比字幕就停了：這次先比
     if st.get('captions_retime') and not any(s['id'] in ('sync', 'transcript') for s in todo): retime_followups(todo, -1, st)   # 上次平移後沒補做完（中途失敗／取消）：這次先補，排在輸出之前
     if not todo:
         if st.pop('cancelled', None): save_state(st)                          # flow77：同上
@@ -877,6 +893,7 @@ def main():
     if que is not None: print(common.msg('ex.151') % ' → '.join(s['name'] for s in todo if s not in q_mark))
     global RULES_FIRST
     RULES_FIRST = grp != 'camswitch' and only != 'switch'                    # 77g4：以前只有快速路線；全自動（含逐字稿）、全部執行、背景重算也一樣——代理檔要等整個流程跑完才開始做，切機位時一定還沒好
+    RAW0 = MODE == 'talk' and common.edit_paths(PROJ)['raw']                 # 這次開跑前還沒切過機位
     res = []; EXP_FAIL = []
     for i, s in enumerate(todo):                                          # todo 執行中可能在後面追加（retime_followups）
         print('▶ %s' % s['name'], end=' ', flush=True)
@@ -900,7 +917,9 @@ def main():
             if s['id'] == 'captions' and hold: pass                         # 這次沒有真的重產
             elif s['id'] == 'captions': st.pop('captions_retime', None); save_state(st)
             elif s['id'] in ('sync', 'transcript'): retime_followups(todo, i, st); save_state(st)
-            elif s['id'] == 'apply_cuts' and st.get('captions_retime') and not any(x['id'] == 'captions' for x in todo[i + 1:]): st.pop('captions_retime', None); save_state(st)   # 平移後只需要重套剪輯（沒有字幕）：做完就清
+            elif s['id'] == 'switch' and RAW0: st['captions_check'] = True; save_state(st)
+            if s['id'] == 'apply_cuts' and st.get('captions_check'): switch_followups(todo, i, st); save_state(st)
+            if s['id'] == 'apply_cuts' and st.get('captions_retime') and not any(x['id'] == 'captions' for x in todo[i + 1:]): st.pop('captions_retime', None); save_state(st)   # 平移後只需要重套剪輯（沒有字幕）：做完就清
         print(ICON.get(r, '·'), r, ('%ss' % rec['seconds']) if rec.get('seconds') else '', ('— ' + str(rec.get('note', ''))[:90].replace('\n', ' ')) if r in ('failed', 'waiting', 'skipped', 'pending') else '')
         if r == 'failed' and s['id'] in QUEUE_EXP and any(x['id'] in QUEUE_EXP for x in todo[todo.index(s) + 1:]): EXP_FAIL.append(len(res) - 1); continue   # winfix71：交棒檔（XML／FCPXML）失敗不擋後面的輸出 MP4；失敗仍記進排隊結果（下面 stop）
         if r in ('failed', 'waiting'): break

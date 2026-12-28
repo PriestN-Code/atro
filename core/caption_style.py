@@ -1101,6 +1101,8 @@ def _main():
     elif r.get('ok'):                                  # 字幕母版（captions_master.json，2026-11-11）：逐字稿面板一行＝母版一條（被剪掉的也在）；舊專案沒有＝不帶
         try:
             with open(os.path.join(proj, 'captions', 'captions_master.json'), encoding='utf-8') as f: r['master'] = json.load(f)
+            import cutmap
+            if cutmap.captions_old(proj, spec): r['cut_old'] = True      # 字幕是照別份剪輯排的（舊版做的）：預覽頁提示重新產生
         except Exception: pass
     sys.stdout.reconfigure(encoding='utf-8'); print(json.dumps(r, ensure_ascii=False))
 

@@ -137,7 +137,7 @@ def vid(ak):                                      # (影像軌自己的格數, �
 start_s = float(cut.get('start_s', 0.0))
 intro_fr = 0
 if dp.get('intro_file'):
-    ip = dp['intro_file']; iid = asset('intro', ip); intro_fr = common.sec_to_frames(meta['intro'][2], FQ)
+    ip = dp['intro_file']; iid = asset('intro', ip); intro_fr = common.intro_frames(ip, FQ, FP)
 mix = common.main_audio(spec, PROJ)
 if mix: mid = asset('mix', mix, video=False)
 BRX = ''                                                                    # who104 #3：B-roll 素材放進事件（不上時間軸），關鍵字「B-roll」

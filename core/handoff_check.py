@@ -494,7 +494,7 @@ def main():
         res['notes'].append('時間軸有 %s 秒黑畫面（%d 段）：那幾段沒有任何攝影機有畫面，聲音照常' % (bs, len(bl))); res.setdefault('notes_k', []).append({'k': 'blank', 'a': {'s': bs, 'n': len(bl)}})
     try:                                                     # 77-g2：總混音缺的段落用講者分軌補過（總混音＝相機的聲音，那台停錄或檔壞掉）：說在時間軸哪裡，只提醒、不擋
         sp = common.load_spec(PROJ); hd = 0.0; dp = common.get_path(sp, 'deliver.project', {}) or {}
-        if dp.get('intro_file') and os.path.exists(dp['intro_file']): hd = common._cam_probe(dp['intro_file'], None, ffprobe())['dur']
+        if dp.get('intro_file') and os.path.exists(dp['intro_file']): hd = common.intro_frames(dp['intro_file'], common.fps_q(sp), ffprobe()) / common.fps(sp)
         fl = common.fills_on(common.main_fills(sp, PROJ), common.load_json(common.final_cutlist(PROJ)), hd, common.fps(sp)) if res['files'] else []
         lf = common.fills_on(common.fills_left(sp, PROJ), common.load_json(common.final_cutlist(PROJ)), hd, common.fps(sp)) if fl else []
     except Exception as e: fl = lf = []; print('（總混音缺段沒檢查到：%s）' % e, file=sys.stderr)

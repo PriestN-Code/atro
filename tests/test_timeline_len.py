@@ -8,6 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE = os.environ.get('LEN_CORE') or os.path.join(ROOT, 'core')
 sys.path.insert(0, CORE)
 import common as C
+sys.path.insert(1, os.path.join(ROOT, 'tests')); import pubtree  # noqa: E402
 import handoff_check as H
 FF = C.load_tools().get('ffmpeg', 'ffmpeg'); FPS = 24000 / 1001
 HAS_RUST = bool(C.alg_bin())
@@ -43,6 +44,7 @@ class TimelineLen(unittest.TestCase):
         C.save_json(os.path.join(p, 'project.json'), s, ensure_ascii=False); return p
 
     def core(self, p, name, *a, alg='py'):
+        if pubtree.missing('core/' + name): self.skipTest('公開樹沒有 core/%s（匯出時排除）' % name)
         r = subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(CORE, name), '--project', p] + list(a), capture_output=True, text=True, encoding='utf-8', errors='replace', env=dict(os.environ, ATRO_ALG=alg))
         self.assertEqual(r.returncode, 0, name + '\n' + r.stdout[-1500:] + r.stderr[-1500:]); return r.stdout
 

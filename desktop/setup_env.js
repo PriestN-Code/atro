@@ -9,6 +9,7 @@
 const path = require('path'), fs = require('fs'), os = require('os');
 
 const APP_DIR_NAME = 'Atro', OLD_APP_DIR_NAME = '剪輯指令台';   // rename14：App 資料夾叫 Atro；舊名「剪輯指令台」只在新的不存在、舊的存在時沿用（main.js 啟動時會自動搬）
+const ASRRT = require('./asrrt');   // winasr79：Windows 語音辨識元件（第一次用到才下載）
 const plat = p => (p === 'win32' || p === 'windows') ? 'windows' : (p === 'darwin' || p === 'mac') ? 'mac' : 'linux';
 const P = pf => pf === 'windows' ? path.win32 : path.posix;
 
@@ -231,7 +232,7 @@ const ITEMS = [   // need：required 必要（剪輯要用）／optional 選配�
 ];
 const NAME_KEY = {'venv': 'main.x.setup_env.001', 'ffmpeg': 'main.x.setup_env.002', 'mpv': 'main.x.setup_env.003', 'whisper': 'main.x.setup_env.004', 'llm': 'main.x.setup_env.005', 'asr_model': 'main.x.setup_env.006', 'ai': 'main.x.setup_env.007'};   /* 項目名走語言檔（ITEMS.name 留繁中當後備） */
 const VENV_PKGS = ['numpy', 'pillow', 'scipy', 'huggingface_hub'];
-const WHISPER_PKGS = { mac: ['mlx-whisper', 'mlx-audio'], windows: ['faster-whisper==1.2.1', 'av==16.1.0', 'nvidia-cublas-cu12==12.9.2.10', 'nvidia-cudnn-cu12==9.27.0.42'] };   // 版本＝knowledge/本機AI安裝手冊.md 實測過的；av 釘 16（19 版拿掉 faster-whisper 1.2.1 用的 metadata_errors）
+const WHISPER_PKGS = { mac: ['mlx-whisper', 'mlx-audio'], windows: ['faster-whisper==1.2.1', 'av==16.1.0', 'nvidia-cublas-cu12==12.9.2.10'] };   // 版本＝knowledge/本機AI安裝手冊.md 實測過的；av 釘 16（19 版拿掉 faster-whisper 1.2.1 用的 metadata_errors）
 const VLM = { repo: 'Qwen/Qwen3-VL-8B-Instruct-GGUF', files: ['Qwen3VL-8B-Instruct-Q4_K_M.gguf', 'mmproj-Qwen3VL-8B-Instruct-F16.gguf'], dir: '~/LocalVLM/models' };   // 與 tools.json mac vlm.start_cmd 同一個位置
 const BREW_INSTALL = '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"';
 
@@ -276,10 +277,11 @@ async function detect(ctx) {
   const mp = pf === 'mac' ? (ctx.libmpv ? ctx.libmpv() : '') : (ctx.mpvExe ? ctx.mpvExe() : '');
   set('mpv', !!mp, mp ? (pf === 'mac' ? 'libmpv' : 'mpv.exe') : TXT(pf === 'mac' ? 'main.x.setup_env.016' : 'main.x.setup_env.017'), mp);
   const wp = W.python && exists(W.python) ? W.python : py;
-  r = wp ? await run(wp, ['-c', pf === 'mac' ? 'import mlx_whisper;from importlib.metadata import version as v;print("mlx-whisper",v("mlx-whisper"))' : 'import faster_whisper;print("faster-whisper",faster_whisper.__version__)']) : { ok: false, text: '' };
+  r = wp ? await run(wp, pf === 'mac' ? ['-c', 'import mlx_whisper;from importlib.metadata import version as v;print("mlx-whisper",v("mlx-whisper"))'] : ASRRT.probeArgs(ctx.asrSites)) : { ok: false, text: '' };
   const ww = !r.ok && wp ? loadWhy(r.text) : null, wNo = ww && ww.why === 'module' && /^(mlx_whisper|faster_whisper)$/.test((String(r.text).match(/No module named '([^'.]+)/) || [])[1] || '');   /* macfloor（Guest -69）：mlx 載入失敗（例：mlx 是 macOS 26 版、這台是 15）不要只寫「缺 mlx-whisper」，講真正原因；真的沒裝才照舊 */
   set('whisper', r.ok, r.ok ? r.text.split(/\r?\n/).pop() : ww && !wNo ? ww.note : TXT(pf === 'mac' ? 'main.x.setup_env.018' : 'main.x.setup_env.019'), wp, ww && !wNo ? { hint: ww.hint, why: ww.why } : {});
   slowOf(r, 'whisper');
+  if (pf === 'windows' && ctx.bundle && ctx.asrReady === false && !r.ok) out.whisper = { state: 'later', note: TXT('asr.rt.later', { mb: ASRRT.mb(ASRRT.total(readModels(ctx)[ASRRT.RT])) }), detail: wp };   /* winasr79：全包版不附語音辨識元件，第一次做逐字稿才下載＝不算缺 */
   const sc = (T.vlm || {}).start_cmd || ''; const exe0 = (sc.match(/^\s*(\S+)/) || [])[1] || '';
   const exe = pf === 'mac' ? (exe0.includes('/') ? exe0 : which(exe0 || 'llama-server')) : (() => { const m = sc.match(/cd\s+("?)([^&"]+)\1\s*&&\s*(\S+)/i); if (m) return path.win32.join(m[2].trim(), m[3]); const a = splitCmd(sc), x = a && a[0] || ''; return x ? (path.win32.isAbsolute(x) ? x : which(x) || '') : ''; })();   // Windows：舊式「cd … && llama-server.exe」或新式第一個字（C4-8：直接路徑，可含引號／中文／空白；沒路徑就找 PATH）
   const cdDir = pf === 'windows' ? ((sc.match(/cd\s+("?)([^&"]+)\1\s*&&/i) || [])[2] || '').trim() : '';   // Windows start_cmd 先 cd 到 llama 資料夾，模型相對路徑（..\models\x.gguf）要從那裡算
@@ -336,7 +338,7 @@ function plan(state, o) {
   o = o || {}; const pf = plat(o.platform || state.platform || process.platform), PP = P(pf), hd = o.homedir || os.homedir();
   const st = {}; for (const i of state.items || []) st[i.key] = i;
   const missing = k => st[k] && st[k].state !== 'ok';
-  const keys = (o.keys && o.keys.length ? o.keys : ITEMS.filter(i => i.need === 'required').map(i => i.key)).filter(missing).filter(k => st[k].why !== 'slow');   /* bundlefix：偵測逾時（why:'slow'）不是缺少，不排安裝步驟，只請使用者重新檢查 */
+  const keys = (o.keys && o.keys.length ? o.keys : ITEMS.filter(i => i.need === 'required' && (st[i.key] || {}).state !== 'later').map(i => i.key)).filter(missing).filter(k => st[k].why !== 'slow');   /* bundlefix：偵測逾時（why:'slow'）不是缺少，不排安裝步驟，只請使用者重新檢查 */
   const want = new Set(keys);
   if (want.has('whisper') && missing('venv')) want.add('venv');   // 語音辨識裝在 venv 裡
   if (((want.has('llm') || want.has('asr_model')) && pf === 'mac' || want.has('llm') && pf === 'windows' && state.vlm && state.vlm.managed && state.vlm.tier !== 'C') && missing('venv')) want.add('venv');   /* winmon：Windows 看圖模型也走 model_dl（要 venv 的 Python） */   // 模型下載（core/model_dl.py）用 venv 的 Python 跑
@@ -372,6 +374,7 @@ function plan(state, o) {
     pip('venv', TXT('main.x.setup_env.034'), VENV_PKGS);
   }
   if (want.has('whisper') && noPip) redo('whisper');
+  else if (want.has('whisper') && inBundle) add({ item: 'whisper', label: TXT('asr.rt.step'), kind: 'run', file: vpy, args: ['-I', '-X', 'utf8', PP.join(o.zone || state.zone || '', 'core', 'model_dl.py'), 'ensure', ASRRT.RT] });   /* winasr79：全包版走下載器（鎖版本與雜湊），不用 pip */
   else if (want.has('whisper')) pip('whisper', TXT(pf === 'mac' ? 'main.x.setup_env.035' : 'main.x.setup_env.036'), WHISPER_PKGS[pf]);
   const zone = o.zone || state.zone || '', dl = (item, label, mid) => add({ item, label, kind: 'run', file: vpy, args: ['-I', '-X', 'utf8', PP.join(zone, 'core', 'model_dl.py'), 'ensure', mid] });   /* C4-5：下載走 core/model_dl.py（續傳、sha256、進度 JSON 行進 log） */
   if (want.has('asr_model') && pf === 'mac') for (const mid of state.asr_miss && state.asr_miss.length ? state.asr_miss : ['qwen3-asr-1.7b', 'qwen3-aligner-0.6b']) dl('asr_model', TXT('setup.asr.step', { name: mid }), mid);

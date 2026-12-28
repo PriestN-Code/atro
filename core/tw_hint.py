@@ -54,7 +54,7 @@ _PUN = re.compile(r'[\W_]+', re.U)
 def norm(s):
     """比對用：轉繁體（台灣用語）、去標點空白、英文小寫。只為了比，不改任何存檔。"""
     import zh_tw
-    return _PUN.sub('', zh_tw.conv(str(s or ''))).lower()
+    return _PUN.sub('', zh_tw.conv_compare(str(s or ''))).lower()
 
 
 def similarity(a, b):

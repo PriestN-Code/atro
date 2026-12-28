@@ -11,10 +11,12 @@
 
 <p align="center">
   <a href="https://github.com/PriestN-Code/atro/releases/latest/download/Atro-allinone-mac-arm64.dmg"><img height="40" alt="Download for Mac" src="https://img.shields.io/badge/-Download%20for%20Mac-C24A1A?style=for-the-badge&logo=apple&logoColor=white&labelColor=C24A1A"></a>
+  &nbsp;
+  <a href="https://github.com/PriestN-Code/atro/releases/download/v0.7.0-83/Atro-allinone-win-x64.exe"><img height="40" alt="Download for Windows" src="https://img.shields.io/badge/-Download%20for%20Windows-333333?style=for-the-badge&logo=windows&logoColor=white&labelColor=333333"></a>
 </p>
 
 <p align="center">
-  <sub>macOS 15 or later, Apple silicon　·　Windows version in preparation　·　<a href="https://github.com/PriestN-Code/atro/releases">All releases</a>　·　<a href="../README.md">繁體中文</a></sub><br>
+  <sub>Mac 0.7.0-78: macOS 15 or later, Apple silicon　·　Windows 0.7.0-83: Windows 10, 64-bit (not tested on Windows 11 yet)　·　<a href="https://github.com/PriestN-Code/atro/releases">All releases</a>　·　<a href="../README.md">繁體中文</a></sub><br>
   <sub>Free. No login, no watermark, no usage limit. Your footage is processed on your computer.</sub><br>
   <sub>The automatic editing component is free for personal and noncommercial use. For commercial use, such as in-house production at a company or client work, see <a href="../LICENSING.md">Licensing</a>.</sub>
 </p>
@@ -27,13 +29,15 @@
 
 What comes out is an editable edit project, not a flattened video file. Export an MP4, or hand the edit to Final Cut Pro, Premiere Pro (experimental) or DaVinci Resolve.
 
-Atro is in OPEN BETA: the features work, but bugs are still being fixed. Only the Mac version is available for now; a Windows version is in preparation. For important work, keep a separate copy of your original footage and watch every export yourself.
+Atro is in OPEN BETA: the features work, but bugs are still being fixed. This is the first public Windows version, and it has had less testing than the Mac version. For important work, keep a separate copy of your original footage and watch every export yourself.
 
 ## Install
 
-1. Download the installer with the button above, open the dmg and drag Atro into Applications.
-2. The system blocks Atro the first time because it is not signed with a paid certificate. You do this once: go to System Settings > Privacy & Security and click Open Anyway.
-3. The first transcript downloads a speech model, once. It is about 6 GB for interview transcripts, or about 3 GB for short-video subtitles only.
+1. Download the installer with the buttons above. On a Mac, open the dmg and drag Atro into Applications. On Windows, run the installer and follow the steps.
+2. The system blocks Atro the first time because it is not signed with a paid certificate. You do this once. On a Mac, go to System Settings > Privacy & Security and click Open Anyway. On Windows, click More info, then Run anyway.
+3. The first transcript downloads the files needed for speech recognition, once.
+   - Mac: about 6 GB for interview transcripts, or about 3 GB for short-video subtitles only.
+   - Windows: Atro first asks you to accept the license terms. It then downloads the speech components (about 53 MB, plus about 528 MB for optional acceleration if you have an NVIDIA graphics card) and a speech model of about 1.5 GB.
 
 The installer already contains ffmpeg, mpv and Python. You do not need to install them.
 
@@ -43,7 +47,7 @@ The installer already contains ffmpeg, mpv and Python. You do not need to instal
 
 ![Six steps: footage, sync, transcript, auto edit, fine-tune, deliver](images/atro_flow.en.png)
 
-1. **Footage.** Put the video and audio from one session in a single folder. Choose Interview on the start screen, then drag that folder into the empty project, or choose Project > Open media or project folder… (⌘O) and select it. Atro sorts the files into close-up cameras, a wide camera, each speaker's microphone track and the recorder's main mix. Anything it is unsure about is marked yellow for you to confirm.
+1. **Footage.** Put the video and audio from one session in a single folder. Choose Interview on the start screen, then drag that folder into the empty project, or choose Project > Open media or project folder… (⌘O, or Ctrl+O on Windows) and select it. Atro sorts the files into close-up cameras, a wide camera, each speaker's microphone track and the recorder's main mix. Anything it is unsure about is marked yellow for you to confirm.
 2. **Sync.** Atro compares the sound of each camera with the recorder and works out the time offsets. You do not need a clap or a slate.
 3. **Transcript.** Speech recognition runs on your computer. Each word is then assigned to a speaker using the level of each speaker's track.
 4. **Auto edit.** Atro switches cameras to follow the speaker, removes filler words and restarts, and trims pauses. Run each step on its own or queue several at once.
@@ -99,15 +103,14 @@ With Claude Code, Atro checks each action before it runs. Actions it can tell wo
 
 ## System requirements
 
-| | Mac |
-| --- | --- |
-| OS | macOS 15 or later |
-| Processor | Apple silicon (M1 or later). Intel Macs are not supported |
-| Memory | 16 GB or more recommended |
-| Disk | At least 15 GB free, including the speech model. Footage and cache are extra, so 30 GB or more is better |
-| Graphics | No discrete GPU needed |
-
-The Windows version is in preparation and cannot be downloaded yet.
+| | Mac | Windows |
+| --- | --- | --- |
+| Current version | 0.7.0-78 | 0.7.0-83 |
+| OS | macOS 15 or later | Windows 10, 64-bit (tested on 22H2). Not tested on Windows 11 yet |
+| Processor | Apple silicon (M1 or later). Intel Macs are not supported | Intel or AMD, 64-bit (x64) |
+| Memory | 16 GB or more recommended | 16 GB or more recommended |
+| Disk | At least 15 GB free, including the speech model. Footage and cache are extra, so 30 GB or more is better | Same |
+| Graphics | No discrete GPU needed | An NVIDIA graphics card makes transcripts faster. Without one Atro uses the CPU, which is slower. Not tested yet: computers without an NVIDIA card, the RTX 50 series, and exporting video on the graphics card |
 
 The memory and disk figures are recommendations. Multicam 4K footage takes a lot of memory and disk bandwidth. Atro builds smaller proxy files automatically, uses them while you edit, and uses the originals on export.
 
@@ -170,7 +173,9 @@ If you would rather not use the installer, or you want to read the code, you can
 | mpv (preview monitor) | `brew install mpv` (without it the preview window will not open; everything else still works) |
 | atro-alg | see "Getting atro-alg" below |
 
-The source contains Windows code, but the Windows version is still in preparation and `atro-alg.exe` has not been published, so these steps cover the Mac only.
+The `main` branch of this repository is the source of Windows 0.7.0-83. The source of the Mac installer, 0.7.0-78, is at the tag [`v0.7.0-78`](https://github.com/PriestN-Code/atro/tree/v0.7.0-78).
+
+Running from source on Windows has not been written up or fully tested, so these steps cover the Mac only.
 
 ### Steps
 
@@ -202,8 +207,8 @@ Replace `python3` with the Python of the virtual environment the wizard built (M
 
 `atro-alg` is a closed-source standalone executable under [LICENSE-atro-alg](../LICENSE-atro-alg) (free for personal and non-commercial use, no decompiling). Get it one of two ways:
 
-- **Download from a Release**: open [Releases](https://github.com/PriestN-Code/atro/releases) and take the `atro-alg` file attached to the latest version. You may need to clear quarantine and make it executable: `xattr -d com.apple.quarantine atro-alg`, then `chmod +x atro-alg`.
-- **Take it from your own installed copy**: if you already installed Atro, it is at `Atro.app/Contents/Resources/alg/atro-alg`. Copy it out.
+- **Download from a Release**: on a Mac, take `atro-alg` from [0.7.0-78](https://github.com/PriestN-Code/atro/releases/tag/v0.7.0-78). On Windows, take `atro-alg.exe` from [0.7.0-83](https://github.com/PriestN-Code/atro/releases/tag/v0.7.0-83). On a Mac you may need to clear quarantine and make it executable: `xattr -d com.apple.quarantine atro-alg`, then `chmod +x atro-alg`.
+- **Take it from your own installed copy**: if you already installed Atro, it is at `Atro.app/Contents/Resources/alg/atro-alg` on a Mac, or at `resources\alg\atro-alg.exe` in the install folder on Windows. Copy it out.
 
 Atro looks for it in this order and uses the first file that exists:
 

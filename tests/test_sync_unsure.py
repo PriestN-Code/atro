@@ -6,6 +6,7 @@ import array, glob, json, math, os, random, shutil, subprocess, sys, tempfile, u
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'core'))
 import common
+sys.path.insert(1, os.path.join(ROOT, 'tests')); import pubtree  # noqa: E402
 
 FF = common.load_tools().get('ffmpeg', 'ffmpeg')
 SR, FPS, T = 16000, 30, 60
@@ -54,6 +55,7 @@ class Base(unittest.TestCase):
         return d
 
     def py(self, script, d, *a, alg='py'):
+        if pubtree.missing('core/' + script): self.skipTest('公開樹沒有 core/%s（匯出時排除）' % script)
         r = subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.join(ROOT, 'core', script), '--project', d] + list(a),
                            capture_output=True, text=True, encoding='utf-8', errors='replace', env=dict(os.environ, ATRO_ALG=alg))
         self.assertEqual(r.returncode, 0, script + '\n' + r.stdout[-1500:] + r.stderr[-1500:])

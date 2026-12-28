@@ -53,13 +53,20 @@ function summarize(body, maxLines, maxChars) {
 /* 只接受 http(s) 的下載頁，避免 release 內容塞怪連結被 shell.openExternal 打開 */
 const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
 
-function getJson(url, opt) {
-  opt = opt || {};
+/* 倉庫改名或搬家後 GitHub 會回 301 指到新位置：跟過去，最多 3 次，只跟同一台（協定、主機、埠都一樣），指到別處＝略過 */
+const HOPS = 3;
+function hopUrl(from, loc) { try { const a = new URL(from), b = new URL(String(loc || ''), a); return loc && a.origin === b.origin ? b.href : ''; } catch (e) { return ''; } }
+function getJson(url, opt, hop) {
+  opt = opt || {}; hop = hop || 0;
   return new Promise(resolve => {
     let done = false; const fin = r => { if (!done) { done = true; resolve(r); } };
     try {
       const lib = /^http:/i.test(url) ? http : https;
       const req = lib.get(url, { headers: { 'User-Agent': opt.ua || 'Atro-update-check', Accept: 'application/vnd.github+json' }, timeout: opt.timeout || 8000 }, res => {
+        if ([301, 302, 307, 308].includes(res.statusCode)) {
+          res.resume(); const to = hop < HOPS ? hopUrl(url, res.headers.location) : '';
+          return to ? getJson(to, opt, hop + 1).then(fin) : fin({ ok: false, status: res.statusCode, why: 'redirect' });
+        }
         if (res.statusCode !== 200) { res.resume(); return fin({ ok: false, status: res.statusCode, why: 'http' + res.statusCode }); }
         let n = 0; const bufs = [];
         res.on('data', d => { n += d.length; if (n > 512 * 1024) { req.destroy(); fin({ ok: false, why: 'toolarge' }); } else bufs.push(d); });

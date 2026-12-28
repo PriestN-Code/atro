@@ -68,6 +68,9 @@
   const Q = new URLSearchParams(location.search);
   const MOCK = !window.APP;
   const clone = x => JSON.parse(JSON.stringify(x));
+  /* nx-79：短片頁讀資料、存故事、改設定都帶上這一頁的專案，換專案的空檔不會讀到／寫進另一個專案 */
+  const pcall = (cmd, a) => window.APP.call(cmd, store.data && store.data.proj ? Object.assign({ project: store.data.proj }, a) : a);
+  const otherProj = j => !!(j && (j.stale || (store.data && store.data.proj && j.proj && j.proj !== store.data.proj)));   /* 回來的不是這一頁的專案 */
   /* 介面字串表（W11a 起新增／修改的文字集中在這裡；鍵＝用途；註解＝語境／字數上限；組字用 {佔位符}，不拼接切碎句子；1.0 前抽成語言檔） */
   const TX = {
     capToastOn: LC.t('reel.shell.tx.capToastOn'),            // 吐司：按 CC／⇧T 打開監視器字幕（≤12 字）
@@ -443,7 +446,7 @@
     async addVoice(file, start, o) {   /* W6：o.replace＝換掉這段（重錄，同一個復原點）、o.label */
       o = o || {};
       if (!store.data || !file) return { ok: false };
-      let j = o.probe; if (!j) try { j = await window.APP.call('reel_edit', { op: 'audio_probe', file }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }   /* reaction：o.probe＝已經 probe 過＝同步加（可放進 store.batch 同一個復原點） */
+      let j = o.probe; if (!j) try { j = await pcall('reel_edit', { op: 'audio_probe', file }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }   /* reaction：o.probe＝已經 probe 過＝同步加（可放進 store.batch 同一個復原點） */
       if (!j || !j.ok) { toast(LC.t('reel.shell.c.addVoice.01', { errOf: errOf(j) + '' })); return { ok: false, error: errOf(j) }; }
       const used = new Set(voiceArr().map(v => v.id)); for (const h of H.undo.concat(H.redo)) for (const v of h.voice || []) used.add(v.id); let n = 1; while (used.has('v' + n)) n++;
       const v = { id: 'v' + n, file: j.file, name: j.name, rel: j.rel, dur: j.dur, ...(o.track ? { track: o.track } : {}), start_s: Math.max(0, Math.round((+start || 0) * 1000) / 1000), in_s: Math.max(0, Math.min(+j.dur - 0.05, +o.in_s || 0)), out_s: j.dur, gain_db: 0, mute: false }; if (j.peaks) v.peaks = j.peaks;   /* reaction：o.in_s＝頭部扣掉起播延遲 */
@@ -529,11 +532,11 @@
       if (!store.data) return Promise.resolve({ ok: false });
       store.data.settings = mergeDeep(store.data.settings || {}, clone(patch)); emit('settings', { label: label || LC.t('reel.shell.s.setSettings.01') });
       const sn = store._sqN = (store._sqN || 0) + 1;   /* col1 k：第幾次寫入；回應回來時後面還有排著的寫入＝這份完整 settings 已過時（例：改 Log 後馬上 ⌘Z，第一次的回應晚到會把 ⌘Z 蓋回去），不採用，等最後一次的回應 */
-      const sq = (store._sq || Promise.resolve()).then(() => window.APP.call('reel_edit', { op: 'settings', settings: clone(patch) })); store._sq = sq.catch(() => {});   /* colorfix 🟡3：寫入排隊——兩次連續 setSettings（例如改 Log 再 ⌘Z）各是一個 Python 行程，晚回來的舊回應會把完整 settings 蓋回舊值；排成一個接一個，回應順序＝送出順序 */
+      const sq = (store._sq || Promise.resolve()).then(() => pcall('reel_edit', { op: 'settings', settings: clone(patch) })); store._sq = sq.catch(() => {});   /* colorfix 🟡3：寫入排隊——兩次連續 setSettings（例如改 Log 再 ⌘Z）各是一個 Python 行程，晚回來的舊回應會把完整 settings 蓋回舊值；排成一個接一個，回應順序＝送出順序 */
       return sq.then(j => { if (!j || !j.ok) { toast(LC.t('reel.shell.c.setSettings.01', { errOf: errOf(j) + '' })); return j || { ok: false }; } if (j.settings && sn === store._sqN) { store.data.settings = j.settings; emit('settings', { label: LC.t('reel.shell.s.setSettings.02'), fromSave: true }); } return j; }, e => { toast(LC.t('reel.shell.c.setSettings.02', { v: (e && e.message || e) + '' })); return { ok: false, error: String(e) }; });
     },
     newId() { let n = 1; const used = new Set(store.story.map(s => s.id)); for (const h of H.undo) for (const s of h.story) used.add(s.id); while (used.has('s' + n)) n++; return 's' + n; },
-    call: (cmd, args) => window.APP.call(cmd, args),
+    call: (cmd, args) => /^reel_(data|edit)$/.test(cmd) ? pcall(cmd, args) : window.APP.call(cmd, args),
     mpv: (...cmd) => window.APP.call('mpv', { cmd }),
     onMpv(fn) { const L2 = mpvL; L2.push(fn); return () => { const i = L2.indexOf(fn); if (i >= 0) L2.splice(i, 1); }; },
     monitorRect(r) { lastRect = r && r.w > 0 && r.h > 0 ? { x: r.x, y: r.y, w: r.w, h: r.h, dpr: devicePixelRatio } : null; if (!overlayOn && !keysCover && !modeAsk) window.APP.call('monitor_rect', lastRect || { w: 0, h: 0 }).catch(() => {}); },
@@ -691,7 +694,7 @@
     if (store.data && Array.isArray(store.data.voice)) args.voice = window.TLSHARED.AUDFX.voiceDoc(store.data.voice);   /* v0.5.21 旁白軌；aud1：人聲優化（沒動過不帶欄位） */
     if (store.data && Array.isArray(store.data.cards)) args.cards = clone(store.data.cards);   /* kacha-44 字卡 */
     if (store.data && store.data.layers) args.layers = clone(layDoc());   /* A5 疊加影像軌 */
-    let j; try { j = await window.APP.call('reel_edit', args); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
+    let j; try { j = await pcall('reel_edit', args); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
     SAVE.busy = false;
     if (j && j.conflict) { await adoptExternal(j, seq, args); return; }
     if (j && j.ok && typeof j.story_sig === 'string') SAVE.sig = j.story_sig;
@@ -712,7 +715,7 @@
       const a2 = { op: 'local_backup', story: clone(store.story) }; if (sentArgs && sentArgs.project) a2.project = sentArgs.project;
       if (store.data) { a2.music = clone(musicArr()); a2.voice = clone(voiceArr()); a2.cards = clone(cardArr()); a2.layers = clone(layDoc()); a2.beat_grid = clone(store.data.beat_grid || DEF_GRID()); }   /* sgclean 🟢7：第二份備份用「現在」的各軌＋beat_grid（不是送出時的舊值） */
       else ['music', 'voice', 'cards', 'layers'].forEach(k => { if (sentArgs && sentArgs[k] !== undefined) a2[k] = sentArgs[k]; });
-      try { const b = await window.APP.call('reel_edit', a2); if (b && b.backup_file) bf = b.backup_file; } catch (e) {}
+      try { const b = await pcall('reel_edit', a2); if (b && b.backup_file) bf = b.backup_file; } catch (e) {}
     }
     clearTimeout(SAVE.timer); SAVE.timer = null; SAVE.dirty = false; SAVE.conflict = bf;   /* sgclean 🔴1：不清 SAVE.sig——load(true) 失敗或期間又有編輯時，下一次存檔仍帶舊簽章＝再判衝突、再備份，不會無保護蓋掉外部版；load 採用磁碟版才更新簽章 */
     const name = String(bf).split(/[\\/]/).pop();
@@ -822,10 +825,10 @@
   async function setTarget(sec) {
     sec = Math.round(Number(sec) * 10) / 10;
     if (!isFinite(sec) || sec < T_MIN || sec > T_MAX) return { ok: false, error: LC.t('reel.shell.c.setTarget.01', { T_MIN: T_MIN + '', T_MAX: T_MAX + '' }) };
-    let j; try { j = await window.APP.call('reel_edit', { op: 'target', seconds: sec }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
+    let j; try { j = await pcall('reel_edit', { op: 'target', seconds: sec }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
     if (!j || !j.ok) return { ok: false, error: errOf(j) };
     let T = j.target;
-    if (!T || !T.seconds) { try { const d = await window.APP.call('reel_data', { reload: false, quiet: true }); T = d && d.target; } catch (e) {} }   /* 重讀 target */
+    if (!T || !T.seconds) { try { const d = await pcall('reel_data', { reload: false, quiet: true }); T = d && d.target; } catch (e) {} }   /* 重讀 target */
     if (!T || !T.seconds) T = Object.assign({}, store.data.target, { seconds: sec });
     store.data.target = Object.assign({}, store.data.target, T);
     updateMeter(); emit('target', store.data.target); layoutChanged();
@@ -871,7 +874,7 @@
     if (p && p.error) { toast(LC.t('reel.shell.c.addMusic.02', { error: p.error + '' })); return; }
     const file = p && (p.path || (Array.isArray(p.paths) && p.paths[0])); if (!file) return;
     musicBusy = true; drawRender(); toast(sfx ? SND_TX.addingSfx : LC.t('reel.shell.s.addMusic.03'));
-    let j; try { j = await window.APP.call('reel_edit', Object.assign({ op: 'music_add', file }, sfx ? { kind: 'sfx', start_s: Math.round((store.view.t || 0) * 1000) / 1000 } : {})); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
+    let j; try { j = await pcall('reel_edit', Object.assign({ op: 'music_add', file }, sfx ? { kind: 'sfx', start_s: Math.round((store.view.t || 0) * 1000) / 1000 } : {})); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
     musicBusy = false; drawRender();
     if (!j || !j.ok) { toast(LC.t('reel.shell.c.addMusic.03', { errOf: errOf(j) + '' })); return; }
     if (SAVE.dirty) { clearTimeout(SAVE.timer); await doSave(); }
@@ -884,7 +887,7 @@
   /* 移除音樂（屬性面板呼叫）：reel_edit music_remove → 重讀 */
   async function removeMusic(id) {
     if (SAVE.dirty) { clearTimeout(SAVE.timer); await doSave(); }
-    let j; try { j = await window.APP.call('reel_edit', { op: 'music_remove', id }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
+    let j; try { j = await pcall('reel_edit', { op: 'music_remove', id }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
     if (!j || !j.ok) { toast(LC.t('reel.shell.c.removeMusic.01', { errOf: errOf(j) + '' })); return false; }
     if (store.sel.kind === 'music' && store.sel.id === id) store.select(null);
     keepMusicUndo = true; await load(true); toast(LC.t('reel.shell.s.removeMusic.01')); return true;
@@ -911,7 +914,7 @@
   }
   const liveFlag = async () => { try { const r = await window.APP.call('ai_live_get'); return !!(r && r.on); } catch (e) { return false; } };   /* 設定「AI 邊做邊演」（exp_ai_live，預設關；環境變數 EDITDESK_AI_LIVE 可蓋過） */
   /* 測試用（reeltest aistage）：不跑真的分析流程（VLM 要幾分鐘），直接把「排片後的故事」寫成 AI／流程剛寫好的檔案，再走 autoArrange 重讀的同一條路（keepForUndo → load → 比對 → 舞台） */
-  window.__autoArrangeSim = async (story, o) => { keepForUndo = clone(store.story); autoLive = o && o.live != null ? !!o.live : await liveFlag(); const wr = await window.APP.call('reel_edit', { op: 'save', story }); if (!wr || !wr.ok) { keepForUndo = null; autoLive = false; return { ok: false, error: wr && wr.error }; } await load(true); return { ok: true, live: autoLive }; };
+  window.__autoArrangeSim = async (story, o) => { keepForUndo = clone(store.story); autoLive = o && o.live != null ? !!o.live : await liveFlag(); const wr = await pcall('reel_edit', { op: 'save', story }); if (!wr || !wr.ok) { keepForUndo = null; autoLive = false; return { ok: false, error: wr && wr.error }; } await load(true); return { ok: true, live: autoLive }; };
   let keepForUndo = null, autoLive = false;
   const AUTO_CHAIN = ['windows', 'select', 'speech', 'decide', 'pacing'];   /* 〔自動排片〕從「候選片段」跑到「節奏段數」（pacing 才產生 cutlist_draft／故事） */
   let keepMusicUndo = false, selAfterLoad = null;   /* 加／移除音樂後重讀：復原堆疊保留（加音樂本身不進復原，移除可用左欄「音樂」再加） */   /* 自動排片前的故事：重新載入後放進復原堆疊，⌘Z 可回到排片前 */
@@ -1797,7 +1800,7 @@
     const sv = await Promise.resolve(window.APP.call('vo_save', { project: store.data.proj, data: wav })).catch(e => ({ ok: false, error: String(e && e.message || e) }));
     if (!sv || !sv.ok) { toast(LC.t('reel.shell.c.voStop.01', { v: ((sv && sv.error) || LC.t('reel.shell.s.saveNow.01')) + '' })); return false; }
     const cs = await voCamSave(blob); if (!cs) return false;
-    let j; try { j = await window.APP.call('reel_edit', { op: 'audio_probe', file: sv.file }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
+    let j; try { j = await pcall('reel_edit', { op: 'audio_probe', file: sv.file }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
     if (!j || !j.ok) { toast(LC.t('reel.shell.c.addVoice.01', { errOf: errOf(j) + '' })); return false; }
     const vdur = r4(Math.max(0.1, cs.dur - cin)), adur = Math.max(0.1, (+j.dur || 0) - lag);
     let oid = null, vp = null;
@@ -2738,6 +2741,9 @@
     else if (/No such file|ENOENT|FileNotFound|找不到|不存在|not found|Could not open/i.test(msg)) { k = vol ? 'volume' : 'missing'; pick = true; }
     return { html: esc(LC.t('reel.shell.lerr.' + k, { f: f || LC.t('reel.shell.lerr.some') })), pick };
   }
+  /* mon82b：監視器退到備援播放器＝整頁重讀。先存檔、記下播放頭；重讀後第一次載入取回（只用一次，專案不同就不用） */
+  async function monBack() { try { sessionStorage.setItem('monBack', JSON.stringify({ proj: (store.data || {}).proj || '', t: store.view.t || 0 })); } catch (e) {} await flushSave(); return true; }
+  function monBackT(proj) { try { const s = sessionStorage.getItem('monBack'); sessionStorage.removeItem('monBack'); const x = s && JSON.parse(s); return x && x.proj === (proj || '') && x.t > 0 ? +x.t : null; } catch (e) { return null; } }
   async function load(reload, o) {   /* o.stripsBg：縮圖條一律背景做（cam2 錄影存完；做好由 stripWatch 每 15 秒就地補上） */
     const my = ++loadSeq; overlaySpan(true);
     await window.TLSHARED.colorParamsLoad(c => window.APP.call(c));   /* col1：調色參數表（右欄拉桿範圍、監視器新段係數） */
@@ -2749,8 +2755,11 @@
     let j, keepMem = false;
     for (let k = 0; k < 3; k++) {
       const ferr = await flushSave(); const seq0 = SAVE.seq;
-      try { j = await window.APP.call('reel_data', { reload: !!reload, strips_bg: !!(o && o.stripsBg) }); } catch (e) { j = { error: String(e && e.message || e) }; }
+      try { j = await pcall('reel_data', { reload: !!reload, strips_bg: !!(o && o.stripsBg) }); } catch (e) { j = { error: String(e && e.message || e) }; }
       if (my !== loadSeq) return;
+      if (otherProj(j)) {   /* 換專案的空檔讀到別的專案：丟掉。已有資料＝畫面、故事、未存標記都不動（這頁馬上會整頁重載）；第一次載入＝稍後再讀 */
+        if (store.data) setSave(SAVE.dirty ? LC.t('reel.shell.s.scheduleSave.01') : '', SAVE.dirty ? 'dirty' : ''); else setTimeout(() => { if (my === loadSeq) load(reload, o); }, 500);
+        return; }
       if (!j || j.error) break;
       keepMem = !!store.data && (!!ferr || SAVE.dirty || SAVE.busy || SAVE.seq !== seq0);
       if (!keepMem || ferr) break;
@@ -2776,7 +2785,7 @@
     updateMeter(); updateUndo(); setSave(j.warnings && j.warnings.length ? LC.t('reel.shell.c.load.02', { length: j.warnings.length + '' }) : '', 'warn'); if (j.warnings && j.warnings.length) $('rSave').title = j.warnings.join('\n');
     $('rTitle').title = (j.name || '') + (($('rSub').textContent) ? LC.t('shared.x.sepGap') + $('rSub').textContent : '');
     stripWatch(j); xmpNotice(j);
-    const fam = j.media.length ? await famArrive(j.proj) : null; if (my !== loadSeq) return; if (fam) store.view.t = fam.tl;   /* famnav：監視器掛上去之前先放好播放頭，整支影片才會從這裡載 */
+    const fam = j.media.length ? await famArrive(j.proj) : null; if (my !== loadSeq) return; if (fam) store.view.t = fam.tl; else if (!started) { const t = monBackT(j.proj); if (t != null) store.view.t = t; }   /* mon82b：退到備援播放器時整頁重讀，回到原來的播放頭 */   /* famnav：監視器掛上去之前先放好播放頭，整支影片才會從這裡載 */
     if (!started) { started = true; mountAll(); }
     if (prevSel.kind && (prevSel.kind === 'story' ? store.clip(prevSel.id) : prevSel.kind === 'music' ? store.music(prevSel.id) : prevSel.kind === 'voice' ? j.voice.some(v => v.id === prevSel.id) : prevSel.kind === 'card' ? j.cards.some(c => c.id === prevSel.id) : prevSel.kind === 'ov' ? !!store.ovItem(prevSel.id) : store.media(prevSel.id))) store.sel = prevSel; else store.sel = { kind: null, id: null };
     store.selIds = store.sel.kind === 'story' ? (store.selIds.filter(id => store.clip(id)).length > 1 ? store.selIds.filter(id => store.clip(id)) : [store.sel.id]) : [];
@@ -2820,7 +2829,7 @@
     try {
       const ferr = await flushSave(); if (ferr) { toast(LC.t('reel.orient.fail', { e: ferr + '' })); emit('target', T); return { ok: false, error: ferr }; }
       await (store._sq || Promise.resolve());
-      let j; try { j = await window.APP.call('reel_edit', { op: 'orient', orient: to }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
+      let j; try { j = await pcall('reel_edit', { op: 'orient', orient: to }); } catch (e) { j = { ok: false, error: String(e && e.message || e) }; }
       if (!j || !j.ok) { toast(LC.t('reel.orient.fail', { e: errOf(j) + '' })); emit('target', T); return j || { ok: false }; }
       store.data.target = Object.assign({}, T, j.target); await load(false);
       toast(LC.t('reel.orient.done', { name: LC.t(to === 'h' ? 'reel.orient.h' : 'reel.orient.v') })); return j;
@@ -2830,8 +2839,8 @@
   function stripWatch(j) { clearTimeout(stripT); const w = (j && j.warnings) || []; if (!w.some(x => STRIP_RE.test(String(x)))) { stripN = 0; return; } if (++stripN > 40) return; stripT = setTimeout(stripRefresh, +(Q.get('stripms') || 15000)); }
   async function stripRefresh() {
     if (!store.data) return; const my = loadSeq;
-    let j; try { j = await window.APP.call('reel_data', { reload: false, quiet: true }); } catch (e) { j = null; }
-    if (my !== loadSeq || !j || j.error || !Array.isArray(j.media)) { stripWatch(store.data); return; }   /* 期間有人按重新整理就交給那邊 */
+    let j; try { j = await pcall('reel_data', { reload: false, quiet: true }); } catch (e) { j = null; }
+    if (my !== loadSeq || !j || j.error || otherProj(j) || !Array.isArray(j.media)) { stripWatch(store.data); return; }   /* 期間有人按重新整理就交給那邊 */
     const ids = [];
     for (const nm of j.media) { const m = store.media(nm.id); if (!m) continue; let ch = false; for (const k of ['strip', 'thumb', 'proxy']) if (nm[k] && nm[k] !== m[k]) { m[k] = nm[k]; ch = true; } if (nm.proxy_audio !== undefined && nm.proxy_audio !== m.proxy_audio) { m.proxy_audio = nm.proxy_audio; ch = true; }   /* kacha-48：背景才做好的代理一併更新「代理有沒有聲音」 */ if (ch) ids.push(m.id); }
     store.data.warnings = j.warnings || [];
@@ -2858,8 +2867,8 @@
   });
   async function pxRefresh() {
     if (!store.data) return; const my = loadSeq;
-    let j; try { j = await window.APP.call('reel_data', { reload: false, quiet: true }); } catch (e) { j = null; }
-    if (my !== loadSeq || !j || j.error || !Array.isArray(j.media)) return;
+    let j; try { j = await pcall('reel_data', { reload: false, quiet: true }); } catch (e) { j = null; }
+    if (my !== loadSeq || !j || j.error || otherProj(j) || !Array.isArray(j.media)) return;
     const ids = [];
     for (const nm of j.media) { const m = store.media(nm.id); if (!m || !nm.proxy || nm.proxy === m.proxy) continue; m.proxy = nm.proxy; if (nm.proxy_audio !== undefined) m.proxy_audio = nm.proxy_audio; ids.push(m.id); }
     const sids = [];   /* proxy2：旁路代理（sproxy 整支／pseg 片段）有變（做好、清除）＝就地換；監視器 'proxySide' 重建 EDL（溶接第二路、拖動代理軌） */
@@ -3300,5 +3309,5 @@
   function recPrep() {   /* N4③：時間軸工具列的麥克風鈕＝打開旁白面板、把焦點放在錄音鈕上，不自動開錄（麥克風權限／倒數照原本按下錄音才開始） */
     setDrawer('voice', true); const b = $('voRec'); if (b && !b.disabled) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } return { ok: true, st: VR && VR.st };
   }
-  window.__aiStage = AIS; window.REEL = { store, aiStage: AIS, colSave: () => colSave(), colMine: () => { lhSt('color').tab = 'mine'; setDrawer('color', true); drawRender('color'); }, start, gotoTile, vlay: vlSet, vlayTab: vlTab, catPress: c => catPress(c), catFace: f => faceSet(f), catState: () => ({ on: VL.on, ai: VL.ai, cat: VL.cat, acat: VL.acat, auto: !!VL.acatAuto, face: VL.face, drawer, snd: VL.snd, icat: VL.icat, sel: selCat() }), vlayChoose: vlChoose, vlayState: () => ({ on: VL.on, pref: VL.pref, ai: VL.ai, aiW: VL.aiW, vt: VL.vt, merged: VL.merged, tall: vlTall(), cat: VL.cat, acat: VL.acat, face: VL.face }), barClick, mock: MOCK ? mock : null, load, autoPanels, recPrep, setDrawer: (n, r) => setDrawer(n, r), saveNow, flushSave, setSave, saveState: () => ({ dirty: SAVE.dirty, busy: SAVE.busy, seq: SAVE.seq, timer: !!SAVE.timer, sig: SAVE.sig }) };
+  window.__aiStage = AIS; window.REEL = { store, aiStage: AIS, colSave: () => colSave(), colMine: () => { lhSt('color').tab = 'mine'; setDrawer('color', true); drawRender('color'); }, start, gotoTile, vlay: vlSet, vlayTab: vlTab, catPress: c => catPress(c), catFace: f => faceSet(f), catState: () => ({ on: VL.on, ai: VL.ai, cat: VL.cat, acat: VL.acat, auto: !!VL.acatAuto, face: VL.face, drawer, snd: VL.snd, icat: VL.icat, sel: selCat() }), vlayChoose: vlChoose, vlayState: () => ({ on: VL.on, pref: VL.pref, ai: VL.ai, aiW: VL.aiW, vt: VL.vt, merged: VL.merged, tall: vlTall(), cat: VL.cat, acat: VL.acat, face: VL.face }), barClick, mock: MOCK ? mock : null, load, monBack, autoPanels, recPrep, setDrawer: (n, r) => setDrawer(n, r), saveNow, flushSave, setSave, saveState: () => ({ dirty: SAVE.dirty, busy: SAVE.busy, seq: SAVE.seq, timer: !!SAVE.timer, sig: SAVE.sig }) };
 })();

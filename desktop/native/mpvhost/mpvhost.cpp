@@ -119,7 +119,7 @@ static bool makeRing(Ring& r, int gen, int W, int H) {
         if (FAILED(hr)) { out("{\"err\":\"CreateSharedHandle 0x%08lx\"}\n", hr); t->Release(); return false; }
         HANDLE h2 = nullptr;
         if (!DuplicateHandle(GetCurrentProcess(), h, tproc, &h2, 0, FALSE, DUPLICATE_SAME_ACCESS)) { out("{\"err\":\"DuplicateHandle %lu\"}\n", GetLastError()); CloseHandle(h); t->Release(); return false; }
-        CloseHandle(h);   // 我們這邊的 handle 用完即關；Electron 那份由 importSharedTexture 接手（它 release 時關）
+        CloseHandle(h);   // 我們這邊的 handle 用完即關；Electron 匯入時自己再複製一份，h2 這份它不會關：匯入後由主程序 CloseHandle（montex.js closeHandle），少了這步就會一直漏
         r.tex.push_back(t); r.busy.push_back(new std::atomic<int>(0));
         hs += (i ? "," : "") + std::to_string((unsigned long long)(uintptr_t)h2);
     }

@@ -623,6 +623,83 @@
     }
    ]
   },
+  "asr-runtime-win": {
+   "kind": "runtime",
+   "label_key": "model.asr_runtime",
+   "license": "MIT＋專有元件",
+   "license_note": "faster-whisper、CTranslate2＝MIT；PyAV＝BSD-3-Clause，內含的 FFmpeg 函式庫為 GPL；ctranslate2 套件另含 Intel OpenMP／oneMKL 與 NVIDIA CUDA Runtime（專有）。使用者同意條款後自己從 PyPI 下載，不隨安裝檔附（desktop/build/licenses/WINDOWS_PROPRIETARY_TERMS.txt）",
+   "redistribute": false,
+   "platform": "windows",
+   "min_mem_gb": 0,
+   "dir": "asr-runtime-4.9.1",
+   "installed_marker": "site/ctranslate2/__init__.py",
+   "unzip": {
+    "to": "site",
+    "tree": true,
+    "delete_zips": true,
+    "drop": [
+     "cudnn*.dll"
+    ]
+   },
+   "python": "3.12",
+   "files": [
+    {
+     "name": "faster_whisper-1.2.1-py3-none-any.whl",
+     "size": 1118909,
+     "sha256": "79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7",
+     "urls": [
+      "https://files.pythonhosted.org/packages/05/99/49ee85903dee060d9f08297b4a342e5e0bcfca2f027a07b4ee0a38ab13f9/faster_whisper-1.2.1-py3-none-any.whl"
+     ],
+     "role": "zip"
+    },
+    {
+     "name": "ctranslate2-4.9.1-cp312-cp312-win_amd64.whl",
+     "size": 23105665,
+     "sha256": "627aeb62a3a5a27266f9ebae820189c12eea8db713c8c202ea331c9ec47effcf",
+     "urls": [
+      "https://files.pythonhosted.org/packages/b0/d5/2c4ce0e6fc0203d64009aaa4b58ca6da877597d42d1c16054082735bba1f/ctranslate2-4.9.1-cp312-cp312-win_amd64.whl"
+     ],
+     "role": "zip"
+    },
+    {
+     "name": "av-16.1.0-cp312-cp312-win_amd64.whl",
+     "size": 31752045,
+     "sha256": "f49243b1d27c91cd8c66fdba90a674e344eb8eb917264f36117bf2b6879118fd",
+     "urls": [
+      "https://files.pythonhosted.org/packages/c8/b9/275df9607f7fb44317ccb1d4be74827185c0d410f52b6e2cd770fe209118/av-16.1.0-cp312-cp312-win_amd64.whl"
+     ],
+     "role": "zip"
+    }
+   ]
+  },
+  "asr-cublas-win": {
+   "kind": "runtime",
+   "label_key": "model.asr_cublas",
+   "license": "NVIDIA CUDA EULA",
+   "license_note": "NVIDIA 專有執行庫，只授權用在有 NVIDIA 顯示卡的電腦；使用者同意條款後自己從 PyPI 下載",
+   "redistribute": false,
+   "platform": "windows",
+   "min_mem_gb": 0,
+   "dir": "asr-cublas-12.9",
+   "installed_marker": "site/nvidia/cublas/bin/cublas64_12.dll",
+   "unzip": {
+    "to": "site",
+    "tree": true,
+    "delete_zips": true
+   },
+   "cuda": "12.9",
+   "files": [
+    {
+     "name": "nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl",
+     "size": 553162896,
+     "sha256": "623f43027d40d44ceadf0043f002bd25cf353e8f13ce90b9a87057019f560661",
+     "urls": [
+      "https://files.pythonhosted.org/packages/20/e2/fc9a0e985249d873150276d5afb02e39a66817fedbf1a385724393e505ed/nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl"
+     ],
+     "role": "zip"
+    }
+   ]
+  },
   "llama-cuda-win-124": {
    "kind": "runtime",
    "label_key": "model.llama_cuda",
